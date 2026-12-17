@@ -426,11 +426,22 @@ function launchMode(kind,saved=null){
     emergent:kind==='emergent'?1:0,mindSeed:1+Math.floor(Math.random()*2147483645)};
   launchCampaign(10,saved,cfg);
   if(saved)return;
+  // Open water east of the entrance, heading north; the patrol step below keeps her off the coast.
+  sim.x=3900;sim.y=-3400;sim.yaw=0;sim.u=2;
   // Under way on autopilot, so the ship keeps sailing while the player walks or watches.
   telegraph(sim,0,kind==='storm'?3:2);telegraph(sim,1,kind==='storm'?3:2);setCourseTo(bridge,sim.yaw);bridge.autopilot=1;
   if(kind==='tour'){deck=startWalk();setView(1);walkSay('Zwiedzanie: W/S krok, A/D obrót, mysz rozglądanie, E drzwi i panele.',8)}
   else{setView(4);if(kind==='emergent')walkSay('Tryb emergentny: usterki mają przyczyny i objawy. Szukaj ich w siłowni i pomieszczeniu technicznym (7 — spacer, F8 — diagnostyka).',10)}
   updateDeck();instruments();draw();
+}
+
+// Long walks and emergent play: while the autopilot steers, turn away from land or the map edge
+// seen 700 m ahead (the player can always take over). Game helper, not a navigation procedure.
+let patrolTurn=-1e9;
+function patrolStep(){
+  if(!bridge.autopilot||sim.time-patrolTurn<90)return;
+  const a=sim.yaw,x=sim.x+700*Math.cos(a),y=sim.y+700*Math.sin(a);
+  if(edgeDistance(sim,coast)<1500||!wet(coast,x,y)||!wet(coast,(sim.x+x)/2,(sim.y+y)/2)){patrolTurn=sim.time;setCourseTo(bridge,wrapPi(bridge.setCourse+150*Rad))}
 }
 
 // ---------- Saves ----------
@@ -498,6 +509,7 @@ let lastAuto=0,restoreMsg=-1e9;
 function cloneRun(){const c=o=>{const r={};for(const k in o)r[k]=o[k] instanceof Float64Array?Float64Array.from(o[k]):o[k];return r};return {sim:{...sim},world:c(world),play:c(play)}}
 function campaignStep(){
   if(attract){attractStep();playTick(play,sim,coast);return}
+  if(launch.mode)patrolStep();
   playTick(play,sim,coast);
   if(sim.coastalMode===1){
     if(performance.now()-lastAuto>60000){lastAuto=performance.now();saveGame('auto')}

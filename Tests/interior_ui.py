@@ -75,12 +75,14 @@ with sync_playwright() as pw:
     check('launchMode("emergent")'); advance(.5)
     assert check('mindOn && camera===4')
     page.keyboard.press('h'); page.keyboard.press('h')   # time x20
+    assert check('Math.hypot(sim.x-3900,sim.y+3400)<30')
     k=-1
     for i in range(400):
         advance(2)
         k=check('(()=>{for(let k=0;k<ShipKinds;k++)if(mind.severity[k]>0&&mind.seen[k]>0&&faultRoom(k)>0)return k;return -1})()')
         if k>=0: break
-    assert k>=0,check('[mind.time,mind.starts,Array.from(mind.severity)]')
+    assert k>=0,check('[mind.time,mind.starts,Array.from(mind.severity),sim.phase,factor]')
+    assert check('sim.phase===Sailing')
     page.keyboard.press('h')   # back to x1
     room=check(f'faultRoom({k})')
     t=check('mind.time')
@@ -93,6 +95,13 @@ with sync_playwright() as pw:
     advance(7)
     assert check(f'mind.severity[{k}]===0 && mind.resolvedCount>=1 && life.repaired>=1'),check(f'[mind.severity[{k}],life.repairKind,life.repairLeft]')
     print('Emergent: fault',k,'seen by Resonance at',round(t),'s, diagnosed and repaired at panel',room,'OK')
+    # Long play in the browser: 40 more minutes at x20 on autopilot with the patrol turns.
+    check('deck=null'); page.keyboard.press('h'); page.keyboard.press('h')
+    t0=check('sim.time'); advance(120); t1=check('sim.time')
+    page.keyboard.press('h')
+    assert check('sim.phase===Sailing') and t1-t0>2300,(t0,t1,check('sim.phase'))
+    print('Long play: %.0f min more under way, phase Sailing, %d faults so far, %d decisions OK'%((t1-t0)/60,check('mind.starts'),check('mind.decisions')))
+    check(f'deck=startWalk(PanelX[{room}],PanelY[{room}],PanelZ[{room}],0)')
     # 7. Save and load keep the Singularity state and the walker.
     snap=check('JSON.stringify(snapshotSave())')
     starts=check('mind.starts')
@@ -107,7 +116,9 @@ with sync_playwright() as pw:
     yaw=check('deck.yaw')
     b=page.locator('#ocean').bounding_box()
     page.mouse.move(b['x']+600,b['y']+300); page.mouse.down(); page.mouse.move(b['x']+650,b['y']+300,steps=3); page.mouse.up()
-    assert abs(check('deck.yaw')-yaw-50*.004*2)<1e-9
+    hit=check(f"(()=>{{const e=document.elementFromPoint({b['x']+600},{b['y']+300});return e.id||e.tagName}})()")
+    d=(check('deck.yaw')-yaw-50*.004*2+math.pi)%(2*math.pi)-math.pi
+    assert abs(d)<1e-9,(hit,yaw,check('deck.yaw'))
     print('FOV setting and mouse look sensitivity OK')
     browser.close()
 assert not errors,errors
