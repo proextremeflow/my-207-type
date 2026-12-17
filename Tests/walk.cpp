@@ -42,17 +42,17 @@ int main()
     CHECK(goTo(w,-4.2,1.6,5)<0.06 && roomOf(w)==RoomCrew);
     goTo(w,-4.2,0,5);
     // 5. Stairs up to the bridge: the floor rises continuously, the helm is a panel there.
-    goTo(w,3.0,0,20);
+    goTo(w,1.2,0,20);
     double lastZ = w.z; bool smooth = true;
     w.yaw = 0;
     for (int i=0;i<200;++i) { walkStep(w,1,0,0,1.0/60); smooth = smooth && w.z>=lastZ && w.z-lastZ<0.05; lastZ = w.z; }
     CHECK(smooth);
-    CHECK(goTo(w,7.6,0,10)<0.06 && roomOf(w)==RoomBridge && std::abs(w.z-BridgeFloor)<1e-12);
+    CHECK(goTo(w,6.6,0,10)<0.06 && roomOf(w)==RoomBridge && std::abs(w.z-BridgeFloor)<1e-12);
     CHECK(panelNear(w)==PanelHelm);
     // Bridge walls: forward is glass, not a way out.
-    CHECK(goTo(w,12,0,5)>3 && w.x<=8.5);
+    CHECK(goTo(w,12,0,5)>3 && w.x<=7.0);
     // 6. Down again, into the technical room through its door.
-    goTo(w,5.0,0,10); goTo(w,1.0,0,10);
+    goTo(w,3.0,0,10); goTo(w,1.0,0,10);
     CHECK(std::abs(w.z-DeckFloor)<1e-12 && roomOf(w)==RoomCorridor);
     CHECK(doorNear(w)==2 && toggleDoor(w,2)); wait(w,1);
     CHECK(goTo(w,1.0,-1.5,5)<0.06 && roomOf(w)==RoomTechnical);
@@ -74,6 +74,10 @@ int main()
     Walk e; initWalk(e,-12,0,DeckFloor,-1.5707963267948966);
     for (int i=0;i<60*10;++i) walkStep(e,1,0,0,1.0/60);
     CHECK(e.y<=3.1 && e.y>3.0);
+    // A long frame (0.5 s) does not jump through the closed aft door.
+    Walk f; initWalk(f,-7.6,0,DeckFloor,0);
+    walkStep(f,1,0,0,0.5);
+    CHECK(f.x<-7.4 && roomOf(f)==RoomAftDeck);
     std::cout << "OK  " << checks << " walk checks: doors, stairs, walls, panels, rooms" << std::endl;
     std::cout.precision(17);
     std::cout << "WALK " << w.x << " " << w.y << " " << w.z << " " << o.x << " " << o.y << " " << e.y << std::endl;

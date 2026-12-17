@@ -239,9 +239,10 @@ inline void resonate(Singularity& g)
         g.suspect[k] = used>0 ? sgClamp(score/used,0.0,1.0) : 0.0;
         if (g.severity[k]>0 && g.seen[k]==0 && g.suspect[k]>0.6) { g.seen[k] = g.time; post(g,BusSymptom,k); }
     }
-    // Forecast warnings: a channel heading over its declared limit within the forecast horizon.
+    // Forecast warnings: a channel already near its declared limit (85 %) and heading over it
+    // within the forecast horizon. Start-up transients (first minute) are ignored.
     for (int c=0;c<Channels;++c)
-        if (g.current[c]<g.limitHigh[c] && g.forecast[c]>=g.limitHigh[c] && g.slope[c]>0 && !busHas(g,BusForecast,100+c))
+        if (g.samples>=60 && g.current[c]>=0.85*g.limitHigh[c] && g.current[c]<g.limitHigh[c] && g.forecast[c]>=g.limitHigh[c] && g.slope[c]>0 && !busHas(g,BusForecast,100+c))
             post(g,BusForecast,100+c);
 }
 

@@ -8,7 +8,8 @@
 // walkable only while open. Walls are wherever no box is; the walker stops there or slides.
 //
 // The interior layout is an authored, fictional design for the game. It is not a plan of any
-// real vessel. Proportions follow the existing deckhouse of the ship mesh (x -7.5 to 8.8).
+// real vessel. Proportions follow the existing deckhouse of the ship mesh (x -7.5 to 8.8); the
+// bridge (floor 4.0) sits forward, the stairs to it rise inside the house just aft of it.
 #include <cmath>
 
 namespace Harbor
@@ -33,8 +34,8 @@ constexpr double EngineFloor = 0.6;
 constexpr double EyeHeight = 1.6;
 constexpr double WalkSpeed = 1.4;
 //                               aft deck  walkways      foredeck, narrowing to the bow       corridor crew  tech   to bridge bridge engine stairs  engines doors: aft  crew  tech
-constexpr double BoxX0[] =      {-19.0,    -8.0, -8.0,   8.8,  14.0,  15.0,  16.0,          -7.2,   -7.2,  -1.0,  3.6,     5.6,   -4.0,   -12.0,  -7.8, -4.6,  0.6};
-constexpr double BoxX1[] =      { -7.5,     9.3,  9.3,  14.0,  15.0,  16.0,  17.0,           3.6,   -1.2,   3.0,  5.6,     8.5,   -0.9,    -4.0,  -7.0, -3.8,  1.4};
+constexpr double BoxX0[] =      {-19.0,    -8.0, -8.0,   8.8,  14.0,  15.0,  16.0,          -7.2,   -7.2,  -1.0,  1.6,     3.9,   -4.0,   -12.0,  -7.8, -4.6,  0.6};
+constexpr double BoxX1[] =      { -7.5,     9.3,  9.3,  14.0,  15.0,  16.0,  17.0,           1.6,   -1.2,   3.0,  3.9,     7.0,   -0.9,    -4.0,  -7.0, -3.8,  1.4};
 constexpr double BoxY0[] =      { -3.1,     2.5, -3.1,  -3.1, -2.65,  -2.2, -1.75,          -0.6,    0.9,  -2.2, -0.6,    -2.2,   -2.2,    -2.2,  -0.5,  0.5, -1.0};
 constexpr double BoxY1[] =      {  3.1,     3.1, -2.5,   3.1,  2.65,   2.2,  1.75,           0.6,    2.2,  -0.9,  0.6,     2.2,   -0.9,     2.2,   0.5,  1.0, -0.5};
 constexpr double BoxZ0[] =      { 2.75,    2.75, 2.75,  2.75,  2.75,  2.75,  2.75,          2.75,   2.75,  2.75, 2.75,     4.0,    0.6,     0.6,  2.75, 2.75, 2.75};
@@ -45,7 +46,7 @@ constexpr double BoxDoor[] =    {   -1,      -1,   -1,    -1,    -1,    -1,    -
 constexpr int PanelEngine = 1;
 constexpr int PanelTech = 2;
 constexpr int PanelHelm = 3;
-constexpr double PanelX[] = {0, -9.0, 2.6, 7.6};
+constexpr double PanelX[] = {0, -9.0, 2.6, 6.6};
 constexpr double PanelY[] = {0, 0.0, -1.8, 0.0};
 constexpr double PanelZ[] = {0, 0.6, 2.75, 4.0};
 
@@ -104,8 +105,14 @@ inline void walkMove(Walk& w, double dx, double dy)
         const double y = w.y+dy<BoxY0[i] ? BoxY0[i] : (w.y+dy>BoxY1[i] ? BoxY1[i] : w.y+dy);
         if (std::abs(y-(w.y+dy))<=0.6 && tryMove(w,nx,y)) return;
     }
-    if (tryMove(w,w.x+dx,w.y)) return;
-    tryMove(w,w.x,w.y+dy);
+    if (dx!=0 && tryMove(w,w.x+dx,w.y)) return;
+    if (dy!=0 && tryMove(w,w.x,w.y+dy)) return;
+    // Up against a wall: close the remaining gap with shorter steps.
+    for (int n=0;n<6;++n)
+    {
+        dx *= 0.5; dy *= 0.5;
+        if (tryMove(w,w.x+dx,w.y+dy)) return;
+    }
 }
 
 inline void initWalk(Walk& w, double x, double y, double z, double yaw)
@@ -126,7 +133,10 @@ inline void walkStep(Walk& w, double forward, double strafe, double turn, double
     while (w.yaw<-3.141592653589793) w.yaw += 2*3.141592653589793;
     const double c = std::cos(w.yaw), s = std::sin(w.yaw);
     const double step = WalkSpeed*h;
-    walkMove(w,(forward*c+strafe*s)*step,(-forward*s+strafe*c)*step);
+    // Short sub-steps, so a long frame never jumps through a thin wall or a closed door.
+    const double dx = (forward*c+strafe*s)*step, dy = (-forward*s+strafe*c)*step;
+    const int n = static_cast<int>(std::hypot(dx,dy)/0.05)+1;
+    for (int i=0;i<n;++i) walkMove(w,dx/n,dy/n);
     for (int d=0;d<Doors;++d)
     {
         w.open[d] += (w.goal[d]>w.open[d] ? 1.0 : (w.goal[d]<w.open[d] ? -1.0 : 0.0))*1.5*h;

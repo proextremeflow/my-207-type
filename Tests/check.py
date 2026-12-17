@@ -235,8 +235,8 @@ function wait(w,sec){for(let t=0;t<sec;t+=1/60)walkStep(w,0,0,0,1/60);}
 const w=newWalk();initWalk(w,-12,0,DeckFloor,0);
 goTo(w,-6,0,10);toggleDoor(w,doorNear(w));wait(w,1);goTo(w,-5,0,10);goTo(w,-7.4,0,5);goTo(w,-5,0,5);toggleDoor(w,0);wait(w,1);
 goTo(w,-4.2,1.6,5);goTo(w,-4.2,0,5);toggleDoor(w,1);wait(w,1);goTo(w,-4.2,1.6,5);goTo(w,-4.2,0,5);
-goTo(w,3.0,0,20);w.yaw=0;for(let i=0;i<200;++i)walkStep(w,1,0,0,1/60);
-goTo(w,7.6,0,10);goTo(w,12,0,5);goTo(w,5.0,0,10);goTo(w,1.0,0,10);toggleDoor(w,2);wait(w,1);
+goTo(w,1.2,0,20);w.yaw=0;for(let i=0;i<200;++i)walkStep(w,1,0,0,1/60);
+goTo(w,6.6,0,10);goTo(w,12,0,5);goTo(w,3.0,0,10);goTo(w,1.0,0,10);toggleDoor(w,2);wait(w,1);
 goTo(w,1.0,-1.5,5);goTo(w,2.6,-1.5,5);goTo(w,-0.95,-1.5,10);goTo(w,-4.5,-1.5,10);goTo(w,-9,0,10);goTo(w,-4.5,-1.5,10);goTo(w,0.5,-1.5,10);
 const o=newWalk();initWalk(o,-12,-3,DeckFloor,0);for(let i=0;i<60*25;++i)walkStep(o,1,0,0,1/60);
 const e=newWalk();initWalk(e,-12,0,DeckFloor,-1.5707963267948966);for(let i=0;i<60*10;++i)walkStep(e,1,0,0,1/60);

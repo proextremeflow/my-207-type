@@ -52,7 +52,7 @@ int main()
         CHECK(std::abs(g.z[5])<3);
         for (int t=0;t<5*120;++t) { observe(g,5,70); coreTick(g,1.0/120); }
         CHECK(g.z[5]>3);
-        for (int t=0;t<30*120;++t) { observe(g,5,70+(t/120.0)); coreTick(g,1.0/120); }
+        for (int t=0;t<30*120;++t) { observe(g,5,86+(t/120.0)); coreTick(g,1.0/120); }
         CHECK(busHas(g,BusForecast,105));
     }
     // 4. Ghost: preconditions, intent fit, maximum active, gap, cooldown, idle.
