@@ -201,6 +201,29 @@ actual=json.loads(run('node','BuildLocal/singularity.js'))
 assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
 print('OK  C++ and JS Singularity core agree.')
 
+# Singularity on the ship: long play with three kinds of player, several seeds; JS replays 20 min.
+run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/shipmind.cpp','-o','BuildLocal/shipmind')
+out=run('BuildLocal/shipmind')
+print(out.strip())
+expected=list(map(float,re.search('SHIPMIND (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const s=newState(),b=newBridge(),g=newSingularity(),l=newLife();
+embark(s,4);setWeather(s,3);s.sea=s.seaGoal;s.maxSea=s.sea;setClock(s,18*60);
+initBridge(b,s);initMind(g,l,2027);
+s.yaw=0;setCourseTo(b,0);b.autopilot=1;telegraph(s,0,3);telegraph(s,1,3);
+for(let k=0;k<1200*120;++k){
+  if(k%(120*900)===0)setCourseTo(b,Math.trunc(k/(120*900))%2===0?0:Pi);
+  voyageTick(s,m,0,false);bridgeTick(b,s,m);lifeTick(g,l,s,b,1/120);
+  if(k%120!==0)continue;
+  for(let room=RoomEngine;room<=RoomTech;++room){const f=faultIn(g,room);if(f<0)continue;if(g.seen[f]>0&&g.time-g.seen[f]>45)startRepair(g,l,room);}
+}
+console.log(JSON.stringify([g.seed,g.starts,l.repaired,g.busCount,s.x,s.y,b.tempPort,l.bilge,s.fog,g.intent[Chaos],g.suspect[FaultFuelFilter]]));
+"""
+Path('BuildLocal/shipmind.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/shipmind.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS Singularity ship adapter agree.')
+
 # Coastal modes. Re-run the night passage from the same helm commands in generated JS.
 run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/coastal.cpp','-o','BuildLocal/coastal')
 out=run('BuildLocal/coastal')

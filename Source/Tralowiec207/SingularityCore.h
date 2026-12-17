@@ -25,7 +25,7 @@ namespace Hauratrons
 {
 // BEGIN SINGULARITY
 constexpr int Channels = 8;
-constexpr int Window = 120;
+constexpr int Horizon = 120;
 constexpr int HistorySize = 960;
 constexpr int Kinds = 12;
 constexpr int Dims = 7;
@@ -159,10 +159,10 @@ inline bool busHas(const Singularity& g, int what, int kind)
 inline void observe(Singularity& g, int c, double value) { g.current[c] = value; }
 inline double sample(const Singularity& g, int c, int back)
 {
-    const int slot = (static_cast<int>(g.head)-1-back+Window*2)%Window;
+    const int slot = (static_cast<int>(g.head)-1-back+Horizon*2)%Horizon;
     return g.hist[slot*Channels+c];
 }
-inline int filled(const Singularity& g) { return static_cast<int>(sgClamp(g.samples,0,Window)); }
+inline int filled(const Singularity& g) { return static_cast<int>(sgClamp(g.samples,0,Horizon)); }
 inline double dependency(const Singularity& g, int a, int b) { return g.dep[a*Channels+b]; }
 
 // Resonance, once per second.
@@ -170,7 +170,7 @@ inline void resonate(Singularity& g)
 {
     const int slot = static_cast<int>(g.head);
     for (int c=0;c<Channels;++c) g.hist[slot*Channels+c] = g.current[c];
-    g.head = (slot+1)%Window;
+    g.head = (slot+1)%Horizon;
     g.samples += 1;
     // Slow baseline mean (time constant BaseTime seconds) against which a drift or a step stands
     // out. The scale is the second-to-second noise, so a slow drift does not hide itself.
@@ -188,7 +188,7 @@ inline void resonate(Singularity& g)
     }
     const int n = filled(g);
     if (n<12) return;
-    // Window statistics (display): the newest ten seconds are left out of mean and spread.
+    // Horizon statistics (display): the newest ten seconds are left out of mean and spread.
     const int base = n-10;
     for (int c=0;c<Channels;++c)
     {
@@ -251,7 +251,7 @@ inline int activeCount(const Singularity& g)
     for (int k=0;k<g.kinds;++k) if (g.severity[k]>0) ++n;
     return n;
 }
-inline double load(const Singularity& g)
+inline double faultLoad(const Singularity& g)
 {
     double sum = 0.0;
     for (int k=0;k<g.kinds;++k) sum += g.severity[k];
@@ -262,7 +262,7 @@ inline double responseTime(const Singularity& g) { return g.resolvedCount>0 ? g.
 // Intent adaptation from what the player has been doing. Bounded, slow, deterministic.
 inline void adapt(Singularity& g)
 {
-    const double busy = sgClamp(load(g)/g.maxActive,0.0,1.0);
+    const double busy = sgClamp(faultLoad(g)/g.maxActive,0.0,1.0);
     const double quick = g.resolvedCount>0 ? sgClamp(1.0-responseTime(g)/600.0,0.0,1.0) : 0.5;
     const double curious = sgClamp(g.investigatedCount/(g.starts+1.0),0.0,1.0);
     const double ignored = sgClamp(g.fadedCount/(g.starts+1.0),0.0,1.0);
@@ -295,9 +295,10 @@ inline int ghostDecide(Singularity& g)
     {
         g.util[k] = -1.0;
         if (!eligible(g,k)) continue;
-        double fit = 0.0;
-        for (int d=0;d<Dims;++d) fit += g.intent[d]*g.profile[k*Dims+d];
-        g.util[k] = fit/Dims*(0.5+0.5*g.need[k])+0.12*sgRandom(g);
+        // Fit: the profile-weighted mean of the intent, so every kind is scored on the same 0-1 scale.
+        double fit = 0.0, weight = 0.0;
+        for (int d=0;d<Dims;++d) { fit += g.intent[d]*g.profile[k*Dims+d]; weight += g.profile[k*Dims+d]; }
+        g.util[k] = (weight>0 ? fit/weight : 0.0)*(0.5+0.5*sgClamp(g.need[k],0.0,1.0))+0.25*sgRandom(g);
         if (g.util[k]>best) { best = g.util[k]; choice = k; }
     }
     // Doing nothing is always an option and wins when the Ghost leans towards stability.
