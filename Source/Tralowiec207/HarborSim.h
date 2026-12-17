@@ -269,10 +269,11 @@ inline void hullMotion(State& s)
     const double aft = waveBody(s,-13.0,0.0);
     const double port = waveBody(s,0.0,-3.0);
     const double stbd = waveBody(s,0.0,3.0);
-    const double heaveTo = 0.75*(bow+aft+port+stbd)*0.25;
+    // Waves are long compared with the hull, so the ship rides most of the surface.
+    const double heaveTo = 0.92*(bow+aft+port+stbd)*0.25;
     const double pitchTo = clampTo(0.8*std::atan((bow-aft)/26.0),-10.0*Rad,10.0*Rad);
     const double rollTo = clampTo(2.4*std::atan((port-stbd)/6.0),-22.0*Rad,22.0*Rad);
-    s.heave += (heaveTo-s.heave)*Dt/0.6;
+    s.heave += (heaveTo-s.heave)*Dt/0.45;
     s.pitch += (pitchTo-s.pitch)*Dt/0.8;
     s.roll += (rollTo-s.roll)*Dt/1.2;
 }

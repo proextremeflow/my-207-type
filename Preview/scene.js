@@ -4,7 +4,7 @@ const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>a.map(v=>v/(Math.hypot(...a)||1));
 function fit(canvas){
-  const r=Math.min(devicePixelRatio||1,1.65), w=Math.max(2,Math.round(canvas.clientWidth*r)), h=Math.max(2,Math.round(canvas.clientHeight*r));
+  const r=Math.min(devicePixelRatio||1,quality().ratio), w=Math.max(2,Math.round(canvas.clientWidth*r)), h=Math.max(2,Math.round(canvas.clientHeight*r));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   return [w,h];
 }
@@ -21,13 +21,31 @@ function graphics(){
   }
   shader(gl.VERTEX_SHADER,`
     attribute vec3 pos,nor,col;
-    uniform vec3 eye,right,up,front,boat;
-    uniform vec2 projection;
+    uniform vec3 eye,right,up,front,boat,motion;
+    uniform vec2 projection,phase,dirA,dirB;
+    uniform vec4 wave;
+    uniform vec3 grid;
     uniform float kind,aim,cruise;
     varying vec3 tint,world,n;
     varying float dist;
+    // Same two wave trains as waveAt() in HarborSim.h. World y is the model's -y.
+    float eta(vec2 q,out vec2 g){
+      vec2 m=vec2(q.x,-q.y);
+      float a=phase.x-wave.w*dot(m,dirA), b=phase.y-1.8769*wave.w*dot(m,dirB)+1.3;
+      vec2 ga=-wave.w*dirA*cos(a)*.69, gb=-1.8769*wave.w*dirB*cos(b)*.31;
+      g=wave.x*(ga+gb);g.y=-g.y;
+      return wave.x*(.69*sin(a)+.31*sin(b));
+    }
     void main(){
       vec3 p=pos; n=nor; tint=col;
+      if(kind==7.){
+        p.xy+=grid.xy;
+        vec2 g;
+        float edge=1.-smoothstep(.72,1.,max(abs(pos.x),abs(pos.y))/grid.z);
+        p.z=eta(p.xy,g)*edge;
+        n=normalize(vec3(-g*edge,1.));
+      }
+
       if(kind==4.){
         world=front+right*pos.x/projection.x+up*pos.y/projection.y;
         gl_Position=vec4(pos.xy,.999998,1.);
@@ -41,6 +59,11 @@ function graphics(){
         n.xy=r*n.xy;
       }
       if(kind==1. || kind==5.){
+        // Roll about the keel line, pitch about midships, then heave. Display only.
+        float cr=cos(motion.z),sr=sin(motion.z);
+        p=vec3(p.x,p.y*cr-p.z*sr,p.z*cr+p.y*sr);n=vec3(n.x,n.y*cr-n.z*sr,n.z*cr+n.y*sr);
+        float cp=cos(motion.y),sp=sin(motion.y);
+        p=vec3(p.x*cp-p.z*sp,p.y,p.z*cp+p.x*sp+motion.x);n=vec3(n.x*cp-n.z*sp,n.y,n.z*cp+n.x*sp);
         float c=cos(boat.z),s=sin(boat.z);
         mat2 r=mat2(c,s,-s,c);
         p.xy=r*p.xy+boat.xy;
@@ -55,8 +78,8 @@ function graphics(){
     precision highp float;
     varying vec3 world,n,tint;
     varying float dist;
-    uniform vec3 eye,boat;
-    uniform float kind,clock,speed,cruise;
+    uniform vec3 eye,boat,grid;
+    uniform float kind,clock,speed,cruise,cloud,fog,foam;
     float hash(vec2 p){return fract(sin(dot(mod(p,1000.),vec2(71.1,29.7)))*4375.541);}
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -65,32 +88,37 @@ function graphics(){
     }
     void main(){
       vec3 sun=normalize(vec3(.58,.52,.71));
-      vec3 haze=vec3(.75,.84,.86);
+      vec3 haze=mix(vec3(.75,.84,.86),vec3(.55,.6,.63),cloud);
       if(kind==4.){
         vec3 ray=normalize(world);
         float h=max(.0,ray.z);
-        vec3 sky=mix(haze,vec3(.21,.5,.75),1.-exp(-h*4.8));
+        vec3 sky=mix(haze,mix(vec3(.21,.5,.75),vec3(.36,.41,.46),cloud),1.-exp(-h*4.8));
         vec2 st=ray.xy/(h+.025)*vec2(.65,1.3)+clock*.001;
         float vapor=.57*noise(st)+.27*noise(st*1.98)+.16*noise(st*4.3);
-        sky=mix(sky,vec3(.98,.96,.91),.72*smoothstep(.48,.73,vapor)*smoothstep(.0,.17,h));
-        sky+=.28*pow(max(0.,dot(ray,sun)),16.);
+        sky=mix(sky,mix(vec3(.98,.96,.91),vec3(.42,.46,.5),cloud),(.72+.25*cloud)*smoothstep(.48-.45*cloud,.73-.3*cloud,vapor)*smoothstep(.0,.17,h));
+        sky+=.28*(1.-cloud)*pow(max(0.,dot(ray,sun)),16.);
         gl_FragColor=vec4(sky,1.);
         return;
       }
       vec3 e=normalize(eye-world);
       vec3 color;
-      if(kind==2.){
+      if(kind==2. && grid.z>0. && max(abs(world.x-grid.x),abs(world.y-grid.y))<grid.z-2.)discard;
+      if(kind==2. || kind==7.){
         vec2 st=world.xy;
         float t=clock*.49;
         float farMix=smoothstep(45.,380.,dist);
         float fine=noise(st*vec2(.73,3.8)+t)+.51*noise(st.yx*vec2(6.6,1.85)-t)+.28*noise(st*vec2(3.1,20.)+t);
         float broad=noise(st*vec2(.036,.103)+t*.13);
         float wave=mix(fine,.78+.23*broad,farMix);
-        vec3 normal=normalize(vec3(.04*sin(st.x*2.+t)*(1.-farMix)+.14*(wave-.84),.31*(wave-.89),1.));
+        vec3 normal=normalize(vec3(.04*sin(st.x*2.+t)*(1.-farMix)+.14*(wave-.84)*(1.+.5*foam),.31*(wave-.89)*(1.+.5*foam),1.));
+        if(kind==7.)normal=normalize(normal+vec3(n.xy*2.2,0.));
         float fres=pow(clamp(1.-dot(e,normal),0.,1.),3.);
         color=mix(vec3(.036,.235,.31),vec3(.39,.65,.71),.19*wave+.73*fres);
         color+=vec3(.95,.9,.74)*pow(max(0.,dot(normal,normalize(e+sun))),104.);
         color=mix(color,vec3(.26,.51,.59)+.12*(broad-.5),farMix*.62);
+        color=mix(color,color*vec3(.62,.7,.74),cloud);
+        float cap=smoothstep(.9,1.15,.55*broad+.45*noise(st*.045-t*.08)+.22*foam)*smoothstep(.7,1.,fine*.6+.4)*foam;
+        color=mix(color,vec3(.84,.88,.88),.75*cap*(1.-farMix*.4));
         vec2 v=world.xy-boat.xy;
         float c=cos(boat.z),s=sin(boat.z);
         v=mat2(c,-s,s,c)*v;
@@ -106,6 +134,7 @@ function graphics(){
         color=tint*(vec3(.52,.64,.74)+.12*normal.z+vec3(.55,.45,.32)*d);
         color+=.085*pow(max(0.,dot(normal,normalize(e+sun))),21.);
         color*=.72+.28*smoothstep(0.,1.,world.z);
+        color*=1.-.33*cloud;
         if(kind==3.){
           if(tint.g>tint.r+.045){
             vec2 bark=world.xy+vec2(.55,-.7)*world.z;
@@ -122,14 +151,14 @@ function graphics(){
         }
         if(kind==6.)color=tint;
       }
-      float mist=1.-exp(-(cruise==1.?.000000105:.000017)*dist*dist);
-      gl_FragColor=vec4(mix(color,cruise==1.?haze:vec3(.71,.81,.84),mist),1.);
+      float mist=1.-exp(-(cruise==1.?fog:.000017)*dist*dist);
+      gl_FragColor=vec4(mix(color,cruise==1.?haze:mix(vec3(.71,.81,.84),vec3(.55,.6,.63),cloud),mist),1.);
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const a=['pos','nor','col'].map(name=>gl.getAttribLocation(program,name));
-  const uni=Object.fromEntries(['eye','right','up','front','boat','projection','kind','clock','speed','aim','cruise'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  const uni=Object.fromEntries(['eye','right','up','front','boat','projection','kind','clock','speed','aim','cruise','motion','phase','dirA','dirB','wave','grid','cloud','fog','foam'].map(name=>[name,gl.getUniformLocation(program,name)]));
   const tri=(arr,p,q,r,tint)=>{
     const normal=unit(cross(sub(q,p),sub(r,p)));
     for(const v of [p,q,r])arr.push(...v,...normal,...tint)
@@ -221,6 +250,22 @@ function graphics(){
     return {b,n:data.length/9};
   }
   const boat=buffer(loadShip()),turret=buffer(rotating),land=buffer(pier),ocean=buffer(water),rope=buffer([]);
+  const fxLit=buffer([]),fxFlat=buffer([]);
+  // Local wave grid that follows the ship. Resolution depends on the quality preset.
+  let sea=null,seaKey='';
+  function seaGrid(){
+    const q=quality(),key=q.grid+':'+q.half;
+    if(key===seaKey)return sea;
+    const n=q.grid,h=q.half,arr=[],step=2*h/n;
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+      const x=-h+i*step,y=-h+j*step,a=[x,y,0],b=[x+step,y,0],c=[x+step,y+step,0],d=[x,y+step,0];
+      tri(arr,a,b,c,[0,0,0]);tri(arr,a,c,d,[0,0,0]);
+    }
+    if(sea)gl.deleteBuffer(sea.b);
+    sea=buffer(arr);seaKey=key;
+    return sea;
+  }
+  let shownClear=0,blast=null;
   const sky=[];
   tri(sky,[-1,-1,0],[3,-1,0],[-1,3,0],chalk);
   const clouds=buffer(sky), localTargets=[];
@@ -238,34 +283,107 @@ function graphics(){
     gl.uniform1f(uni.kind,kind);gl.drawArrays(gl.TRIANGLES,0,obj.n);
   }
   gl.enable(gl.DEPTH_TEST);
+  function upload(obj,arr,kind){
+    gl.bindBuffer(gl.ARRAY_BUFFER,obj.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.DYNAMIC_DRAW);
+    obj.n=arr.length/9;if(obj.n)draw(obj,kind);
+  }
+  // Fictional sweep gear, training targets, spray and splashes. Rebuilt each frame, a few hundred triangles.
+  function effects(s,local,hull){
+    const lit=[],flat=[],orange=[1,.45,.08],white=[.95,.96,.94],fault=[.92,.14,.1],steel=[.2,.26,.3];
+    const surf=(x,y)=>waveAt(s,x,y);
+    if(s.gearOut>0||s.gear!==GearStowed){
+      box(lit,...hull(-17.6,0,2.05),1.4,3.6,.9,steel);
+      for(const side of [-1,1]){
+        const along=-(30+190*s.gearOut),off=side*(10+45*s.gearOut);
+        const fx=pointX(s,along,off),fy=pointY(s,along,off),fz=surf(fx,fy)+(s.gear===GearFault?-.2:.35);
+        const a=hull(-19,-side*2.3,1.5),b=[fx,-fy,fz],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2,Math.min(a[2],b[2])-(s.gear===GearFault?3:1.2)];
+        if(s.gearOut>.01){cable(flat,a,mid,.07,[.85,.82,.7]);cable(flat,mid,b,.07,[.85,.82,.7])}
+        if(s.gearOut>.05){
+          box(lit,...b,2.6,1.2,1,s.gear===GearFault?fault:orange);
+          box(lit,b[0],b[1],b[2]+1.4,.12,.12,2,steel);box(lit,b[0],b[1],b[2]+2.2,.08,.9,.55,s.gear===GearFault?fault:orange);
+        }
+      }
+    }
+    for(let i=0;i<s.targets;i++){
+      if(!isFound(s,i)||isCleared(s,i))continue;
+      const x=targetX(s,i),y=targetY(s,i),z=surf(x,y)+.3,bob=.25*Math.sin(s.time*1.7+i);
+      box(lit,x,-y,z+.5+bob,1.5,1.5,1.3,orange);box(lit,x,-y,z+.55+bob,1.6,1.6,.35,white);
+      box(lit,x,-y,z+1.7+bob,.1,.1,1.4,steel);box(lit,x,-y,z+2.2+bob,.06,.8,.45,white);
+      const age=s.time-s.foundTime;
+      if(age<3)for(let j=0;j<12;j++){const t=j*.524,r=2+age*5;box(flat,x+Math.cos(t)*r,-y+Math.sin(t)*r,z,.8,.8,.15,white)}
+    }
+    if(s.cleared!==shownClear){
+      const fresh=s.cleared&~shownClear;shownClear=s.cleared;
+      for(let i=0;i<MaxTargets;i++)if(fresh&(1<<i))blast={x:targetX(s,i),y:targetY(s,i),t:s.time};
+    }
+    if(blast&&s.time-blast.t<4){
+      const age=s.time-blast.t,z=surf(blast.x,blast.y);
+      for(let j=0;j<28;j++){
+        const t=j*2.39,r=(j%6+1)*age*2.2,h=age*(j%9+8)*5-14*age*age;
+        if(h>-1)box(flat,blast.x+Math.cos(t)*r,-blast.y+Math.sin(t)*r,z+h,1+age*.6,1+age*.6,1.6,age<.25?[1,.8,.4]:white);
+      }
+    }
+    const spray=sprayOf(s)*Math.min(1,Math.abs(s.u)/2.5),count=Math.round(quality().spray*spray);
+    for(let j=0;j<count;j++){
+      const f=(s.time*.9+j*.37)%1,side=j%2?1:-1;
+      box(flat,...hull(15-6*f,side*(2.6+6*f),2.5+5*f-7*f*f),.5,.5,.5,white);
+    }
+    upload(fxLit,lit,0);upload(fxFlat,flat,6);
+  }
   return function render(s,cam){
     const [w,h]=fit(cv),ratio=w/h;
     const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
     const local=(x,y,z)=>[s.x+c*x+sn*y,-s.y-sn*x+c*y,z];
     let eye=cam===1?local(-46,14,23):cam===2?local(7.7,-3.14,5.82):[s.x+28,-s.y+42,19.5];
     let target=cam===1?local(0,-2.3,1.78):cam===2?local(24,-6.6,1.45):[s.x,-s.y,4];
+    // Display motion of the hull: mesh coordinates x forward, y to port, z up.
+    const cr=Math.cos(s.roll),sr=Math.sin(s.roll),cpch=Math.cos(s.pitch),spch=Math.sin(s.pitch);
+    const hull=(x,y,z)=>{const y1=y*cr-z*sr,z1=z*cr+y*sr;return local(x*cpch-z1*spch,y1,z1*cpch+x*spch+s.heave)};
+    let bank=0;
     if(s.voyage){
-      const angle=s.yaw+(gun?s.aim:pan),pitch=gun?-.014:(cam===2?-.07:-.165)/zoom;
-      eye=gun?local(11.52,0,5.3):cam===2?local(8.55,0,5.63):local(-57,9,16);
-      if(cam===1 && !gun && pan!==0)eye=[s.x-57*Math.cos(angle)+9*Math.sin(angle),-s.y+57*Math.sin(angle)+9*Math.cos(angle),16];
+      const operator=cam===3&&!gun;
+      const rel=gun?s.aim:operator?Math.PI+pan:pan,angle=s.yaw+rel;
+      const onboard=gun||cam===2||operator, k=onboard?1:steady();
+      let pitch=gun?-.014:operator?-.2:(cam===2?-.07:-.165)/zoom;
+      pitch+=k*(s.pitch*Math.cos(rel)-s.roll*Math.sin(rel));
+      bank=k*(s.roll*Math.cos(rel)+s.pitch*Math.sin(rel));
+      eye=gun?hull(11.52,0,5.3):cam===2?hull(8.55,0,5.63):operator?hull(-13,0,9.5):local(-57,9,16+k*s.heave);
+      if(cam===1 && !gun && pan!==0)eye=[s.x-57*Math.cos(angle)+9*Math.sin(angle),-s.y+57*Math.sin(angle)+9*Math.cos(angle),16+k*s.heave];
       target=[eye[0]+Math.cos(angle),eye[1]-Math.sin(angle),eye[2]+pitch];
     }
-    const front=unit(sub(target,eye)), right=unit(cross(front,[0,0,1])),up=cross(right,front);
+    const front=unit(sub(target,eye));
+    let right=unit(cross(front,[0,0,1])),up=cross(right,front);
+    if(bank){
+      const cb=Math.cos(bank),sb=Math.sin(bank);
+      right=right.map((v,i)=>v*cb-up[i]*sb);up=cross(right,front);
+    }
     const f=s.voyage?(gun?Math.min(3.9,2.18*ratio):Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
     gl.viewport(0,0,w,h);gl.clearColor(.71,.81,.84,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const [name,value] of Object.entries({eye,right,up,front,boat:[s.x,-s.y,-s.yaw]}))gl.uniform3fv(uni[name],value);
     gl.uniform2f(uni.projection,f/ratio,f);
     gl.uniform1f(uni.clock,s.time);gl.uniform1f(uni.speed,s.u);
     gl.uniform1f(uni.cruise,s.voyage?1:0);gl.uniform1f(uni.aim,-s.aim);
+    const om=waveOmega(s),d=s.windFrom+Math.PI,turn=2*Math.PI;
+    gl.uniform3f(uni.motion,s.heave,s.pitch,s.roll);
+    gl.uniform2f(uni.phase,(om*s.time)%turn,(1.37*om*s.time)%turn);
+    gl.uniform2f(uni.dirA,Math.cos(d),Math.sin(d));gl.uniform2f(uni.dirB,Math.cos(d+.35),Math.sin(d+.35));
+    gl.uniform4f(uni.wave,.5*waveHeight(s),0,0,waveNumber(s));
+    const q=quality(),half=s.voyage?q.half:0;
+    gl.uniform3f(uni.grid,Math.round(s.x/4)*4,Math.round(-s.y/4)*4,half);
+    gl.uniform1f(uni.cloud,clampTo((cloudOf(s)-.15)/.85,0,1));
+    gl.uniform1f(uni.fog,Math.max(1.05e-7,3/visibility(s)**2));
+    gl.uniform1f(uni.foam,clampTo((s.sea-2.5)/6,0,1)*shelter(s));
     if(s.voyage){
       if(!terrain)terrain=meshRegion(rawRegion,tri,buffer);
       draw(clouds,4);
       for(const cell of terrain){
-        if(cell.x===undefined || Math.hypot(cell.x-s.x,cell.y+s.y)<4800)draw(cell.b,3);
+        if(cell.x===undefined || Math.hypot(cell.x-s.x,cell.y+s.y)<q.far)draw(cell.b,3);
       }
       for(let i=0;i<3;i++)if(afloat(s,i))draw(localTargets[i],0);
     }else draw(land,0);
     draw(boat,1);draw(turret,5);draw(ocean,2);
+    if(half)draw(seaGrid(),7);
+    if(s.voyage)effects(s,local,hull);
     if(s.voyage && s.time-s.shotTime<.44){
       const age=s.time-s.shotTime,arr=[];
       const a=[s.flashX,-s.flashY,3.94],b=[s.splashX,-s.splashY,s.lastHit?3.8:0];

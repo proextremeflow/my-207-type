@@ -151,13 +151,33 @@ h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
 #home p{margin-bottom:5px}
 #nav button{min-height:29px;font-size:11px}
 }
+
+#ops{position:absolute;top:74px;left:16px;max-width:min(560px,58%);display:grid;gap:5px;background:#051721d0;border:1px solid #d6f1ff33;border-radius:7px;padding:8px 11px;font:600 12px/1.35 var(--mono);pointer-events:none}
+#ops .track{height:5px;background:#28434d;border-radius:3px;overflow:hidden}#ops .track i{display:block;height:100%;width:0;background:var(--mint)}
+#ops #strainTrack i{background:var(--gold)}#ops .warn{color:#ff6d5a}#ops #wx{color:#cfe6ee}#ops #goal{color:var(--mint)}#ops #left{color:var(--gold)}
+#sky{position:absolute;top:64px;right:16px;width:min(330px,calc(100% - 32px));background:#061a24f2;border:1px solid #d6f1ff44;border-radius:9px;padding:12px 14px;display:grid;gap:8px;font:600 12px var(--mono);z-index:2}
+#sky label{display:flex;justify-content:space-between;align-items:center;gap:8px}#sky input[type=range]{width:100%}
+#sky button{min-height:32px}
+.panel{position:fixed;inset:0;background:#05121ae0;display:grid;place-items:center;z-index:6;padding:14px;overflow:auto}
+.panel>div{width:min(640px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:var(--base);border:1px solid #5b7783;border-radius:16px;padding:22px}
+.panel h2{font-size:28px;margin:6px 0 14px}.panel label{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:8px 0;font-size:14px}
+.panel select,.panel input[type=number]{font:600 14px Arial;color:var(--fg);background:#102a37;border:1px solid #477282;border-radius:8px;height:38px;padding:0 8px}
+.panel input[type=range]{flex:1;max-width:260px}
+#keysText{white-space:pre;font:12px/1.5 var(--mono);color:#d6e6ec;overflow:auto}
+.bars{height:8px;background:#28434d;border-radius:4px;position:relative;margin:4px 0}.bars i{position:absolute;top:0;bottom:0;left:0;background:var(--gold);width:50%}.bars i+i{background:var(--mint);opacity:.75}
+#home #more{background:transparent;border:0;color:var(--mint);font-size:14px;padding:0;margin:6px 0 0;height:auto;min-height:30px}
+#cleanCredit{display:none;position:absolute;right:8px;bottom:6px;font:10px Arial;color:#e6f2f4;background:#0007;padding:2px 5px;border-radius:3px}
+body.clean #top,body.clean #guide,body.clean #controls,body.clean #scene .row,body.clean #nav,body.clean #ops,body.clean #sky,body.clean #credit{display:none!important}
+body.clean #cleanCredit{display:block}
+@media(max-width:610px){#ops{top:auto;bottom:118px;left:6px;max-width:calc(100% - 12px);font-size:10px;padding:5px 7px}#sky{top:50px}}
+@media(max-height:500px) and (orientation:landscape){#ops{top:46px;font-size:10px;padding:4px 7px}}
 </style>
 </head>
 <body>
 <section id="home">
 <header>
 <div class="brand"><svg class="badge" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 29 4 19l16-6 16 6-3 10m-13-16v17M11 16V9h18v7M16 9V4h8v5M3 33q4 4 9 0t8 0 8 0 9 0"/></svg>PROJEKT 207P</div>
-<span class="small">ORP GARDNO &nbsp; / &nbsp; 631<br>SYMULACJA 3D &nbsp; · &nbsp; 0.2</span></header>
+<span class="small">ORP GARDNO &nbsp; / &nbsp; 631<br>SYMULACJA 3D &nbsp; · &nbsp; 0.3</span></header>
 <main id="intro">
 <div class="small gold">ZATOKA POMORSKA &nbsp; / &nbsp; ŚWINOUJŚCIE</div>
 <h1>Rejs Świną</h1>
@@ -171,7 +191,8 @@ h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
 </select>
 <button id="sail" class="primary">W rejs &nbsp; →</button></div>
 <div class="row drills"><button id="play">Cumowanie</button><button id="show">▷ &nbsp; Pokaz</button><button id="range">2 × 23 mm</button></div>
-<button id="conditions" aria-pressed="false">Spokojna woda &nbsp; ⇄</button>
+<button id="conditions" aria-pressed="false">Spokojna woda &nbsp; ⇄</button><br>
+<button id="more">Misje, pogoda i ustawienia &nbsp; →</button>
 </main>
 <footer><span>38,47 m &nbsp; / &nbsp; 199 t &nbsp; / &nbsp; 2 śruby</span><span><a href="https://github.com/proextremeflow/my-207-type/blob/main/Docs/Swina.md" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a> &nbsp; · &nbsp; Gra offline</span></footer>
 </section>
@@ -193,10 +214,21 @@ h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
 <button id="mapKey">Mapa <kbd>Tab</kbd></button><button id="scope">Lornetka <kbd>F</kbd></button>
 <button id="rangeKey">Radar <kbd>B</kbd></button><button id="fast">×1 <kbd>H</kbd></button>
 <button id="ukf">UKF <kbd>K</kbd></button><button id="call">Wywołaj <kbd>I</kbd></button>
-<button id="deck">Działko <kbd>G</kbd></button></div>
+<button id="deck">Działko <kbd>G</kbd></button>
+<button id="gearKey">Trał <kbd>N</kbd></button><button id="opsCam">Operator <kbd>8</kbd></button><button id="skyKey">Pogoda <kbd>−/=</kbd></button></div>
 <div id="credit" hidden>OpenFreeMap © OpenMapTiles Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/proextremeflow/my-207-type/blob/main/Docs/Swina.md" target="_blank" rel="noopener">ODbL 1.0</a></div>
 <div class="row"><div id="status"><span id="mode" class="mint"></span> &nbsp; <span id="clock"></span><small id="rate"></small></div>
 <button id="view">Widok &nbsp; ↻</button></div>
+<div id="ops" hidden><span id="wx"></span><span id="goal"></span><div class="track"><i id="bar"></i></div><span id="gear"></span><div class="track" id="strainTrack"><i id="strain"></i></div><span id="left"></span></div>
+<div id="sky" hidden>
+<div class="row"><b class="gold">POGODA</b><button id="skyClose">Zamknij</button></div>
+<label>Stan 0–10 B <b id="skyValue"></b></label><input id="skySea" type="range" min="0" max="10" step="1" value="0" aria-label="Stan pogody w skali 0 do 10">
+<label><span><input type="checkbox" id="windOwn"> Niezależny kierunek wiatru</span><b id="windValue"></b></label>
+<input id="skyWind" type="range" min="0" max="355" step="5" value="270" aria-label="Kierunek, z którego wieje wiatr">
+<label><span><input type="checkbox" id="skyRandom"> Pogoda losowa</span></label>
+<small class="label">Przybliżenie do gry, nie prognoza morska</small>
+</div>
+<div id="cleanCredit">© OpenStreetMap contributors · ODbL 1.0 · OpenFreeMap © OpenMapTiles</div>
 </div>
 <div id="guide"><div><strong id="step"></strong><span id="hint"></span></div><div id="fire" hidden><button data-key="KeyJ" aria-label="Obrót w lewo">◀ <kbd>J</kbd></button><button id="trigger" data-key="Space">Ogień</button><button data-key="KeyL" aria-label="Obrót w prawo">▶ <kbd>L</kbd></button></div><button id="rope" class="primary">Podaj cumy</button></div>
 <div id="controls">
@@ -207,6 +239,41 @@ h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
 <div class="stop"><span class="small">Maszyny</span><button data-key="KeyX">Stop <kbd>X</kbd></button></div>
 </div>
 </section>
+<div id="missionsPanel" class="panel" hidden><div role="dialog" aria-modal="true" aria-labelledby="missionsTitle">
+<div class="small gold">WERSJA 0.3 &nbsp; / &nbsp; ĆWICZENIA FIKCYJNE</div>
+<h2 id="missionsTitle">Misje i ustawienia</h2>
+<label>Misja <select id="missionSel">
+<option value="1">1 &nbsp; Wybrzeże Bałtyku</option><option value="2">2 &nbsp; Pogarszająca się pogoda</option>
+<option value="3">3 &nbsp; Trałowanie, spokojnie</option><option value="4">4 &nbsp; Trałowanie, sztorm</option>
+<option value="5">5 &nbsp; Ćwiczenie łączone</option><option value="6">6 &nbsp; Piaskownica</option></select></label>
+<p id="missionNote"></p>
+<label>Pogoda na starcie rejsu, cumowania i piaskownicy <b id="menuSeaValue"></b></label>
+<input id="menuSea" type="range" min="0" max="10" step="1" value="0" aria-label="Pogoda na starcie" style="width:100%">
+<div id="sandbox" hidden>
+<label>Cele ćwiczebne <b id="menuTargetsValue"></b><input id="menuTargets" type="range" min="0" max="8" step="1" value="4"></label>
+<label>Miejsce startu: lista „Miejsce startu” w menu</label>
+<label><span><input type="checkbox" id="menuRandom"> Pogoda losowa</span></label>
+<label>Ziarno losowania (0 = domyślne) <input id="menuSeed" type="number" min="0" max="2000000000" value="0"></label>
+</div>
+<label>Grafika <select id="perfSel"><option value="low">Niska</option><option value="medium">Średnia</option><option value="high">Wysoka</option></select></label>
+<label>Ruch kamery zewnętrznej <select id="motionSel"><option value="0.25">Stabilizowana</option><option value="0.5">Umiarkowana</option><option value="1">Pełna</option></select></label>
+<div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:14px"><button id="launch" class="primary">Rozpocznij misję &nbsp; →</button><button id="keysOpen">Sterowanie</button><button id="padOpen">Gamepad</button><button id="missionsClose">Zamknij</button></div>
+</div></div>
+<div id="keysPanel" class="panel" hidden><div role="dialog" aria-modal="true" aria-labelledby="keysTitle">
+<h2 id="keysTitle">Sterowanie</h2><div id="keysText"></div>
+<div class="row" style="margin-top:12px"><button id="keysClose" class="primary">Zamknij</button></div></div></div>
+<div id="padPanel" class="panel" hidden><div role="dialog" aria-modal="true" aria-labelledby="padTitle">
+<h2 id="padTitle">Kalibracja gamepada</h2><p id="padState"></p>
+<b class="small">Ster: lewa gałka ↔</b><div class="bars"><i id="rudderRaw"></i><i id="rudderOut"></i></div>
+<label>Martwa strefa <b id="rudderDead"></b><input id="rudderDeadIn" type="range" min="0" max=".4" step=".01"></label>
+<label>Czułość <b id="rudderGain"></b><input id="rudderGainIn" type="range" min=".5" max="2" step=".05"></label>
+<label><span><input type="checkbox" id="rudderInvert"> Odwróć oś steru</span></label>
+<b class="small">Rozglądanie i obrót działka: prawa gałka ↔</b><div class="bars"><i id="lookRaw"></i><i id="lookOut"></i></div>
+<label>Martwa strefa <b id="lookDead"></b><input id="lookDeadIn" type="range" min="0" max=".4" step=".01"></label>
+<label>Czułość <b id="lookGain"></b><input id="lookGainIn" type="range" min=".5" max="2" step=".05"></label>
+<label><span><input type="checkbox" id="lookInvert"> Odwróć oś rozglądania</span></label>
+<p class="small">Złoty pasek to surowe wychylenie, zielony to wartość po kalibracji.</p>
+<div class="row"><button id="padClose" class="primary">Zamknij</button></div></div></div>
 <div id="overlay" hidden><div id="dialog" role="dialog" aria-modal="true" aria-labelledby="outcome">
 <div class="small gold" id="flag"></div>
 <h2 id="outcome"></h2><p id="detail"></p>
