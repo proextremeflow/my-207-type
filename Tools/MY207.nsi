@@ -1,3 +1,6 @@
+!ifndef EXE
+  !define EXE "TralowiecSwinojscie.exe"
+!endif
 Unicode True
 !include "MUI2.nsh"
 !include "x64.nsh"
@@ -27,7 +30,8 @@ Section "Gra"
   File /r "${STAGE}\*"
   WriteUninstaller "$INSTDIR\Odinstaluj.exe"
   CreateDirectory "$SMPROGRAMS\HAURATRONS"
-  CreateShortcut "$SMPROGRAMS\HAURATRONS\Trałowiec.lnk" "$INSTDIR\MY207.exe"
+  CreateShortcut "$SMPROGRAMS\HAURATRONS\Trałowiec.lnk" "$INSTDIR\${EXE}"
+  CreateShortcut "$DESKTOP\Trałowiec Świnoujście.lnk" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${AppKey}" "DisplayName" "Trałowiec Świnoujście — Nowa Generacja"
   WriteRegStr HKCU "${AppKey}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${AppKey}" "Publisher" "HAURATRONS"
@@ -44,6 +48,7 @@ Section "Uninstall"
   ; Only files in this build's manifest. No recursive removal of game or user folders.
   !include "${MANIFEST}"
   Delete "$SMPROGRAMS\HAURATRONS\Trałowiec.lnk"
+  Delete "$DESKTOP\Trałowiec Świnoujście.lnk"
   RMDir "$SMPROGRAMS\HAURATRONS"
   Delete "$INSTDIR\Odinstaluj.exe"
   RMDir "$INSTDIR"

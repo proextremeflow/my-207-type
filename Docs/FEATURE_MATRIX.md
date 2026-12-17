@@ -33,9 +33,22 @@ Legend: **Done**: implemented and tested in C++ or the browser. **Partial**: wor
 | 5 | Radar: sweep, scale, world objects | Done (browser); Partial (UE) | |
 | 5 | Conning display | Done | |
 | 6 | Nav-light panel, horn, searchlight, VHF, clock, alarms, heel and trim, engine temps, fuel, power panel, brightness, night mode | Done in the browser; state and HUD in UE, no UE horn sound, searchlight or light modes | |
-| 7 | First-person movement architecture, interaction system, VR readiness | Partial: hot-spot interaction and hull-space modules; no walking between rooms beyond the existing deck walk | BRIDGE_ARCHITECTURE.md |
+| 7 | First-person movement architecture, interaction system, VR readiness | Browser: Done (playable release: `ShipWalk.h` rooms, doors, stairs, panels, `interior_ui.py`); UE: not wired | INTERIORS.md |
 | 8 | Weather, day/night, rain, fog, wipers, engine sounds, wind and waves, hull vibration, civilian traffic, city lights, port sounds | Done (existing systems + wipers and vibration) | |
 | 9 | Separated layers, one data source | Done | BRIDGE_ARCHITECTURE.md |
 | 10 | Limited screen update rate, shared materials, modular devices | Done (10 Hz screens, shared boxes). LOD, profiling: Needs test in UE | |
 | 11.1–9 | Lever independence, animation, wheel, compass, GNSS and map, wind, night mode, docking, scenarios | Done | `bridge.cpp`, `bridge_ui.py`, `check.py`, `browser.py`, `release.py`, `postcard.py` |
 | 11.10–12 | UE 5.6 compile, Play, performance | **Blocked**: no Windows or UE in this environment | NativeBuild.md |
+
+
+## Playable release (feature/playable-release, 17.12.2026)
+
+| Priority | Requirement | C++ | Browser | UE | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| P0 | Compile and run, `TralowiecSwinojscie.exe`, keep Start.cmd | — | — | **Blocked** (no Windows/UE) | NativeBuild.md, target file added |
+| P1 | Controls, bridge, cameras, stable voyage | Done | Done | Not compiled | check.py, browser.py, bridge_ui.py |
+| P2 | Graphics, water, audio, weather | Existing | Existing + interior lights, escape signs | Not compiled | screenshots |
+| P3 | Walk through the ship: bridge, corridor, decks, crew room, engine room, technical room; doors, lights, collisions, stairs, interactions; ship sails on | Done | Done | Not wired | walk.cpp, interior_ui.py, Docs/Spacer-*.jpg |
+| P4 | Singularity MVP: World, Resonance, Ghost, Core; causes, symptoms, consequences; ignore / investigate / counteract | Done | Done | Not wired | singularity.cpp, shipmind.cpp, interior_ui.py |
+| — | Menu modes, settings (quality, resolution, volume, mouse, FOV), save/load | — | Done | Codex menu not compiled | interior_ui.py, release.py |
+| — | Visual research | — | — | — | VISUAL_RESEARCH.md (text sources only, no videos watched) |

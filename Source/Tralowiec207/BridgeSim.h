@@ -49,6 +49,9 @@ struct Bridge
     double fuel = 0.86;
     double tempPort = 62;
     double tempStbd = 62;
+    // Extra engine heat from a fault (ShipMind.h); 0 in normal running.
+    double heatPort = 0;
+    double heatStbd = 0;
     double alarms = 0;
     double acknowledged = 0;
     double range = 1500;
@@ -146,8 +149,8 @@ inline void bridgeTick(Bridge& b, State& s, const Coast& m)
     // Fictional fuel use grows with the cube of each shaft; temperatures follow the load.
     b.fuel = bigger(0.0,b.fuel - h*0.0000045*(0.05 + std::pow(std::abs(s.port),3.0) + std::pow(std::abs(s.stbd),3.0)));
     const double load = 0.012*s.sea*shelter(s);
-    b.tempPort = approach(b.tempPort,62 + 30*std::abs(s.port) + 25*load*std::abs(s.port),0.4*h);
-    b.tempStbd = approach(b.tempStbd,62 + 30*std::abs(s.stbd) + 25*load*std::abs(s.stbd),0.4*h);
+    b.tempPort = approach(b.tempPort,62 + 30*std::abs(s.port) + 25*load*std::abs(s.port) + b.heatPort,0.4*h);
+    b.tempStbd = approach(b.tempStbd,62 + 30*std::abs(s.stbd) + 25*load*std::abs(s.stbd) + b.heatStbd,0.4*h);
     b.scan += h;
     if (b.scan>=0.25) { b.scan = 0; b.depth = echo(s,m); }
     if (b.horn>0) b.hornTime = s.time;

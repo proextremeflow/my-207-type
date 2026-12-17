@@ -8,6 +8,8 @@ Szymon Kowalczyk · HAURATRONS · Unreal Engine 5.6 · PC
 
 ![Ekran tytułowy w Chromium](Docs/Menu-NG.jpg)
 
+**Gałąź `feature/playable-release` (17.12.2026).** Doszły: spacer po fikcyjnych wnętrzach okrętu (korytarz, mesa, pomieszczenie techniczne, siłownia, schody, sterówka, drzwi), HAURATRONS SINGULARITY ENGINE (Resonance, Ghost, Core) w trybie emergentnym, tryby menu „Rejs w trudnych warunkach”, „Zwiedzanie okrętu”, „Tryb emergentny”, czułość myszy i pole widzenia. Przetestowane w C++ i w przeglądarce. **Unreal nie był kompilowany ani uruchomiony; `TralowiecSwinojscie.exe` jeszcze nie istnieje.** [Raport](Docs/TestReport-Playable.md) · [Jak zbudować i blokery](Docs/NativeBuild.md) · [Singularity](Docs/SINGULARITY_ENGINE.md) · [Wnętrza](Docs/INTERIORS.md)
+
 **Stan 1.0.0-rc.ng1 z 17 grudnia 2026 r.** Działają i przeszły próby model C++ oraz grywalna wersja przeglądarkowa. Warstwa UE, paczka MY207.exe, instalator z grą i wydajność na PC wymagają sprawdzenia na Windowsie. [Audyt i wyniki](Docs/CODEX_HANDOFF.md) · [Procedura Win64](Docs/NativeBuild.md) · [Historia zmian](CHANGELOG.md)
 
 ## Dwa nowe rejsy

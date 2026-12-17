@@ -25,7 +25,8 @@ const bindings=[
   ['Minus','−','Pogoda o stopień słabiej','Pogoda'],['Equal','=','Pogoda o stopień silniej','Pogoda'],
   ['Comma',',','Wiatr 15° w lewo (niezależny kierunek)','Pogoda'],['Period','.','Wiatr 15° w prawo (niezależny kierunek)','Pogoda'],
   ['Digit0','0','Pogoda losowa','Pogoda'],
-  ['Digit7','7','Spacer po pokładzie: W/S krok, A/D lub U/O obrót, Y patrz na wprost','Kamera'],
+  ['Digit7','7','Spacer po okręcie: W/S krok, A/D obrót, mysz rozglądanie, E drzwi i panele','Kamera'],
+  ['F8','F8','Panel diagnostyczny Singularity','Rejs'],
   ['Numpad5','Num 5','Autopilot wł./wył. (kurs bieżący)','Mostek'],['Numpad7','Num 7 / 9','Kurs zadany −1° / +1°','Mostek'],['Numpad1','Num 1 / 3','Kurs zadany −10° / +10°','Mostek'],
   ['Backquote','`','Syrena','Mostek'],['Semicolon',';','Wycieraczki: wył. / przerywane / ciągłe','Mostek'],['Quote',"'",'Światła nawigacyjne','Mostek'],
   ['Backslash','\\','Jasność ekranów','Mostek'],['Slash','/','Potwierdź alarmy','Mostek'],
@@ -57,6 +58,7 @@ function controlsOff(){
 function control(key,down){
   if(key==='ArrowLeft')key=sim.voyage&&gun?'KeyJ':'KeyA';
   if(key==='ArrowRight')key=sim.voyage&&gun?'KeyL':'KeyD';
+  if(sim.voyage&&deck&&active&&!paused&&key==='KeyE'){if(down)walkInteract();return}
   if(sim.voyage&&deck&&active&&!paused&&deckKeys.includes(key)){if(down)held.add(key);else held.delete(key);return}
   if(key==='Numpad8'||key==='Numpad2'){if(down)held.add(key);else held.delete(key);return}
   const arrow=key==='KeyA'||key==='KeyD';
@@ -125,7 +127,7 @@ function start(isDemo=false,preset=0,config=null){
   document.activeElement?.blur();window.scrollTo(0,0);
   carry=0;last=performance.now();lastDraw=-Infinity;
   initVoyage(preset);syncSky();
-  world=newWorld();initWorld(world,sim);resetBridge();
+  world=newWorld();initWorld(world,sim);resetBridge();resetMind(!!launch.emergent,launch.mindSeed??(1+Math.floor(Math.random()*2147483645)));
   setView(isDemo||preset?1:0);instruments();
   cancelAnimationFrame(frameId);frameId=requestAnimationFrame(advance);
 }
@@ -185,7 +187,7 @@ function advance(t){
   padAxes();deckStep(real);
   while(carry>=Dt && sim.phase<Berth){
     if(demo)demoInput(sim);
-    if(sim.voyage){voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));worldTick(world,sim,coast);bridgeTick(bridge,sim,coast);if(launch.campaign)campaignStep()}
+    if(sim.voyage){voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));worldTick(world,sim,coast);bridgeTick(bridge,sim,coast);mindTick(Dt);if(launch.campaign)campaignStep()}
     else tick(sim);
     carry-=Dt;
   }

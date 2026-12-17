@@ -227,11 +227,14 @@ function showTitle(){
   <button class="pairButton" id="tLoad">Wczytaj grę</button>
   <button class="pairButton" id="tMissions">Wybór misji</button>
   <button class="pairButton" id="tFree">Swobodny rejs</button>
+  <button class="pairButton" id="tStorm">Rejs w trudnych warunkach</button>
+  <button class="pairButton" id="tTour">Zwiedzanie okrętu</button>
+  <button class="pairButton" id="tEmergent">Tryb emergentny</button>
   <button class="pairButton" id="tProfile">Profil gracza</button>
   <button class="pairButton" id="tSettings">Ustawienia</button>
   <button class="pairButton" id="tControls">Sterowanie</button>
   <button class="pairButton" id="tAbout">O grze</button>
-  <button class="pairButton" id="tClassic">Tryb klasyczny</button>
+  <button class="pairButton" id="tClassic">Cumowanie (tryb klasyczny)</button>
   <button class="pairButton" id="tQuit">Wyjście</button>
   <div class="who">Autor: Szymon Kowalczyk · HAURATRONS<br>Fikcyjna modernizacja · wersja ${VERSION}<br>© OpenStreetMap contributors · ODbL 1.0</div></nav><div></div>`;
   title.hidden=false;
@@ -243,6 +246,9 @@ function showTitle(){
   el('tLoad').onclick=()=>loadPanel(false);
   el('tMissions').onclick=missionSelect;
   el('tFree').onclick=()=>briefing(10);
+  el('tStorm').onclick=()=>launchMode('storm');
+  el('tTour').onclick=()=>launchMode('tour');
+  el('tEmergent').onclick=()=>launchMode('emergent');
   el('tProfile').onclick=profilePanel;
   el('tSettings').onclick=()=>settingsPanel(false);
   el('tControls').onclick=()=>{showKeys();keyTable();profileList()};
@@ -298,16 +304,18 @@ function briefing(c){
   el('bBack').onclick=()=>{closePanel('briefPanel');if(!active||attract)showTitle()};
 }
 let runId='',sessionMark=0;
-function launchCampaign(c,saved=null){
+function launchCampaign(c,saved=null,mode=null){
   closeAllPanels();leaveAttract();
   const level=c===10?menuWeather():c===Postcard?(menuWeather()||2):3,count=c===10?+el('menuTargets').value:0;
-  const cfg=saved?saved.launch:{campaign:c,level,count,random:c===10&&el('menuRandom').checked?1:0,seed:c===10?+el('menuSeed').value:0};
+  const cfg=saved?saved.launch:mode||{campaign:c,level,count,random:c===10&&el('menuRandom').checked?1:0,seed:c===10?+el('menuSeed').value:0};
   lastAuto=c===Postcard?performance.now():0; start(false,0,cfg);
   runId=saved?saved.runId:Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   if(saved){
     Object.assign(sim,saved.sim);
     if(saved.bridge){bridge=newBridge();for(const k in saved.bridge)bridge[k]=Array.isArray(saved.bridge[k])?Float64Array.from(saved.bridge[k]):saved.bridge[k];route=saved.route||[]}
     for(const [dst,src] of [[world,saved.world],[play,saved.play]])for(const k in src)dst[k]=Array.isArray(src[k])?Float64Array.from(src[k]):src[k];
+    if(saved.mind){for(const [dst,src] of [[mind,saved.mind],[life,saved.life]])for(const k in src)dst[k]=Array.isArray(src[k])?Float64Array.from(src[k]):src[k];mindSeen=mind.busCount}
+    deck=null;if(saved.deck){deck=newWalk();for(const k in saved.deck)deck[k]=Array.isArray(saved.deck[k])?Float64Array.from(saved.deck[k]):saved.deck[k]}
     checkpoint=cloneRun();syncSky();draw();
   }
   camp.hidden=false;sessionMark=performance.now();
@@ -347,6 +355,8 @@ function settingsPanel(inGame){
   <label>Dym (cząstki) <input type="range" min="16" max="128" step="8" value="${custom.smoke}" data-c="smoke"></label>
   <label>Bryzgi <input type="range" min="0" max="30" step="2" value="${custom.spray}" data-c="spray"></label>
   <label>Deszcz <input type="range" min="0" max="300" step="10" value="${custom.rain}" data-c="rain"></label></div>
+  <label>Czułość myszy (mostek, spacer) <input type="range" min=".25" max="3" step=".05" value="${settings.mouse??1}" id="sMouse"></label>
+  <label>Pole widzenia na mostku i w spacerze (0 = automatycznie) <input type="range" min="0" max="100" step="5" value="${settings.fov??0}" id="sFov"> <span id="sFovVal">${settings.fov?settings.fov+'°':'auto'}</span></label>
   <label>Ruch kamery zewnętrznej <select id="sMotion"><option value="0.25">Stabilizowana</option><option value="0.5">Umiarkowana</option><option value="1">Pełna</option></select></label>
   <h3>Dźwięk</h3>${vol('master','Głośność główna')}${vol('music','Muzyka')}${vol('engines','Silniki')}${vol('sea','Morze i pogoda')}${vol('radio','Radio')}${vol('equip','Efekty wyposażenia')}${vol('ui','Interfejs')}
   <label><span><input type="checkbox" id="sMusic" ${mix.musicOn?'checked':''}> Muzyka włączona</span><span><input type="checkbox" id="sMusicGame" ${mix.musicInGame?'checked':''}> Muzyka podczas rejsu</span></label>
@@ -358,6 +368,8 @@ function settingsPanel(inGame){
   el('sMusic').onchange=e=>{mix.musicOn=e.target.checked;store.set('audio',mix);applyMix()};
   el('sMusicGame').onchange=e=>{mix.musicInGame=e.target.checked;store.set('audio',mix);applyMix()};
   el('sMotion').onchange=e=>{settings.motion=+e.target.value;save()};
+  el('sMouse').oninput=e=>{settings.mouse=+e.target.value;save()};
+  el('sFov').oninput=e=>{settings.fov=+e.target.value;put('sFovVal',settings.fov?settings.fov+'°':'auto');save();if(active)draw()};
   el('sBenchRun').onclick=()=>benchmark(true);
   el('sBack').onclick=()=>{closePanel('settingsPanel');if(inGame)pausePanel()};
 }
@@ -407,10 +419,35 @@ function quitGame(){
   el('qBack').onclick=()=>closePanel('quitPanel');
 }
 
+// Playable-release modes on top of the free voyage (campaign 10): storm, ship tour, emergent.
+// The Singularity engine (faults with causes and symptoms) runs only in the emergent mode.
+function launchMode(kind,saved=null){
+  const cfg=saved?saved.launch:{campaign:10,level:kind==='storm'?6:kind==='tour'?1:3,count:0,random:0,seed:0,mode:kind,
+    emergent:kind==='emergent'?1:0,mindSeed:1+Math.floor(Math.random()*2147483645)};
+  launchCampaign(10,saved,cfg);
+  if(saved)return;
+  // Open water east of the entrance, heading north; the patrol step below keeps her off the coast.
+  sim.x=3900;sim.y=-3400;sim.yaw=0;sim.u=2;
+  // Under way on autopilot, so the ship keeps sailing while the player walks or watches.
+  telegraph(sim,0,kind==='storm'?3:2);telegraph(sim,1,kind==='storm'?3:2);setCourseTo(bridge,sim.yaw);bridge.autopilot=1;
+  if(kind==='tour'){deck=startWalk();setView(1);walkSay('Zwiedzanie: W/S krok, A/D obrót, mysz rozglądanie, E drzwi i panele.',8)}
+  else{setView(4);if(kind==='emergent')walkSay('Tryb emergentny: usterki mają przyczyny i objawy. Szukaj ich w siłowni i pomieszczeniu technicznym (7 — spacer, F8 — diagnostyka).',10)}
+  updateDeck();instruments();draw();
+}
+
+// Long walks and emergent play: while the autopilot steers, turn away from land or the map edge
+// seen 700 m ahead (the player can always take over). Game helper, not a navigation procedure.
+let patrolTurn=-1e9;
+function patrolStep(){
+  if(!bridge.autopilot||sim.time-patrolTurn<90)return;
+  const a=sim.yaw,x=sim.x+700*Math.cos(a),y=sim.y+700*Math.sin(a);
+  if(edgeDistance(sim,coast)<1500||!wet(coast,x,y)||!wet(coast,(sim.x+x)/2,(sim.y+y)/2)){patrolTurn=sim.time;setCourseTo(bridge,wrapPi(bridge.setCourse+150*Rad))}
+}
+
 // ---------- Saves ----------
 function snapshotSave(){
   const arr=o=>{const r={};for(const k in o)r[k]=o[k] instanceof Float64Array?Array.from(o[k]):o[k];return r};
-  return {v:1,saved:Date.now(),profile:players.current,launch:{...launch},runId,sim:{...sim},world:arr(world),play:arr(play),bridge:arr(bridge),route,
+  return {v:1,saved:Date.now(),profile:players.current,launch:{...launch},runId,sim:{...sim},world:arr(world),play:arr(play),bridge:arr(bridge),route,mind:arr(mind),life:arr(life),deck:deck?arr(deck):null,
     title:missions[launch.campaign]?.title||'Rejs'};
 }
 function saveGame(slot){
@@ -472,6 +509,7 @@ let lastAuto=0,restoreMsg=-1e9;
 function cloneRun(){const c=o=>{const r={};for(const k in o)r[k]=o[k] instanceof Float64Array?Float64Array.from(o[k]):o[k];return r};return {sim:{...sim},world:c(world),play:c(play)}}
 function campaignStep(){
   if(attract){attractStep();playTick(play,sim,coast);return}
+  if(launch.mode)patrolStep();
   playTick(play,sim,coast);
   if(sim.coastalMode===1){
     if(performance.now()-lastAuto>60000){lastAuto=performance.now();saveGame('auto')}

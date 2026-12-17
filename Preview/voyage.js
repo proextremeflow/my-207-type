@@ -142,8 +142,9 @@ function onboard(key){
   case 'KeyF':if(!gun&&!overview)zoom=zoom===1?2:zoom===2?4:1;break;
   case 'KeyK':radio=(radio+1)%3;until=-1;tone(650,.13,.05,'sine','radio');break;
   case 'KeyI':until=sim.time+factor*8;tone(890,.25,.05,'sine','radio');tone(458,.28,.03,'sine','radio');break;
+  case 'F8':mindPanel=!mindPanel;break;
   case 'KeyY':pan=0;zoom=1;if(deck){deck.yaw=0;deck.pitch=-.05}break;
-  case 'Digit7':if(!draw3d)return false;controlsOff();deck=deck?null:{x:-12,y:0,yaw:0,pitch:-.05};gun=overview=operator=false;pan=0;zoom=1;if(deck)setView(1);break;
+  case 'Digit7':if(!draw3d)return false;controlsOff();deck=deck?null:startWalk();gun=overview=operator=false;pan=0;zoom=1;if(deck)setView(1);break;
   case 'KeyU':case 'KeyO':if(deck)return false;if(!gun)pan=clampTo(pan+(key==='KeyU'?-1:1)*30*Rad,-Math.PI,Math.PI);break;
   default:return false;
   }
@@ -233,6 +234,7 @@ function glass(s){
     }
     g.stroke();
     bridgeOverlay(g);
+    interiorOverlay(g,w,h);
     if(seasonOf(s)===2&&s.x<-510&&s.x>-2500&&s.y<0&&s.y>-3200){
       for(let j=0;j<quality().spray;j++){
         g.fillStyle=j%2?'#be7d39bf':'#e5ac4ba3';
@@ -479,22 +481,11 @@ function spatial(s){
   }
 }
 
-// Walk the deck. The walkable area is a simplified outline of the main deck measured from the
-// ship mesh: the deckhouse (x -7.5 to 8.8) is passed on the side walkways, the bow narrows.
+// Outline of the open main deck (kept for reference and tests); the walk itself uses ShipWalk.h.
 function deckBounds(x){return x>14?Math.max(.6,3.1-(x-14)*.45):3.1}
-const House=[-7.5,8.8],Walkway=2.5;
 function deckStep(seconds){
   if(!deck)return;
+  // Shared walk model (ShipWalk.h): decks, interior rooms, stairs, doors and walls.
   const walk=(held.has('KeyW')?1:0)-(held.has('KeyS')?1:0),turn=(held.has('KeyD')?1:0)-(held.has('KeyA')?1:0)+(held.has('KeyO')?1:0)-(held.has('KeyU')?1:0);
-  deck.yaw=((deck.yaw+(turn*1.6+pad.look*1.8)*seconds+3*Math.PI)%(2*Math.PI))-Math.PI;
-  const step=walk*1.4*seconds+pad.helm*0;
-  deck.x=clampTo(deck.x+Math.cos(deck.yaw)*step,-19,17);
-  const half=deckBounds(deck.x);
-  const y=clampTo(deck.y-Math.sin(deck.yaw)*step,-half,half);
-  const inHouse=x=>x>House[0]&&x<House[1];
-  if(inHouse(deck.x)&&Math.abs(y)<Walkway){
-    // Blocked by the deckhouse: keep to the walkway on the current side, or step back out of it.
-    if(Math.abs(deck.y)>=Walkway)deck.y=Math.sign(deck.y)*Walkway;
-    else deck.x=deck.x-Math.cos(deck.yaw)*step;
-  }else deck.y=y;
+  walkStep(deck,walk,0,turn+pad.look*1.8/1.6,seconds);
 }

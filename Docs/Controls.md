@@ -53,6 +53,18 @@ V cycles the views: stern → bridge wing → **bridge room** → stern.
 
 All keys are listed in the controls table and can be remapped in the browser.
 
+## Walking through the ship and the emergent mode (playable release, browser)
+
+| Key | Action |
+| --- | --- |
+| 7 | Walk on / off (starts on the aft deck) |
+| W / S | Step forward / back |
+| A / D, U / O | Turn |
+| Mouse, left button held | Look around (sensitivity in Ustawienia) |
+| E | Open or close a door; use a panel (engine room, technical room: first diagnose, then repair, 6 s); at the helm, take over in the bridge view |
+| Y | Look straight ahead |
+| F8 | Singularity diagnostics: intent, decisions, active faults, suspicions |
+
 ## Remapping and profiles (0.4, browser)
 
 "Misje, pogoda i ustawienia" → **Sterowanie**: click a key in the table, then press the new key. If the key is taken, the two actions swap. Escape cancels. Esc, Tab, Enter, M and P stay fixed. Remapped keys are marked `*`.

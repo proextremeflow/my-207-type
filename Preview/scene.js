@@ -364,7 +364,9 @@ function graphics(){
     const frame=[.16,.18,.2],panel=[.12,.13,.15],floor=[.24,.25,.26],trim=[.55,.57,.6];
     B(6.2,0,4.0,4.3,4.7,.06,floor);
     B(6.2,0,6.62,4.3,4.9,.08,[.62,.63,.64]);
-    B(4.05,0,5.3,.08,4.9,2.6,[.4,.42,.45]);
+    // Back wall with the stairway opening from the corridor below (ShipWalk.h).
+    for(const side of [1,-1])B(4.05,side*1.525,5.3,.08,1.85,2.6,[.4,.42,.45]);
+    B(4.05,0,6.35,.08,1.2,.5,[.4,.42,.45]);
     B(4.05,1.2,5.0,.1,.9,2.0,[.25,.27,.3]);
     for(const side of [1,-1]){
       B(6.2,side*2.42,4.5,4.3,.08,1.0,[.4,.42,.45]);B(6.2,side*2.42,6.45,4.3,.08,.35,frame);
@@ -623,6 +625,7 @@ function graphics(){
       // Running lights from the bridge panel: 1 under way, 2 at anchor (all-round white), 0 off.
       const mode=typeof bridge!=='undefined'?bridge.navLights:1;
       const set=mode===1?[[6,0,11.6,[1,.98,.9]],[7.6,3.4,6.3,[1,.15,.1]],[7.6,-3.4,6.3,[.15,1,.35]],[-18.6,0,3.6,[1,.98,.9]]]:mode===2?[[6,0,11.6,[1,.98,.9]],[-18.6,0,4.2,[1,.98,.9]]]:[];
+      if(typeof life!=='undefined'&&life.lampOut>0)set.shift();   // fictional fault: masthead lamp out
       for(const [x,y,z,col] of set)box(glow,...hull(x,y,z),.45,.45,.45,col);
     }
     // Searchlight on the bridge roof: a beam of glow cubes along the set bearing, fading out.
@@ -654,7 +657,7 @@ function graphics(){
       bank=k*(s.roll*Math.cos(rel)+s.pitch*Math.sin(rel));
       // cam 4: helmsman's eye inside the fictional bridge room, behind the console.
       eye=gun?hull(11.52,0,5.3):cam===4?hull(6.45,0,5.6):cam===2?hull(8.55,0,5.63):operator?hull(-13,0,9.5):local(-57,9,16+k*s.heave);
-      if(deck&&!gun){eye=hull(deck.x,deck.y,DeckEye);const a=s.yaw+deck.yaw;pitch=deck.pitch+s.pitch*Math.cos(deck.yaw)-s.roll*Math.sin(deck.yaw);bank=s.roll*Math.cos(deck.yaw)+s.pitch*Math.sin(deck.yaw);
+      if(deck&&!gun){eye=hull(deck.x,deck.y,deck.z+EyeHeight);const a=s.yaw+deck.yaw;pitch=deck.pitch+s.pitch*Math.cos(deck.yaw)-s.roll*Math.sin(deck.yaw);bank=s.roll*Math.cos(deck.yaw)+s.pitch*Math.sin(deck.yaw);
         target=[eye[0]+Math.cos(a),eye[1]-Math.sin(a),eye[2]+pitch];}
       if(cam===1 && !gun && !deck && pan!==0)eye=[s.x-57*Math.cos(angle)+9*Math.sin(angle),-s.y+57*Math.sin(angle)+9*Math.cos(angle),16+k*s.heave];
       if(!deck||gun)target=[eye[0]+Math.cos(angle),eye[1]-Math.sin(angle),eye[2]+pitch];
@@ -669,7 +672,8 @@ function graphics(){
       const cb=Math.cos(bank),sb=Math.sin(bank);
       right=right.map((v,i)=>v*cb-up[i]*sb);up=cross(right,front);
     }
-    const f=photo?1/Math.tan(photo.fov*Rad/2):s.voyage?(gun?Math.min(3.9,2.18*ratio):cam===4?Math.min(1.45,1.2*ratio)*zoom:Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
+    const wide=s.voyage&&!gun&&(cam===4||deck),fovSet=typeof settings!=='undefined'&&settings.fov>0?settings.fov:0;
+    const f=wide&&fovSet&&!photo?1/Math.tan(fovSet*Rad/2)*zoom:photo?1/Math.tan(photo.fov*Rad/2):s.voyage?(gun?Math.min(3.9,2.18*ratio):(cam===4||deck)?Math.min(1.45,1.2*ratio)*zoom:Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
     window.lastCam={eye,front,up,right,f,ratio,w:cv.clientWidth,h:cv.clientHeight,cam,hull};
     gl.viewport(0,0,w,h);gl.clearColor(.71,.81,.84,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const [name,value] of Object.entries({eye,right,up,front,boat:[s.x,-s.y,-s.yaw]}))gl.uniform3fv(uni[name],value);
@@ -698,13 +702,15 @@ function graphics(){
       for(let i=0;i<3;i++)if(!s.coastalMode&&afloat(s,i))draw(localTargets[i],0);
     }else draw(land,0);
     // From inside the bridge the hull's own walls are culled; the room is drawn in its own pass.
-    if(cam===4&&s.voyage){gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw(boat,1);gl.disable(gl.CULL_FACE)}else draw(boat,1);
+    const indoors=s.voyage&&typeof insideShip==='function'&&insideShip();
+    if((cam===4||indoors)&&s.voyage){gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw(boat,1);gl.disable(gl.CULL_FACE)}else draw(boat,1);
     draw(turret,5);draw(ocean,2);
     if(half)draw(seaGrid(),7);
     if(s.voyage)effects(s,local,hull);
-    if(cam===4&&s.voyage&&typeof bridge!=='undefined'){
+    if(((cam===4&&!deck)||indoors)&&s.voyage&&typeof bridge!=='undefined'){
       gl.clear(gl.DEPTH_BUFFER_BIT);
       const room=[],lights=[];bridgeRoom(room,lights,s,hull);
+      if(indoors)interiorRoom(room,lights,s,hull,tri,box);
       upload(fxRoom,room,0);upload(fxRoomGlow,lights,8);
     }
     if(s.voyage&&typeof launch!=='undefined'&&launch.campaign){

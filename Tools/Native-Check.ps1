@@ -16,6 +16,8 @@
 [CmdletBinding()]
 param(
     [string]$EngineRoot = "",
+    # Executable name of the packaged game. MY207 is kept as the earlier name.
+    [ValidateSet("TralowiecSwinojscie","MY207")][string]$Target = "TralowiecSwinojscie",
     [switch]$SkipEditor,
     [switch]$SkipShipping,
     [switch]$SkipPerf,
@@ -131,14 +133,14 @@ if (-not $SkipShipping) {
     if ($Previous) { $Archive = $Previous.FullName }
 }
 if (-not $SkipShipping) {
-    Step "Pakiet Shipping MY207.exe (BuildCookRun)" {
+    Step "Pakiet Shipping $Target.exe (BuildCookRun)" {
         Run (Join-Path $EngineRoot "Engine\Build\BatchFiles\RunUAT.bat") @(
-            "BuildCookRun", "-project=`"$Project`"", "-target=MY207", "-platform=Win64", "-clientconfig=Shipping",
+            "BuildCookRun", "-project=`"$Project`"", "-target=$Target", "-platform=Win64", "-clientconfig=Shipping",
             "-build", "-cook", "-stage", "-pak", "-prereqs", "-archive", "-archivedirectory=`"$Archive`"",
             "-noP4", "-utf8output", "-unattended"
         ) (Join-Path $Out "package.log")
-        $exe = Get-ChildItem $Archive -Recurse -Filter "MY207.exe" | Select-Object -First 1
-        if (-not $exe) { throw "w archiwum nie ma MY207.exe" }
+        $exe = Get-ChildItem $Archive -Recurse -Filter "$Target.exe" | Select-Object -First 1
+        if (-not $exe) { throw "w archiwum nie ma $Target.exe" }
         Note "Plik: $($exe.FullName) ($([math]::Round($exe.Length/1MB,1)) MB)"
     }
     Step "ZIP i źródła danych" {
@@ -146,7 +148,7 @@ if (-not $SkipShipping) {
         $game = Get-ChildItem $Archive -Directory | Where-Object { $_.Name -match "^Windows" } | Select-Object -First 1
         if (-not $game) { throw "brak katalogu Windows w archiwum" }
         Copy-Item (Join-Path $Root "Docs\Install-Windows.md") (Join-Path $game.FullName "CZYTAJ-INSTALACJA.md") -Force
-        if (!(Test-Path -LiteralPath (Join-Path $game.FullName "MY207.exe") -PathType Leaf)) { throw "Brak startowego MY207.exe" }
+        if (!(Test-Path -LiteralPath (Join-Path $game.FullName "$Target.exe") -PathType Leaf)) { throw "Brak startowego $Target.exe" }
         if (!(Get-ChildItem $game.FullName -Recurse -Filter "*.pak")) { throw "Brak plików .pak" }
         Copy-Item (Join-Path $Root "Docs\SOURCES.md") $game.FullName -Force
         $data = Join-Path $game.FullName "ODbL"
@@ -165,16 +167,16 @@ if (-not $SkipShipping) {
 if ($Installer) {
     Step "Instalator użytkownika (NSIS 3)" {
         $game = Get-ChildItem $Archive -Directory | Where-Object { $_.Name -match "^Windows" } | Select-Object -First 1
-        $target = Join-Path $Dist "MY207-$Version-Setup.exe"
-        & (Join-Path $PSScriptRoot "New-Installer.ps1") -Stage $game.FullName -Output $target -Version $Version -Compiler $Nsis |
+        $setupFile = Join-Path $Dist "TralowiecSwinoujscie-$Version-Setup.exe"
+        & (Join-Path $PSScriptRoot "New-Installer.ps1") -Stage $game.FullName -Output $setupFile -Version $Version -Compiler $Nsis |
             Out-File (Join-Path $Out "installer.log") -Encoding utf8
-        Note ("Instalator: $target, SHA-256 " + (Get-FileHash $target -Algorithm SHA256).Hash)
+        Note ("Instalator: $setupFile, SHA-256 " + (Get-FileHash $setupFile -Algorithm SHA256).Hash)
     }
 }
 if (-not $SkipPerf) {
     Step "Pomiar wydajności (-PerfRun, $ResX x $ResY)" {
-        $exe = Get-ChildItem $Archive -Recurse -Filter "MY207.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (-not $exe) { throw "brak MY207.exe. Uruchom bez -SkipShipping" }
+        $exe = Get-ChildItem $Archive -Recurse -Filter "$Target.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $exe) { throw "brak $Target.exe. Uruchom bez -SkipShipping" }
         $start = Get-Date
         $p = Start-Process -FilePath $exe.FullName -ArgumentList @("-PerfRun", "-windowed", "-ResX=$ResX", "-ResY=$ResY", "-log") -PassThru
         if (-not $p.WaitForExit(15 * 60 * 1000)) { $p.Kill(); throw "PerfRun nie zakończył się w 15 min" }

@@ -178,6 +178,75 @@ actual=json.loads(run('node','BuildLocal/bridge.js'))
 assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
 print('OK  C++ and JS integrated bridge agree.')
 
+# Singularity core: Resonance, Ghost, bus and seed, generic and game-independent.
+run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/singularity.cpp','-o','BuildLocal/singularity')
+out=run('BuildLocal/singularity')
+print(out.strip())
+expected=list(map(float,re.search('SINGULARITY (.*)',out).group(1).split()))
+test=core+"""
+const g=newSingularity();initCore(g,2027);
+defineKind(g,0,300,200,0.01);setProfile(g,0,Discovery,1);setProfile(g,0,Uncertainty,.6);setSignature(g,0,2,1);
+defineKind(g,1,300,0,0.005);setProfile(g,1,Chaos,1);setProfile(g,1,Survival,.4);setSignature(g,1,3,1);
+defineKind(g,2,300,0,0.002);setProfile(g,2,Survival,1);setSignature(g,2,4,-1);
+g.need[0]=g.need[1]=g.need[2]=1;
+for(let t=0;t<3000*120;++t){
+  observe(g,2,5+20*g.severity[0]+sgRandom(g));observe(g,3,g.severity[1]*40);observe(g,4,30-20*g.severity[2]);
+  coreTick(g,1/120);
+  if(g.seen[1]>0&&g.time-g.seen[1]>60)resolve(g,1);
+}
+console.log(JSON.stringify([g.seed,g.starts,g.resolvedCount,g.fadedCount,g.busCount,g.intent[Chaos],g.intent[Stabilisation],g.suspect[0],g.z[2],dependency(g,2,4)]));
+"""
+Path('BuildLocal/singularity.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/singularity.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS Singularity core agree.')
+
+# Singularity on the ship: long play with three kinds of player, several seeds; JS replays 20 min.
+run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/shipmind.cpp','-o','BuildLocal/shipmind')
+out=run('BuildLocal/shipmind')
+print(out.strip())
+expected=list(map(float,re.search('SHIPMIND (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const s=newState(),b=newBridge(),g=newSingularity(),l=newLife();
+embark(s,4);setWeather(s,3);s.sea=s.seaGoal;s.maxSea=s.sea;setClock(s,18*60);
+initBridge(b,s);initMind(g,l,2027);
+s.yaw=0;setCourseTo(b,0);b.autopilot=1;telegraph(s,0,3);telegraph(s,1,3);
+for(let k=0;k<1200*120;++k){
+  if(k%(120*900)===0)setCourseTo(b,Math.trunc(k/(120*900))%2===0?0:Pi);
+  voyageTick(s,m,0,false);bridgeTick(b,s,m);lifeTick(g,l,s,b,1/120);
+  if(k%120!==0)continue;
+  for(let room=RoomEngine;room<=RoomTech;++room){const f=faultIn(g,room);if(f<0)continue;if(g.seen[f]>0&&g.time-g.seen[f]>45)startRepair(g,l,room);}
+}
+console.log(JSON.stringify([g.seed,g.starts,l.repaired,g.busCount,s.x,s.y,b.tempPort,l.bilge,s.fog,g.intent[Chaos],g.suspect[FaultFuelFilter]]));
+"""
+Path('BuildLocal/shipmind.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/shipmind.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS Singularity ship adapter agree.')
+
+# First-person walk: doors, stairs, walls and panels of the fictional interior.
+run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/walk.cpp','-o','BuildLocal/walk')
+out=run('BuildLocal/walk')
+print(out.strip().split('\n')[0])
+expected=list(map(float,re.search('WALK (.*)',out).group(1).split()))
+test=core+"""
+function goTo(w,x,y,sec){w.yaw=Math.atan2(-(y-w.y),x-w.x);let t=0;while(t<sec&&Math.hypot(x-w.x,y-w.y)>0.05){walkStep(w,1,0,0,1/60);t+=1/60;}return Math.hypot(x-w.x,y-w.y);}
+function wait(w,sec){for(let t=0;t<sec;t+=1/60)walkStep(w,0,0,0,1/60);}
+const w=newWalk();initWalk(w,-12,0,DeckFloor,0);
+goTo(w,-6,0,10);toggleDoor(w,doorNear(w));wait(w,1);goTo(w,-5,0,10);goTo(w,-7.4,0,5);goTo(w,-5,0,5);toggleDoor(w,0);wait(w,1);
+goTo(w,-4.2,1.6,5);goTo(w,-4.2,0,5);toggleDoor(w,1);wait(w,1);goTo(w,-4.2,1.6,5);goTo(w,-4.2,0,5);
+goTo(w,1.2,0,20);w.yaw=0;for(let i=0;i<200;++i)walkStep(w,1,0,0,1/60);
+goTo(w,6.6,0,10);goTo(w,12,0,5);goTo(w,3.0,0,10);goTo(w,1.0,0,10);toggleDoor(w,2);wait(w,1);
+goTo(w,1.0,-1.5,5);goTo(w,2.6,-1.5,5);goTo(w,-0.95,-1.5,10);goTo(w,-4.5,-1.5,10);goTo(w,-9,0,10);goTo(w,-4.5,-1.5,10);goTo(w,0.5,-1.5,10);
+const o=newWalk();initWalk(o,-12,-3,DeckFloor,0);for(let i=0;i<60*25;++i)walkStep(o,1,0,0,1/60);
+const e=newWalk();initWalk(e,-12,0,DeckFloor,-1.5707963267948966);for(let i=0;i<60*10;++i)walkStep(e,1,0,0,1/60);
+console.log(JSON.stringify([w.x,w.y,w.z,o.x,o.y,e.y]));
+"""
+Path('BuildLocal/walk.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/walk.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-9*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS ship walk agree.')
+
 # Coastal modes. Re-run the night passage from the same helm commands in generated JS.
 run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/coastal.cpp','-o','BuildLocal/coastal')
 out=run('BuildLocal/coastal')
