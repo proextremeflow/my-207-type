@@ -61,10 +61,11 @@ UMaterialInterface* AHarborController::Paint(FColor Tint)
     return Mat;
 }
 
-UStaticMeshComponent* AHarborController::Block(FVector At, FVector Size, FColor Tint)
+UStaticMeshComponent* AHarborController::Block(FVector At, FVector Size, FColor Tint,AActor* Parent)
 {
-    UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Stage.Get());
-    C->SetupAttachment(Stage->GetRootComponent());
+    if (!Parent) Parent=Stage.Get();
+    UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Parent);
+    C->SetupAttachment(Parent->GetRootComponent());
     C->SetMobility(EComponentMobility::Movable);
     C->SetStaticMesh(UnitBox.Get());
     C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -92,7 +93,8 @@ bool AHarborController::BuildVessel(UProceduralMeshComponent* Geometry)
         uint32 Count=0;
         Reader << Count;
         if (Count==0 || Count>150000 || Reader.TotalSize()-Reader.Tell()<int64(Count)*18) return false;
-        TArray<FVector> P, N;
+        TArray<FVector> P, N, TurretP, TurretN;
+        TArray<int32> TurretI;
         TArray<int32> I;
         P.Reserve(3*Count);
         N.Reserve(3*Count);
@@ -108,10 +110,33 @@ bool AHarborController::BuildVessel(UProceduralMeshComponent* Geometry)
                 I.Add(P.Add(FVector(0.1*X,-0.1*Y,0.1*Z)));
             }
             const FVector Normal = FVector::CrossProduct(P[Base+2]-P[Base],P[Base+1]-P[Base]).GetSafeNormal();
-            N.Add(Normal); N.Add(Normal); N.Add(Normal);
+            // Isolate only the movable portion of the existing Blender mesh.
+            bool bMoving=true;
+            for (int32 J=Base; J<Base+3; ++J)
+                bMoving &= P[J].X>1030 && P[J].X<1470 && FMath::Abs(P[J].Y)<110 && P[J].Z>=235;
+            if (bMoving)
+            {
+                for (int32 J=Base; J<Base+3; ++J)
+                {
+                    TurretI.Add(TurretP.Add(P[J]-FVector(1152,0,0)));
+                    TurretN.Add(Normal);
+                }
+                P.SetNum(Base,EAllowShrinking::No);
+                I.SetNum(Base,EAllowShrinking::No);
+            }
+            else { N.Add(Normal); N.Add(Normal); N.Add(Normal); }
         }
-        Geometry->CreateMeshSection(int32(G),P,I,N,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
-        Geometry->SetMaterial(int32(G),Paint(FColor(RGBA[0],RGBA[1],RGBA[2])));
+        UMaterialInterface* Material=Paint(FColor(RGBA[0],RGBA[1],RGBA[2]));
+        auto AddPart=[&](UProceduralMeshComponent* Part,const TArray<FVector>& Pos,
+                         const TArray<int32>& Ind,const TArray<FVector>& Normals)
+        {
+            if (Ind.IsEmpty()) return;
+            int32 Slot=Part->GetNumSections();
+            Part->CreateMeshSection(Slot,Pos,Ind,Normals,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
+            Part->SetMaterial(Slot,Material);
+        };
+        AddPart(Geometry,P,I,N);
+        AddPart(Mount.Get(),TurretP,TurretI,TurretN);
     }
     return !Reader.IsError() && Reader.Tell()==Reader.TotalSize();
 }
@@ -172,7 +197,14 @@ void AHarborController::SetupPort()
     Geo->SetMobility(EComponentMobility::Movable);
     Geo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Geo->RegisterComponent();
+    Mount=NewObject<UProceduralMeshComponent>(Vessel.Get());
+    Mount->SetupAttachment(Geo);
+    Mount->SetRelativeLocation(FVector(1152,0,0));
+    Mount->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mount->RegisterComponent();
     bShipReady=BuildVessel(Geo);
+    bRegionReady=BuildRegion();
+    if (!bRegionReady) UE_LOG(LogTemp,Error,TEXT("Missing or invalid Swina.map3 / Swina.nav"));
     if (!bShipReady)
     {
         Geo->ClearAllMeshSections();
@@ -193,15 +225,25 @@ void AHarborController::BeginPlay()
     Present();
 }
 
-void AHarborController::StartAttempt(bool bShowDemo)
+void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
 {
+    if (Preset && !bRegionReady) return;
     Sim=Harbor::State{};
     bPausedSim=false;
     bMenu=false;
     bDemo=bShowDemo;
     if (bWind && !bDemo) { Sim.wind=4.0; Sim.currentX=.065; }
     Carry=0;
-    ViewIndex=0;
+    ViewIndex=Preset ? 1 : 0;
+    if (Preset) Harbor::embark(Sim,Preset);
+    bChart=false;
+    bGunner=Preset==4;
+    Radio=0;
+    RadioUntil=-1;
+    TimeFactor=1;
+    Magnification=1;
+    LookDegrees=0;
+    RadarRange=750;
 }
 
 void AHarborController::PlayerTick(float DeltaSeconds)
@@ -209,29 +251,79 @@ void AHarborController::PlayerTick(float DeltaSeconds)
     Super::PlayerTick(DeltaSeconds);
     if (!IsLocalController() || !Camera207) return;
     auto Pressed=[this](const FKey& Key){ return WasInputKeyJustPressed(Key); };
-    if (Pressed(EKeys::M)) { bMenu=true; bPausedSim=false; Sim=Harbor::State{}; }
+    int32 Preset=0;
+    if (bMenu)
+    {
+        const FKey Locations[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven};
+        for (int32 J=0;J<7;++J) if (Pressed(Locations[J])) Preset=J+1;
+        if (Pressed(EKeys::F)) Preset=1;
+    }
+    if (Preset) StartAttempt(false,Preset);
+    else if (Pressed(EKeys::M)) { bMenu=true; bPausedSim=false; Sim=Harbor::State{}; }
     else if (Pressed(EKeys::T)) StartAttempt(true);
-    else if (Pressed(EKeys::R) || (Pressed(EKeys::Enter) && (bMenu || Sim.phase>=Harbor::Berth))) StartAttempt(false);
+    else if (Pressed(EKeys::R) || (Pressed(EKeys::Enter) && (bMenu || Sim.phase>=Harbor::Berth))) StartAttempt(false,Sim.voyage);
     else if (bMenu && Pressed(EKeys::N)) bWind=!bWind;
     else if (!bMenu && Sim.phase<Harbor::Berth && Pressed(EKeys::P)) bPausedSim=!bPausedSim;
-    if (Pressed(EKeys::V)) ViewIndex=(ViewIndex+1)%3;
+    if (!bMenu && !bPausedSim && Pressed(EKeys::V))
+    {
+        if (Sim.voyage)
+        {
+            if (!bGunner && !bChart) ViewIndex=ViewIndex==1 ? 2 : 1;
+            LookDegrees=0;
+            Magnification=1;
+            bGunner=false;
+            bChart=false;
+        }
+        else ViewIndex=(ViewIndex+1)%3;
+    }
+    if (!bMenu && !bPausedSim && Sim.voyage && Sim.phase==Harbor::Sailing)
+    {
+        if (Pressed(EKeys::Tab)) bChart=!bChart;
+        if (!bGunner && !bChart && !Preset)
+        {
+            if (Pressed(EKeys::U)) LookDegrees=FMath::Max(-180,LookDegrees-30);
+            if (Pressed(EKeys::O)) LookDegrees=FMath::Min(180,LookDegrees+30);
+            if (Pressed(EKeys::F)) Magnification=Magnification==1 ? 2 : Magnification==2 ? 4 : 1;
+            if (Pressed(EKeys::Y)) { LookDegrees=0; Magnification=1; }
+        }
+        if (Pressed(EKeys::G))
+        {
+            bGunner=!bGunner;
+            bChart=false;
+            TimeFactor=1;
+            Magnification=1;
+            LookDegrees=0;
+        }
+        if (Pressed(EKeys::H) && !bGunner) TimeFactor=TimeFactor==1 ? 5 : TimeFactor==5 ? 20 : 1;
+        if (Pressed(EKeys::B)) RadarRange=RadarRange==750 ? 2000 : RadarRange==2000 ? 300 : 750;
+        if (Pressed(EKeys::K)) { Radio=(Radio+1)%3; RadioUntil=-1; }
+        if (Pressed(EKeys::I)) RadioUntil=Sim.time+8*TimeFactor;
+    }
 
     if (!bMenu && !bPausedSim && Sim.phase<Harbor::Berth && bShipReady)
     {
         if (!bDemo && Sim.phase==Harbor::Sailing)
         {
             const int32 Both=int32(Pressed(EKeys::W))-int32(Pressed(EKeys::S));
-            Harbor::order(Sim,Both+int32(Pressed(EKeys::Q))-int32(Pressed(EKeys::A)),
-                         Both+int32(Pressed(EKeys::E))-int32(Pressed(EKeys::D)));
+            Harbor::order(Sim,Both+int32(Pressed(EKeys::Q))-int32(Pressed(EKeys::Z)),
+                         Both+int32(Pressed(EKeys::E))-int32(Pressed(EKeys::C)));
             if (Pressed(EKeys::X)) Harbor::neutral(Sim);
-            Sim.helm=int32(IsInputKeyDown(EKeys::Right))-int32(IsInputKeyDown(EKeys::Left));
-            if (Pressed(EKeys::SpaceBar)) Harbor::sendLines(Sim);
+            const bool bArrows=!Sim.voyage || !bGunner;
+            Sim.helm=int32(IsInputKeyDown(EKeys::D) || (bArrows && IsInputKeyDown(EKeys::Right)))-
+                     int32(IsInputKeyDown(EKeys::A) || (bArrows && IsInputKeyDown(EKeys::Left)));
+            if (!Sim.voyage && Pressed(EKeys::SpaceBar)) Harbor::sendLines(Sim);
         }
-        Carry+=FMath::Min(0.25, double(DeltaSeconds));
+        const bool bAim=Sim.voyage && bGunner && !bChart;
+        const int32 Traverse=bAim ? int32(IsInputKeyDown(EKeys::Right) || IsInputKeyDown(EKeys::L))
+                                   -int32(IsInputKeyDown(EKeys::Left) || IsInputKeyDown(EKeys::J)) : 0;
+        const bool bFire=bAim && (IsInputKeyDown(EKeys::SpaceBar) || IsInputKeyDown(EKeys::LeftMouseButton));
+        if (bAim && (Pressed(EKeys::SpaceBar) || Pressed(EKeys::LeftMouseButton))) Harbor::shoot(Sim);
+        Carry+=FMath::Min(0.25, double(DeltaSeconds))*TimeFactor;
         while (Carry>=Harbor::Dt)
         {
             if (bDemo) Harbor::demoInput(Sim);
-            Harbor::tick(Sim);
+            if (Sim.voyage) Harbor::voyageTick(Sim,Region,Traverse,bFire);
+            else Harbor::tick(Sim);
             Carry-=Harbor::Dt;
         }
     }
@@ -243,6 +335,11 @@ void AHarborController::Present()
     const FVector Origin(Sim.x,Sim.y,0);
     const FRotator Heading(0,Sim.yaw/Harbor::Rad,0);
     Vessel->SetActorLocationAndRotation(Cm(Origin),Heading);
+    Stage->SetActorHiddenInGame(Sim.voyage!=0);
+    if (Terrain) Terrain->SetActorHiddenInGame(Sim.voyage==0);
+    Mount->SetRelativeRotation(FRotator(0,Sim.aim/Harbor::Rad,0));
+    if (Sim.voyage) { PresentVoyage(); return; }
+    Camera207->GetCameraComponent()->SetFieldOfView(67.f);
     for (int32 I=0; I<2; ++I)
     {
         const bool bBow = I==0;

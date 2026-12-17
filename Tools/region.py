@@ -5,7 +5,7 @@ import math,json,subprocess
 from pathlib import Path
 from collections import defaultdict
 import mapbox_vector_tile as mvt
-from shapely import box, Polygon, MultiPolygon, union_all, make_valid
+from shapely import box, union_all, make_valid
 from shapely.geometry import shape
 from shapely.affinity import affine_transform
 

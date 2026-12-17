@@ -37,10 +37,10 @@ def block(e,n,w,h,z0,z1,col,angle=0):
     slab([(e+cos(angle)*a-sin(angle)*b,n+sin(angle)*a+cos(angle)*b)
           for a,b in [(-w,-h),(w,-h),(w,h),(-w,h)]],z0,z1,col)
 
-def tower(e,n,r,r2,lo,hi,col,k=12):
+def tower(e,n,r,r2,lo,hi,col,k=12,tier=0):
     def ring(d):
         return [(e+d*cos(i*2*pi/k), n+d*sin(i*2*pi/k)) for i in range(k)]
-    slab(ring(r),lo,hi,col,cap=ring(r2))
+    slab(ring(r),lo,hi,col,cap=ring(r2),tier=tier)
 
 def surface(p,height,color,wall,base=-1):
     ends=[]
@@ -75,25 +75,32 @@ def coast(l):
 
 def scenery(l,land):
     boundary=land.boundary
+    trees=Random(632)
     # Low sand apron and a higher tree line, with a distant bluff on Wolin.
     for key,h,col in [('sand',2.1,'eed49e'),('industrial',2.4,'979b99'),('wood',14,'436d58')]:
         mask=orient_polygons(set_precision(join(l[key],3600).simplify(13).intersection(land),1))
         def z(e,n):
             if key!='wood':return h
             hill=max(0,min(1,(e-11400)/2900))*max(0,min(1,(n+650)/1900))
-            return h+4*sin(.17*e+.11*n)+hill*68
+            return 6+2*sin(.17*e+.11*n)+hill*68
         for p in polygons(mask):
             if p.area<2100:continue
             surface(p,z,col,col,-.2 if key=='sand' else 1.4)
             if key!='wood':continue
-            # Sparse crowns concentrated along the water-facing edges.
-            for e,n in list(p.exterior.coords)[::2]:
-                if boundary.distance(Point(e,n))>320:continue
-                for j in range(2):
-                    a=e+rng.uniform(-7,7)
-                    b=n+rng.uniform(-6,6)
-                    tower(a,b,6,1,z(e,n)*.32,z(e,n)+rng.uniform(1,8),
-                          rng.choice(['406454','547857','365c4e']),k=4)
+            # Sample by arc length. Long, straight canal banks have very few vertices.
+            for dist in range(0,int(p.exterior.length),16):
+                pt=p.exterior.interpolate(dist)
+                e,n=pt.coords[0]
+                if not -8000<e<14000 or boundary.distance(pt)>145:continue
+                a=e+trees.uniform(-4,4)
+                b=n+trees.uniform(-4,4)
+                if not land.contains(Point(a,b)):continue
+                h0=z(e,n)
+                # Two overlapping crowns per cluster. No individual actors.
+                for side in (-1,1):
+                    tint=trees.choice(['406454','547857','365c4e','648858'])
+                    tower(a+side*4,b+trees.uniform(-4,4),trees.uniform(6,11),0,
+                          max(1.7,h0-5),h0+trees.uniform(4,14),tint,k=4,tier=1)
     for p in l['pier']:
         for g in polygons(orient_polygons(set_precision(p,1))):
             if g.area>180:surface(g,lambda e,n:2.9,'b7aa91','766f62')
@@ -112,6 +119,17 @@ def scenery(l,land):
         # Keep high skyline visible, drop smaller facades at distance.
         tier=1 if height<24 else 0
         slab(pts,1.3,height,tint,'866757' if height<19 else '637884',tier)
+        if height<17 and p.area<950 and count%2:
+            # Tiled gables break up the secondary skyline behind the promenade.
+            a,b,c,d=pts
+            if (a[0]-b[0])**2+(a[1]-b[1])**2 > (c[0]-b[0])**2+(c[1]-b[1])**2:
+                a,b,c,d=b,c,d,a
+            u=((a[0]+b[0])/2,(a[1]+b[1])/2,height+3.8)
+            v=((c[0]+d[0])/2,(c[1]+d[1])/2,height+3.8)
+            face(tint,(*a,height),(*b,height),u,tier=1)
+            face(tint,(*c,height),(*d,height),v,tier=1)
+            face('ad6247',(*b,height),(*c,height),v,u,tier=1)
+            face('ad6247',(*d,height),(*a,height),u,v,tier=1)
         if height>26:
             for z in range(7,int(height)-1,4):
                 balcony=[(e+(a-e)*1.03,n+(b-n)*1.03) for a,b in pts]
@@ -134,12 +152,14 @@ def scenery(l,land):
     for r,r2,z,b,c in [(10,10,1,15,'e1c298'),(7,4.6,15,59,'cf8954'),
                        (6,6,59,61,dark),(4,4,61,65,white),(5,1,65,68,dark)]:
         tower(260,-1547,r,r2,z,b,c)
+    for z in [18,25,32,39,46,53]:
+        block(260,-1547,7-(z-15)*.042,.7,z,z+2,dark)
     tower(-176,-413,3.8,2,1.5,10.5,white)
     tower(-176,-413,3.5,.4,10.5,13,dark)
     for j in range(4):
-        a=j*pi/2+.5
-        blade=[(-176+cos(a)*x-sin(a)*y,-410,9+sin(a)*x+cos(a)*y)
-               for x,y in [(0,-.55),(5,-.55),(5,.55),(0,.55)]]
+        a=j*pi/2+.63
+        blade=[(-176+cos(a)*x-sin(a)*y,-409,9.5+sin(a)*x+cos(a)*y)
+               for x,y in [(0,-.60),(5.8,-.60),(5.8,.60),(0,.60)]]
         face(white,*blade)
         face(white,*blade[::-1])
     for e,n in [(-145,178),(20,797),(160,209),(3760,-13660),(3980,-13380)]:

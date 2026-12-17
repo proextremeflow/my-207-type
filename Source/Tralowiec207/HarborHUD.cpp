@@ -31,15 +31,21 @@ void AHarborHUD::DrawHUD()
     }
     if (PC->bMenu)
     {
-        Panel(32,44,522,307);
+        Panel(32,44,664,526);
         Label(TEXT("PROJEKT   207P     /     ORP GARDNO    631"),56,66,1.20f,Gold);
-        Label(TEXT("Manewr portowy"),55,101,2.4f,Paper);
-        Label(TEXT("Prawą burtą do dwóch żółtych polerów."),56,158,1.25f,Paper);
+        Label(TEXT("Świna   /   207P"),55,101,2.4f,Paper);
+        Label(TEXT("Cumowanie prawą burtą     •     Dwa żółte polery"),56,158,1.25f,Paper);
         Label(TEXT("ENTER    Rozpocznij manewr"),56,209,1.32f,Mint);
         Label(TEXT("T              Pokaz cumowania"),56,246,1.25f,Paper);
         Label(PC->bWind ? TEXT("N              Wiatr 4 m/s i prąd 0,065 m/s") : TEXT("N              Spokojny basen"),56,283,1.2f,Paper);
+        Label(PC->bRegionReady ? TEXT("REJS     /     MIEJSCE STARTU") : TEXT("Brak danych akwenu w Content/Data"),56,341,1.35f,Gold);
+        Label(TEXT("1   Stawa Młyny       2   Port       3   Kanał Piastowski"),56,386,1.25f,Paper);
+        Label(TEXT("4   Tarcze 2 × 23 mm       5   Plaża w Świnoujściu"),56,423,1.25f,Mint);
+        Label(TEXT("6   Międzyzdroje             7   Zatoka Pomorska"),56,460,1.25f,Paper);
+        Label(TEXT("OpenFreeMap © OpenMapTiles   •   © OpenStreetMap contributors   ODbL 1.0"),56,520,.94f,Paper);
         return;
     }
+    if (S.voyage) { DrawVoyage(*PC); return; }
     Panel(18,16,334,176);
     Label(PC->bDemo?TEXT("POKAZ    /    631"):TEXT("207P    /    631"),35,29,1.32f,Gold);
     Label(FString::Printf(TEXT("Prędkość    %.2f w.    |    %.0f s"),Harbor::sog(S)/Harbor::Knot,S.time),35,65,1.21f,Paper);
@@ -82,6 +88,6 @@ void AHarborHUD::DrawHUD()
             S.bowForce/1000,S.sternForce/1000,S.held);
     }
     Label(Hint,36,607,1.40f,Mint);
-    Label(TEXT("W/S  Obie maszyny     Q/A  Lewa     E/D  Prawa     X  Stop     Strzałki  Ster     Spacja  Cumy"),36,646,1.15f,Paper);
+    Label(TEXT("W/S  Obie maszyny     Q/Z  Lewa     E/C  Prawa     X  Stop     A/D  Ster     Spacja  Cumy"),36,646,1.15f,Paper);
     Label(TEXT("V  Widok     P  Pauza     R  Nowa próba     T  Pokaz     M  Menu"),36,675,1.08f,Gold);
 }

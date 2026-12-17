@@ -41,7 +41,27 @@ int main()
         }
     }
     std::cout << "OK  7 starts, " << samples << " hull samples along game trail\n";
+    // Whole trip with the normal left / center / right commands at 4 Hz.
+    // The test may read the game polyline but cannot move the ship directly.
     State s;
+    embark(s,7);
+    std::size_t next=0;
+    for(int k=0;k<120*6000 && s.phase==Sailing;++k){
+        if(k%30==0){
+            auto seg=m.trail[next];
+            if (norm2d(seg.toX-s.x,seg.toY-s.y)<145 && next+1<m.trail.size()){
+                seg=m.trail[++next];
+            }
+            double err=std::remainder(std::atan2(seg.toY-s.y,seg.toX-s.x)-s.yaw,360*Rad);
+            double diff=err-8*s.r;
+            s.helm=diff>1.5*Rad ? 1 : diff< -1.5*Rad ? -1 : 0;
+            if(s.x<-13700)break;
+        }
+        voyageTick(s,m,0,false);
+    }
+    assert(s.phase==Sailing && s.x<-13700 && next+1==m.trail.size());
+    std::cout << "OK  Baltic to lagoon using helm commands only, " << s.time << " simulated seconds\n";
+    s=State{};
     embark(s,3);
     for(int i=0;i<120*900 && s.phase==Sailing;++i) voyageTick(s,m,0,false);
     std::cout<<"Canal run "<<s.phase<<"  "<<s.time<<"  "<<s.x<<"  "<<s.y<<"\n";
