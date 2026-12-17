@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased] — playable release (feature/playable-release)
+
+- **P0:** new game target `TralowiecSwinojscie` (`TralowiecSwinojscie.exe`), default in `Tools/Native-Check.ps1` (`-Target MY207` keeps the old name); installer accepts either exe and adds a desktop shortcut; `Start.cmd` unchanged. **UE was not compiled or run**: blockers and build steps in `Docs/NativeBuild.md`.
+- **Walk through the ship** (`ShipWalk.h`, shared C++/JS): fictional interior with corridor, crew room, technical room, engine room, stairs to the bridge and to the engine room, three sliding doors, panels, walls and sub-stepped collisions. Browser rendering of the rooms, mouse look, E to use doors and panels, helm hand-over to the bridge view. The ship keeps sailing on its last orders and autopilot.
+- **HAURATRONS SINGULARITY ENGINE MVP**: generic `SingularityCore.h` (Resonance: history, baseline anomalies, trends, 60 s forecast, dependency graph, symptom matching; Ghost: 7-D intent, Utility AI, idle option, fairness limits; Core: event bus and memory, intent adaptation from player feedback, seeded generator, decision diagnostics) and the ship adapter `ShipMind.h` with 8 fictional faults (causes, symptoms, rooms, repair at a panel). F8 diagnostics panel in the browser, radar clutter, masthead lamp fault, bilge water.
+- **Menu**: Rejs w trudnych warunkach, Zwiedzanie okrętu, Tryb emergentny; „Cumowanie (tryb klasyczny)”. Settings: mouse sensitivity and FOV. Saves include the Singularity state and the walker.
+- Tests: `Tests/singularity.cpp` (40), `Tests/shipmind.cpp` (124, multi-seed long play), `Tests/walk.cpp` (26), C++/JS parity for all three in `Tests/check.py`, `Tests/interior_ui.py`. Docs: SINGULARITY_ENGINE, INTERIORS, VISUAL_RESEARCH, TestReport-Playable, NativeBuild (blockers).
+
 ## [Unreleased] — integrated bridge (feature/next-generation-integrated-bridge)
 
 - Shared bridge layer `BridgeSim.h` (C++ and generated JS): 11-notch telegraphs for both engines, wheel, autopilot with set course, GNSS, gyrocompass, anemometer (true and apparent wind), sounder, device power with warm-up, fictional fuel and engine temperatures, wipers, lights, searchlight, horn, alarms with acknowledgement, night mode and brightness.

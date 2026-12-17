@@ -1,27 +1,48 @@
-# MY207 — kompilacja, paczka Win64 i odbiór
+# TralowiecSwinojscie.exe — kompilacja, paczka Win64 i odbiór
 
-**Stan 17.12.2026** — potwierdzono lokalny model C++, WebGL oraz kompilację NSIS z zestawem testowym. Wymagane pozostają kompilacja UE 5.6, Play, cook, Shipping, uruchomienie instalatora z właściwą grą i pomiary.
+**Stan 17.12.2026, gałąź `feature/playable-release`.** Działają i przeszły testy: model C++ (Linux, g++), wersja przeglądarkowa (headless Chromium) i generator JS. **UE 5.6 nie był kompilowany ani uruchamiany. `TralowiecSwinojscie.exe` nie istnieje.** Sesja, w której powstała ta gałąź, działała w chmurze z Linuksem bez Windowsa, bez Unreal Engine i bez GPU. Nie jest to wydanie EXE, tylko kod źródłowy i procedura.
+
+## Blokery P0 (stan na 17.12.2026)
+
+| # | Bloker | Kto może go zdjąć | Jak |
+| --- | --- | --- | --- |
+| 1 | Brak komputera z Windows 10/11 x64 i UE 5.6 w sesji agenta | Właściciel | Otworzyć rozmowę w aplikacji Claude desktop na komputerze z UE i dodać folder repozytorium (+ → Add folder) albo zbudować samodzielnie według kroków poniżej |
+| 2 | Kod UE (moduł `Tralowiec207`, w tym zmiany Codex i mostek z PR #3) nie przeszedł UBT/UHT ani MSVC | Build na Windows | `Start.cmd` lub `Tools\Native-Check.ps1`; błędy z `build-editor.log` |
+| 3 | Brak NSIS na maszynie budującej (tylko dla instalatora) | Właściciel | NSIS 3, ścieżka do `makensis.exe` w `-Nsis` |
+| 4 | Brak pomiarów FPS | Build na docelowym PC | `TralowiecSwinojscie.exe -PerfRun`, sekcja Pomiar |
+| 5 | Nowe nagłówki `ShipWalk.h`, `ShipMind.h`, `SingularityCore.h` nie są jeszcze podłączone do aktorów UE | Kolejny etap po zielonym P0 | Zgodnie z zasadą briefu: najpierw działający build, potem rozbudowa |
+
+Nagłówki współdzielone (`HarborSim.h`, `WorldSim.h`, `GameSim.h`, `BridgeSim.h`, `SingularityCore.h`, `ShipMind.h`, `ShipWalk.h`) kompilują się bez ostrzeżeń w g++ 13 z `-std=c++17 -Wall -Wextra -Wshadow -Werror -pedantic`. To nie zastępuje MSVC.
+
+## Najkrótsza droga do grywalnego EXE
+
+1. Zainstaluj UE 5.6 z Epic Games Launcher i Visual Studio 2022 z obciążeniem „Game development with C++” (MSVC x64, Windows 10/11 SDK).
+2. `git clone --branch feature/playable-release https://github.com/proextremeflow/my-207-type.git` i `cd my-207-type`.
+3. Dwuklik `Start.cmd`: kompiluje `Tralowiec207Editor` i uruchamia grę w oknie (`-game`). Jeżeli UE jest w innym folderze, ustaw `UE_ROOT` na katalog zawierający `Engine`.
+4. Paczka: `powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Native-Check.ps1` (domyślny cel `TralowiecSwinojscie`, plik `TralowiecSwinojscie.exe`). Stara nazwa: `-Target MY207`.
+5. Instalator: dodaj `-Installer -Nsis "C:\Program Files (x86)\NSIS\makensis.exe"`. Plik: `Dist\TralowiecSwinoujscie-<wersja>-Setup.exe`, skrót w menu Start i na pulpicie.
+6. Wynik i błędy: `Saved\NativeCheck\report.md`, `build-editor.log`, `package.log`.
 
 ## Środowisko i polecenia
 
 Windows 10/11 x64, Unreal Engine 5.6, Visual Studio 2022 lub Build Tools z MSVC x64 i Windows SDK. Do instalatora potrzebny jest NSIS 3 z `makensis.exe`. Pad lub joystick przydaje się przy odbiorze. Na stanowisku docelowym pomiar ma objąć 2560 × 1440.
 
 ```powershell
-git clone --branch codex/next-generation https://github.com/proextremeflow/my-207-type.git
+git clone --branch feature/playable-release https://github.com/proextremeflow/my-207-type.git
 cd my-207-type
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Native-Check.ps1 -Installer -Nsis "C:\Program Files (x86)\NSIS\makensis.exe"
 ```
 
 Z istniejącego katalogu na właściwej gałęzi wystarcza ostatnie polecenie. Opcjonalny argument `-EngineRoot "D:\Epic Games\UE_5.6"` wskazuje katalog zawierający Engine. Standardowe wywołanie bez `-Installer` buduje grę, ZIP i wykonuje pomiar bez NSIS. Skróty diagnostyczne to `-SkipEditor`, `-SkipShipping`, `-SkipPerf` oraz zmiana `-ResX` i `-ResY`. Połączenie instalatora z pominięciem Shipping jest odrzucane.
 
-1. Skrypt sprawdza środowisko, buduje `Tralowiec207Editor Win64 Development` i wywołuje `BuildCookRun -target=MY207 -platform=Win64 -clientconfig=Shipping`. Mapa startowa to `/Engine/Maps/Entry`. Widok powstaje po Play. Do pracy z edytorem służy również `.\Uruchom.ps1 -Editor`.
-2. Nowy katalog `Saved\NativeCheck\Package-…` oddziela bieżące wyniki od wcześniejszych prób. Pakowanie sprawdza startowy `MY207.exe` i dane `.pak`. Do paczki trafiają opis instalacji, źródła i katalog ODbL.
-3. Docelowe pliki w `Dist` mają nazwy `MY207-<wersja>-Win64-Shipping.zip` oraz, po wyborze instalatora, `MY207-<wersja>-Setup.exe`. Wersja pochodzi z `Config\DefaultGame.ini`. Sumy SHA-256, polecenia i status znajdują się w `Saved\NativeCheck\report.md`.
+1. Skrypt sprawdza środowisko, buduje `Tralowiec207Editor Win64 Development` i wywołuje `BuildCookRun -target=TralowiecSwinojscie -platform=Win64 -clientconfig=Shipping` (cel w `Source/TralowiecSwinojscie.Target.cs`; `-Target MY207` buduje starą nazwę). Mapa startowa to `/Engine/Maps/Entry`. Widok powstaje po Play. Do pracy z edytorem służy również `.\Uruchom.ps1 -Editor`.
+2. Nowy katalog `Saved\NativeCheck\Package-…` oddziela bieżące wyniki od wcześniejszych prób. Pakowanie sprawdza startowy `TralowiecSwinojscie.exe` i dane `.pak`. Do paczki trafiają opis instalacji, źródła i katalog ODbL.
+3. Docelowe pliki w `Dist` mają nazwy `MY207-<wersja>-Win64-Shipping.zip` oraz, po wyborze instalatora, `TralowiecSwinoujscie-<wersja>-Setup.exe`. Wersja pochodzi z `Config\DefaultGame.ini`. Sumy SHA-256, polecenia i status znajdują się w `Saved\NativeCheck\report.md`.
 4. Błąd zatrzymuje dalsze etapy. Do diagnozy służą `build-editor.log`, `package.log`, ich pliki `.err` i `installer.log`. Powodzenie polecenia dotyczy wykonanych etapów. Odbiór gry wymaga osobnego przejścia listy poniżej.
 
 ## Pomiar
 
-`MY207.exe -PerfRun -windowed -ResX=2560 -ResY=1440` uruchamia sześć prób. Każda ma 6 s rozgrzewki i 30 s pomiaru. Zrzut jest zlecany przez `FScreenshotRequest` przed pomiarem. Program zapisuje CSV w `Saved\Perf` i kończy pracę. Skrypt oczekuje świeżego CSV z sześcioma niepustymi seriami oraz sześciu zrzutów PNG. Kopie mają trafić do `Saved\NativeCheck`.
+`TralowiecSwinojscie.exe -PerfRun -windowed -ResX=2560 -ResY=1440` uruchamia sześć prób. Każda ma 6 s rozgrzewki i 30 s pomiaru. Zrzut jest zlecany przez `FScreenshotRequest` przed pomiarem. Program zapisuje CSV w `Saved\Perf` i kończy pracę. Skrypt oczekuje świeżego CSV z sześcioma niepustymi seriami oraz sześciu zrzutów PNG. Kopie mają trafić do `Saved\NativeCheck`.
 
 | Scena | Start | Morze | Godzina | Mgła |
 | --- | ---: | ---: | ---: | ---: |
