@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -152,6 +153,22 @@ void AHarborController::BuildWeather()
     SeaGrid->CreateMeshSection(0,SeaPoints,Index,SeaNormals,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
     SeaGrid->SetMaterial(0,Paint(FColor(36,103,127)));
     SeaGrid->SetVisibility(false);
+    // Civil navigation lights, decorative: Świnoujście lighthouse and Stawa Młyny.
+    auto Beacon=[this](FVector At,float Radius)
+    {
+        UPointLightComponent* Light=NewObject<UPointLightComponent>(Terrain.Get());
+        Light->SetupAttachment(Terrain->GetRootComponent());
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetCastShadow(false);
+        Light->RegisterComponent();
+        Light->SetWorldLocation(At*100);
+        Light->SetAttenuationRadius(Radius*100);
+        Light->SetLightColor(FLinearColor(1.f,.93f,.78f));
+        Light->SetIntensity(0.f);
+        return Light;
+    };
+    Lighthouse=Beacon(FVector(-1547,260,66.5),900);
+    MillBeacon=Beacon(FVector(-413,-176,11.5),250);
     for (int32 I=0;I<Harbor::MaxTargets;++I)
     {
         TrainingTargets.Add(Block({0,0,0},{1.5,1.5,1.3},FColor(255,115,20),Terrain.Get()));
@@ -181,8 +198,28 @@ void AHarborController::PresentWeather()
         FogLayer->SetStartDistance(9000.f*FMath::Min(1.f,Vis/24000.f));
         FogLayer->SetFogInscatteringColor(FLinearColor::LerpUsingHSV(FLinearColor(.45f,.6f,.75f),FLinearColor(.36f,.4f,.43f),float(Cloud)));
     }
-    for (int32 I=0;I<Suns.Num();++I)
-        if (Suns[I]) Suns[I]->SetIntensity((I==0 ? 4.3f : 1.85f)*float(1.-.6*Cloud));
+    // Time of day from the shared model: sun bearing and elevation for Świnoujście.
+    const double Elevation=Harbor::sunElevation(Sim.clock,Sim.day), Azimuth=Harbor::sunAzimuth(Sim.clock,Sim.day);
+    const double Degrees=Elevation/Harbor::Rad;
+    const float Day=float(FMath::SmoothStep(-7.0,6.0,Degrees));
+    const float Dusk=float(FMath::Max(0.0,1.0-FMath::Abs(Degrees-1.0)/9.0)*(1.0-.6*Cloud));
+    const float Night=1.f-float(FMath::SmoothStep(-12.0,-3.0,Degrees));
+    if (Suns.Num()>0 && Suns[0])
+    {
+        // A directional light points away from the sun. UE yaw is clockwise from +X (north).
+        Suns[0]->SetWorldRotation(FRotator(-FMath::Max(Degrees,2.0),Azimuth/Harbor::Rad+180.0,0));
+        Suns[0]->SetIntensity(4.3f*Day*float(1.-.6*Cloud));
+        Suns[0]->SetLightColor(FLinearColor::LerpUsingHSV(FLinearColor(1.f,.906f,.778f),FLinearColor(1.f,.55f,.3f),Dusk));
+    }
+    if (Suns.Num()>1 && Suns[1])
+    {
+        Suns[1]->SetIntensity(1.85f*(.05f+.95f*Day)*float(1.-.6*Cloud));
+        Suns[1]->SetLightColor(FLinearColor::LerpUsingHSV(FLinearColor(.62f,.80f,1.f),FLinearColor(.25f,.32f,.6f),Night));
+    }
+    if (FogLayer) FogLayer->SetFogInscatteringColor(FLinearColor::LerpUsingHSV(FLinearColor(.45f,.6f,.75f),FLinearColor(.36f,.4f,.43f),float(Cloud))*(.06f+.94f*Day));
+    const float Dark=FMath::Clamp(Night+.6f*float(Sim.fog),0.f,1.f);
+    if (Lighthouse) Lighthouse->SetIntensity(FMath::Fmod(Sim.time,5.0)<4.0 ? 2.0e6f*Dark : 0.f);
+    if (MillBeacon) MillBeacon->SetIntensity(FMath::Fmod(Sim.time,10.0)<8.5 ? 1.5e5f*Dark : 0.f);
     SeaGrid->SetVisibility(Amp>.005);
     // Far water drops to the wave troughs so the grid can show them. The grid fades into it.
     SeaFlat->SetRelativeLocation(FVector(345000,330000,-100.0*(1.0+1.05*Amp)));

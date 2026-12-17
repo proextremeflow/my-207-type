@@ -80,10 +80,12 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
     const TCHAR* Gear[]={TEXT("Na pokładzie"),TEXT("Wystawianie"),TEXT("Wystawiony"),TEXT("Podnoszenie"),TEXT("AWARIA")};
     const TCHAR* Missions[]={TEXT("Rejs swobodny"),TEXT("Wybrzeże"),TEXT("Pogarszająca się pogoda"),TEXT("Trałowanie, spokojnie"),
                              TEXT("Trałowanie, sztorm"),TEXT("Ćwiczenie łączone"),TEXT("Piaskownica")};
-    Box(12,108,560,S.mission ? 116 : 64);
+    Box(12,108,560,S.mission ? 116+26 : 64+26);
     Say(FString::Printf(TEXT("POGODA  %.1f B  •  wiatr %.0f m/s z %03.0f°  •  fala %.1f m  •  widzialność %.1f km%s"),
         S.sea,Harbor::windSpeed(S),FMath::Fmod(S.windFrom/Harbor::Rad+360.,360.),Harbor::waveHeight(S),Harbor::visibility(S)/1000.,
         S.randomWeather ? TEXT("  •  losowa") : TEXT("")),25,118,Snow,.98f);
+    Say(FString::Printf(TEXT("GODZINA  %02d:%02d%s  •  mgła %.0f %%  •  PgUp/PgDn  Home  End  Ins"),int32(S.clock)/60,int32(S.clock)%60,
+        S.clockRun ? TEXT(" ▶") : TEXT(""),100*S.fog),25,S.mission ? 222 : 170,Snow,.9f);
     Say(FString::Printf(TEXT("TRAŁ  %s%s"),Gear[FMath::Clamp(S.gear,0,4)],S.gear!=Harbor::GearStowed ?
         *FString::Printf(TEXT("  •  %.0f %%  •  napięcie %.0f %%  •  obciążenie %.0f %%"),100*S.gearOut,100*S.tension,100*S.strain) : TEXT("")),
         25,144,S.gear==Harbor::GearFault ? FLinearColor(1,.35f,.3f) : Green,.98f);

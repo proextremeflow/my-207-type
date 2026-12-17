@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4] – unreleased (branch feature/weather-and-minesweeping)
+
+Native Unreal build, Shipping package and frame-rate measurement are **prepared but not run**: the work was done without Windows or Unreal Engine. See Docs/NativeBuild.md and Docs/TestReport-0.4.md.
+
+### Added
+
+- **Time of day** 00:00–23:59 with a solar model for Świnoujście (sun bearing and elevation by date, summer/winter), running clock, sunrise and sunset sky, stars, dark nights. Shared by UE and the browser.
+- **Sea fog** 0–100 %, independent of the wind, lowering visibility and the HUD figure.
+- **Water (browser):** colour follows weather and light, sun glitter tied to the sun position, churned water astern and a bow wave, fogged horizon.
+- **Night lights:** Świnoujście lighthouse and Stawa Młyny light characteristics (decorative), ship running lights, lit city windows.
+- **Spatial procedural sound (browser):** engines per shaft, bow wash, winch, gun, hull creak on fast roll, distant harbour, all generated from noise and oscillators with HRTF panning. No recorded samples.
+- **Remapping (browser):** any key, any controller axis or button, swap on conflict, named profiles saved in localStorage.
+- **Deck camera (browser, key 7):** walk the main deck; the deckhouse is passed on the side walkways.
+- **UE:** sun, fill light and fog driven by the clock; PgUp/PgDn, Home, Ins, End keys; beacon point lights; `-PerfRun` scripted measurement to CSV with screenshots; `MY207` game target.
+- **Windows tooling:** `Tools/Native-Check.ps1` (environment check, editor build, Shipping package, ZIP, PerfRun), `Docs/NativeBuild.md`, `Docs/Install-Windows.md`.
+- Tests: fog and solar checks in Tests/missions.cpp, parity extended, five browser groups.
+
+### Unchanged
+
+- Docking demo 43.38 s / 88/100, `trials.csv`, all 0.3 mission results.
+
 ## [0.3] – unreleased (branch feature/weather-and-minesweeping)
 
 ### Added

@@ -14,6 +14,7 @@ class UMaterialInterface;
 class UProceduralMeshComponent;
 class ULightComponent;
 class UExponentialHeightFogComponent;
+class UPointLightComponent;
 
 // Gamepad axis calibration, stored in GameUserSettings.ini.
 struct FHarborPadAxis
@@ -72,7 +73,17 @@ public:
     FHarborPadAxis PadAxis[2];
     float PadRaw[2] = {0.f,0.f};
     float Shape(float Value,const FHarborPadAxis& Axis) const;
+    // 0.4: scripted performance run started with -PerfRun. See Docs/NativeBuild.md.
+    bool bPerfRun = false;
+    int32 PerfStage = -1;
+    double PerfClock = 0.0;
+    bool bPerfShot = false;
+    TArray<float> PerfFrames;
+    FString PerfReport;
 private:
+    void PerfTick(float DeltaSeconds);
+    void PerfStart(int32 Stage);
+    void PerfFinish();
     void LoadSettings();
     void SaveSettings() const;
     void StartMission(int32 Mission,int32 Preset);
@@ -93,6 +104,8 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Blast;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> FogLayer;
     UPROPERTY() TArray<TObjectPtr<ULightComponent>> Suns;
+    UPROPERTY() TObjectPtr<UPointLightComponent> Lighthouse;
+    UPROPERTY() TObjectPtr<UPointLightComponent> MillBeacon;
     double Carry = 0.0;
     UPROPERTY() TObjectPtr<UStaticMesh> UnitBox;
     UPROPERTY() TObjectPtr<UMaterialInterface> BasePaint;

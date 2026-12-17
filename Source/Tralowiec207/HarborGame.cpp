@@ -227,6 +227,7 @@ void AHarborController::BeginPlay()
     ConsoleCommand(FString::Printf(TEXT("scalability %d"),QualityLevel));
     SetupPort();
     Present();
+    bPerfRun=FParse::Param(FCommandLine::Get(),TEXT("PerfRun"));
 }
 
 void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
@@ -317,6 +318,12 @@ void AHarborController::HandleWeatherKeys()
                     -int32(Pressed(EKeys::Comma) || (bRT && Pressed(EKeys::Gamepad_DPad_Left)));
     if (Turn) Harbor::setWind(Sim,Sim.windGoal+Turn*15*Harbor::Rad);
     if (Pressed(EKeys::Zero)) { Sim.randomWeather=Sim.randomWeather ? 0 : 1; Sim.nextWeather=Sim.time+5; }
+    // 0.4: time of day and sea fog, same model as the browser panel.
+    const int32 Hours=int32(Pressed(EKeys::PageUp))-int32(Pressed(EKeys::PageDown));
+    if (Hours) Harbor::setClock(Sim,Sim.clock+30.0*Hours);
+    if (Pressed(EKeys::Home)) Sim.clockRun=Sim.clockRun ? 0 : 1;
+    if (Pressed(EKeys::End)) Harbor::setFog(Sim,Sim.fog>=.99 ? 0.0 : Sim.fog+.25);
+    if (Pressed(EKeys::Insert)) Sim.day=Sim.day>300 ? 196 : 355;
 }
 
 // Standard gamepad layout. Keyboard input keeps priority when both are used.
@@ -359,6 +366,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
 {
     Super::PlayerTick(DeltaSeconds);
     if (!IsLocalController() || !Camera207) return;
+    if (bPerfRun) PerfTick(DeltaSeconds);
     auto Pressed=[this](const FKey& Key){ return WasInputKeyJustPressed(Key); };
     int32 Preset=0;
     int32 Mission=0;

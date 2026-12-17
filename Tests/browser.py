@@ -322,17 +322,21 @@ with sync_playwright() as pw:
     press('x')
     cmd=check('sim.portCmd')
     press('7')
-    assert check('deck && deck.x===-4')
+    assert check('deck && deck.x===-12')
     page.keyboard.down('KeyW'); advance(2); page.keyboard.up('KeyW')
-    assert check('deck.x>-1.3 && deck.x<-1.1'),check('deck.x')
+    assert check('deck.x>-9.3 && deck.x<-9.1'),check('deck.x')
     assert check('sim.portCmd')==cmd
     page.keyboard.down('KeyD'); advance(1); page.keyboard.up('KeyD')
     assert check('deck.yaw>1.5 && deck.yaw<1.7'),check('deck.yaw')
     page.keyboard.down('KeyW'); advance(5); page.keyboard.up('KeyW')
     assert check('Math.abs(deck.y)<=deckBounds(deck.x)+1e-9 && deck.y<0')
     press('y'); assert check('deck.yaw===0')
-    page.keyboard.down('KeyW'); advance(16); page.keyboard.up('KeyW')
-    assert check('deck.x===17')
+    check('deck.y=0')  # test setup only: back on the centreline
+    page.keyboard.down('KeyW'); advance(2); page.keyboard.up('KeyW')
+    assert check('deck.x<-7.4 && deck.y===0'),check('[deck.x,deck.y]')  # stopped by the deckhouse
+    check('deck.y=-3')
+    page.keyboard.down('KeyW'); advance(20); page.keyboard.up('KeyW')
+    assert check('deck.x===17 && Math.abs(deck.y)<=deckBounds(17)'),check('[deck.x,deck.y]')  # past the deckhouse on the starboard walkway
     press('7'); assert check('deck===null'),check('[sim.phase,paused,active,sim.time]')
     print('Deck camera walk, bounds and engine isolation OK')
     # Keyboard remapping with swap, then a saved profile.

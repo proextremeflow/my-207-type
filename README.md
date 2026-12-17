@@ -32,6 +32,21 @@ Alternatywnie skrypt PowerShell przyjmuje ścieżkę silnika oraz przełączniki
 
 **Stan 0.3.** Model C++, zgodność C++ z JavaScriptem i wersja w Chromium przechodzą wszystkie testy. Wyniki 0.2 (pokaz 43,38 s i 88 pkt, rejs, `trials.csv`) pozostały bez zmian. Projekt UE nadal czeka na pierwszą kompilację i próbę Play na stanowisku z silnikiem. Kod 0.3 dla UE nie był jeszcze kompilowany. [Raport testów 0.3](Docs/TestReport-0.3.md), [instrukcja na pierwszą sesję z Codexem](Docs/Start-Codex.md).
 
+## Wersja 0.4: pora dnia, mgła, dźwięk, sterowanie i build natywny
+
+**Stan 0.4.** Model C++ i wersja przeglądarkowa przechodzą wszystkie testy, wyniki 0.2 i 0.3 bez zmian. **Kompilacja UE, paczka Shipping `MY207.exe` i pomiar 60 FPS w 1440p nie zostały wykonane**: prace prowadzono bez Windowsa i bez Unreal Engine. Procedura jednym skryptem: [NativeBuild.md](Docs/NativeBuild.md), `Tools\Native-Check.ps1`. [Raport testów 0.4](Docs/TestReport-0.4.md), [instalacja paczki](Docs/Install-Windows.md).
+
+![Zachód słońca nad ujściem Świny, wersja przeglądarkowa](Docs/ZachodSlonca.jpg)
+
+*Zrzuty z wersji przeglądarkowej, nie z UE: [noc](Docs/Noc.jpg), [mgła morska](Docs/Mgla.jpg), [spacer po pokładzie](Docs/Poklad.jpg), [profile sterowania](Docs/Profile.jpg).*
+
+- **Pora dnia 00:00–23:59** w panelu Pogoda (UE: PgUp/PgDn, Home zegar, Ins lato/zima). Słońce liczone dla Świnoujścia.
+- **Mgła morska 0–100 %** (UE: End). Nocą i we mgle świecą latarnia, Stawa Młyny i światła nawigacyjne okrętu.
+- **Dźwięk przestrzenny** generowany w przeglądarce: maszyny, woda przy dziobie, wiatr, deszcz, trzeszczenie kadłuba, kabestan, działko, odległy port.
+- **Dowolne przypisanie klawiszy, osi i przycisków** z zapisanymi profilami (Misje, pogoda i ustawienia → Sterowanie / Gamepad).
+- **Spacer po pokładzie (7)**: W/S krok, A/D obrót, Y na wprost.
+- **`MY207.exe -PerfRun`**: sześć scen (pogoda 0, 5, 10, miasto, zachód, noc z mgłą), czasy klatek do CSV i zrzuty z UE.
+
 ## Wersja 0.3: pogoda, trałowanie i misje
 
 ![Sztorm 9 B przy plaży w Świnoujściu, wersja przeglądarkowa](Docs/Sztorm.jpg)

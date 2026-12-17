@@ -122,7 +122,7 @@ function onboard(key){
   case 'KeyK':radio=(radio+1)%3;until=-1;tone(650,.13);break;
   case 'KeyI':until=sim.time+factor*8;tone(890,.25);tone(458,.28,.03);break;
   case 'KeyY':pan=0;zoom=1;if(deck){deck.yaw=0;deck.pitch=-.05}break;
-  case 'Digit7':if(!draw3d)return false;controlsOff();deck=deck?null:{x:-4,y:0,yaw:0,pitch:-.05};gun=overview=operator=false;pan=0;zoom=1;if(deck)setView(1);break;
+  case 'Digit7':if(!draw3d)return false;controlsOff();deck=deck?null:{x:-12,y:0,yaw:0,pitch:-.05};gun=overview=operator=false;pan=0;zoom=1;if(deck)setView(1);break;
   case 'KeyU':case 'KeyO':if(deck)return false;if(!gun)pan=clampTo(pan+(key==='KeyU'?-1:1)*30*Rad,-Math.PI,Math.PI);break;
   default:return false;
   }
@@ -406,9 +406,10 @@ function spatial(s){
   }
 }
 
-// Walk the deck. The walkable area is a simplified outline of the main deck and the
-// superstructure roof is out of bounds. The camera rides the hull motion.
-function deckBounds(x){return x>14?Math.max(.6,3.1-(x-14)*.45):x<-19?0:3.1}
+// Walk the deck. The walkable area is a simplified outline of the main deck measured from the
+// ship mesh: the deckhouse (x -7.5 to 8.8) is passed on the side walkways, the bow narrows.
+function deckBounds(x){return x>14?Math.max(.6,3.1-(x-14)*.45):3.1}
+const House=[-7.5,8.8],Walkway=2.5;
 function deckStep(seconds){
   if(!deck)return;
   const walk=(held.has('KeyW')?1:0)-(held.has('KeyS')?1:0),turn=(held.has('KeyD')?1:0)-(held.has('KeyA')?1:0)+(held.has('KeyO')?1:0)-(held.has('KeyU')?1:0);
@@ -416,5 +417,11 @@ function deckStep(seconds){
   const step=walk*1.4*seconds+pad.helm*0;
   deck.x=clampTo(deck.x+Math.cos(deck.yaw)*step,-19,17);
   const half=deckBounds(deck.x);
-  deck.y=clampTo(deck.y-Math.sin(deck.yaw)*step,-half,half);
+  const y=clampTo(deck.y-Math.sin(deck.yaw)*step,-half,half);
+  const inHouse=x=>x>House[0]&&x<House[1];
+  if(inHouse(deck.x)&&Math.abs(y)<Walkway){
+    // Blocked by the deckhouse: keep to the walkway on the current side, or step back out of it.
+    if(Math.abs(deck.y)>=Walkway)deck.y=Math.sign(deck.y)*Walkway;
+    else deck.x=deck.x-Math.cos(deck.yaw)*step;
+  }else deck.y=y;
 }

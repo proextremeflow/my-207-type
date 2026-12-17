@@ -1,4 +1,4 @@
-# Controls (0.3)
+# Controls (0.4)
 
 The keyboard layout of 0.2 is unchanged. The new keys use positions that were free. In the browser one table (`bindings` in `Preview/game.js`) drives the controls screen. `Tests/browser.py` checks that every key in that table appears once. Unreal shows the same layout on its controls page (`C` in the menu).
 
@@ -25,8 +25,19 @@ The keyboard layout of 0.2 is unchanged. The new keys use positions that were fr
 | **− / =** | Weather one level weaker / stronger | 0.3 |
 | **, / .** | Wind 15° anticlockwise / clockwise (independent wind direction) | 0.3 |
 | **0** | Random weather on / off | 0.3 |
+| **7** | Deck walk (browser): W / S step, A / D or U / O turn, Y look ahead; engines stay on Q / Z / E / C | 0.4 |
+| **PgUp / PgDn** | UE: time of day ±30 min (browser: slider in the weather panel) | 0.4 |
+| **Home / Ins / End** | UE: clock running, summer / winter, sea fog in 25 % steps | 0.4 |
 
 Unreal menu only: **F1–F5** missions, **F6** sandbox from start 7, **Shift + 1–7** sandbox from that start, **− / =** starting weather, **[ / ]** number of targets, **C** controls page, **F10** gamepad calibration. **F8** cycles the graphics preset (low, medium, high, epic) everywhere. The browser menu offers the same settings in the "Misje, pogoda i ustawienia" panel.
+
+## Remapping and profiles (0.4, browser)
+
+"Misje, pogoda i ustawienia" → **Sterowanie**: click a key in the table, then press the new key. If the key is taken, the two actions swap. Escape cancels. Esc, Tab, Enter, M and P stay fixed. Remapped keys are marked `*`.
+
+**Gamepad**: click an entry, then move an axis (over 60 % from rest) or press a button on the device. This works for joysticks and HOTAS that report more than four axes. Buttons swap on conflict.
+
+**Profiles** keep the keys, the controller map and the calibration together: type a name, *Zapisz profil*; pick one and *Wczytaj*; *Usuń*; *Domyślne* restores the defaults. Everything is stored in `localStorage` (`p207.settings`). In UE the 0.3 calibration (F10) still applies; remapping there is planned.
 
 ## Gamepad (standard layout)
 
