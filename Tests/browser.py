@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),headless=True)
     page=browser.new_page(viewport={'width':1366,'height':768},has_touch=True)
     page.on('pageerror',lambda error: errors.append(str(error)))
-    page.add_init_script(clock)
+    page.add_init_script('window.TEST_MODE=1;'+clock)
     page.goto(url)
 
     def advance(seconds):
@@ -398,6 +398,7 @@ with sync_playwright() as pw:
     page.close()
     page=browser.new_page(viewport={'width':360,'height':640})
     page.on('pageerror',lambda error: errors.append(str(error)))
+    page.add_init_script('window.TEST_MODE=1;')
     page.add_init_script("""
         const original=HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(k,...args){

@@ -2,6 +2,8 @@ let gun=false, overview=false, factor=1, zoom=1, pan=0, radio=0, until=-1, radiu
 let audio, heard=0, coastPath, ambient=null, operator=false;
 // Free camera walking on deck: position in ship axes (x forward, y to port), head yaw and pitch.
 let deck=null;
+// Audio buses from the shell (volume settings); the plain destination before they exist.
+const out=k=>window.buses?.[k]||audio.destination;
 const DeckEye=4.35;
 const deckKeys=['KeyW','KeyS','KeyA','KeyD','KeyU','KeyO'];
 
@@ -33,8 +35,8 @@ function ambience(s){
     const band=audio.createBiquadFilter();band.type='bandpass';band.frequency.value=2600;band.Q.value=.6;
     ambient={wind:audio.createGain(),rain:audio.createGain(),low,buffer:buf};
     ambient.wind.gain.value=ambient.rain.gain.value=0;
-    src.connect(low);low.connect(ambient.wind);ambient.wind.connect(audio.destination);
-    src.connect(band);band.connect(ambient.rain);ambient.rain.connect(audio.destination);
+    src.connect(low);low.connect(ambient.wind);ambient.wind.connect(out('sea'));
+    src.connect(band);band.connect(ambient.rain);ambient.rain.connect(out('sea'));
     src.start();
   }
   const t=audio.currentTime,gust=gustFactor(s);
@@ -74,12 +76,12 @@ function regionName(s){
   if(s.y<-605 && s.x>-1200)return 'Plaża • Uznam';
   return s.x>-1100?'Ujście Świny':'Świnoujście';
 }
-function tone(hz,duration,volume=.05,wave='sine'){
+function tone(hz,duration,volume=.05,wave='sine',bus='ui'){
   if(!audio)return;
   const a=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;
   a.frequency.value=hz;a.type=wave;
   v.gain.setValueAtTime(volume,t);v.gain.exponentialRampToValueAtTime(.0001,t+duration);
-  a.connect(v);v.connect(audio.destination);a.start(t);a.stop(t+duration);
+  a.connect(v);v.connect(out(bus));a.start(t);a.stop(t+duration);
 }
 function initVoyage(preset){
   gun=preset===4&&!sim.mission;overview=operator=false;deck=null;factor=zoom=1;radio=pan=heard=0;until=-1;radius=750;
@@ -113,14 +115,18 @@ function onboard(key){
   switch(key){
   case 'KeyG':
     controlsOff();gun=!gun;overview=operator=false;deck=null;pan=0;zoom=factor=1;break;
-  case 'KeyN':toggleGear(sim);break;
+  case 'KeyN':if(sim.mission===7){dropObject(play,sim);break}toggleGear(sim);break;
+  case 'BracketLeft':setPower(sim,sim.power-1);break;
+  case 'BracketRight':if(sim.gearType===2)pulse(sim);else setPower(sim,sim.power+1);break;
+  case 'Digit4':play.smokeOn=play.smokeOn?0:1;break;
+  case 'Digit1':case 'Digit2':case 'Digit3':if(sim.mission!==8||play.stage!==1)return false;radioCall(play,sim,+key.at(-1));break;
   case 'Digit8':if(!draw3d)return false;gun=overview=false;deck=null;operator=!operator;pan=0;zoom=1;setView(operator?3:1);break;
   case 'Tab':controlsOff();overview=!overview;break;
   case 'KeyH':if(!gun)factor=factor===1?5:factor===5?20:1;break;
   case 'KeyB':radius=radius===750?2000:radius===2000?300:750;break;
   case 'KeyF':if(!gun&&!overview)zoom=zoom===1?2:zoom===2?4:1;break;
-  case 'KeyK':radio=(radio+1)%3;until=-1;tone(650,.13);break;
-  case 'KeyI':until=sim.time+factor*8;tone(890,.25);tone(458,.28,.03);break;
+  case 'KeyK':radio=(radio+1)%3;until=-1;tone(650,.13,.05,'sine','radio');break;
+  case 'KeyI':until=sim.time+factor*8;tone(890,.25,.05,'sine','radio');tone(458,.28,.03,'sine','radio');break;
   case 'KeyY':pan=0;zoom=1;if(deck){deck.yaw=0;deck.pitch=-.05}break;
   case 'Digit7':if(!draw3d)return false;controlsOff();deck=deck?null:{x:-12,y:0,yaw:0,pitch:-.05};gun=overview=operator=false;pan=0;zoom=1;if(deck)setView(1);break;
   case 'KeyU':case 'KeyO':if(deck)return false;if(!gun)pan=clampTo(pan+(key==='KeyU'?-1:1)*30*Rad,-Math.PI,Math.PI);break;
@@ -315,7 +321,7 @@ function glass(s){
     rect(x-66,y+31,132,24,ink);text(label,x,y+47,12,hit?mint:gold);
     if(s.time-s.shotTime<.055)rect(0,0,w,h,'#ffb45029');
   }
-  if(pan&&!map&&!gun){
+  if(pan&&!map&&!gun&&!(typeof attract!=='undefined'&&attract)){
     rect(w/2-54,base-104,108,24,ink);text('WIDOK '+signed(pan/Rad,0)+'°',w/2,base-88,11,gold);
   }
   if(gun&&!map&&(phone||short))return;
@@ -335,23 +341,23 @@ function spatial(s){
   if(!audio||!ambient||!s.voyage)return;
   if(!space){
     const noise=audio.createBufferSource();noise.buffer=ambient.buffer;noise.loop=true;noise.start();
-    const panner=(ref,roll)=>{const p=audio.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=ref;p.rolloffFactor=roll;p.connect(audio.destination);return p};
-    const voice=(ref,roll)=>{const g=audio.createGain();g.gain.value=0;const p=panner(ref,roll);g.connect(p);return {g,p}};
+    const panner=(ref,roll,bus='equip')=>{const p=audio.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=ref;p.rolloffFactor=roll;p.connect(out(bus));return p};
+    const voice=(ref,roll,bus)=>{const g=audio.createGain();g.gain.value=0;const p=panner(ref,roll,bus);g.connect(p);return {g,p}};
     space={noise,panner,engines:[],wash:[]};
     for(const side of [1,-1]){
-      const v=voice(6,1),hum=audio.createOscillator(),buzz=audio.createOscillator(),low=audio.createBiquadFilter();
+      const v=voice(6,1,'engines'),hum=audio.createOscillator(),buzz=audio.createOscillator(),low=audio.createBiquadFilter();
       hum.type='sawtooth';buzz.type='square';low.type='lowpass';low.frequency.value=320;
       const mix=audio.createGain();mix.gain.value=.3;buzz.connect(mix);mix.connect(low);hum.connect(low);low.connect(v.g);
       hum.start();buzz.start();space.engines.push({...v,hum,buzz,low,side});
     }
     for(const side of [1,-1]){
-      const v=voice(8,1),band=audio.createBiquadFilter();band.type='bandpass';band.frequency.value=700;band.Q.value=.7;
+      const v=voice(8,1,'sea'),band=audio.createBiquadFilter();band.type='bandpass';band.frequency.value=700;band.Q.value=.7;
       noise.connect(band);band.connect(v.g);space.wash.push({...v,band,side});
     }
     const winch=voice(5,1.2),whine=audio.createOscillator();whine.type='square';whine.frequency.value=92;
     const soft=audio.createBiquadFilter();soft.type='lowpass';soft.frequency.value=900;whine.connect(soft);soft.connect(winch.g);whine.start();
     space.winch={...winch,whine};
-    const port=voice(300,.6),rumble=audio.createBiquadFilter();rumble.type='lowpass';rumble.frequency.value=140;
+    const port=voice(300,.6,'sea'),rumble=audio.createBiquadFilter();rumble.type='lowpass';rumble.frequency.value=140;
     noise.connect(rumble);rumble.connect(port.g);port.p.positionX.value=Harbour[0];port.p.positionY.value=Harbour[1];port.p.positionZ.value=Harbour[2];
     space.port=port;
   }
@@ -401,7 +407,7 @@ function spatial(s){
     let best=-1,bd=220;
     for(let i=0;i<MaxBirds;i++){const d=Math.hypot(world.bx[i]-eye[0],-world.by[i]-eye[1],world.bz[i]-eye[2]);if(d<bd){bd=d;best=i}}
     if(best>=0){
-      const o=audio.createOscillator(),g=audio.createGain(),f=audio.createBiquadFilter(),p=space.panner(10,1.2);
+      const o=audio.createOscillator(),g=audio.createGain(),f=audio.createBiquadFilter(),p=space.panner(10,1.2,'sea');
       const hz=1500+500*((best*0.37)%1),calls=1+(best%3);
       o.type='sawtooth';f.type='bandpass';f.frequency.value=hz;f.Q.value=3;
       p.positionX.value=world.bx[best];p.positionY.value=-world.by[best];p.positionZ.value=world.bz[best];

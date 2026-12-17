@@ -1,4 +1,4 @@
-let world=newWorld(), sim=newState(), active=false, demo=false, windy=false, paused=false, camera=0, carry=0, last=0;
+let world=newWorld(), play=newPlay(), checkpoint=null, restoredAt=-100, sim=newState(), active=false, demo=false, windy=false, paused=false, camera=0, carry=0, last=0;
 let clean=false, launch={mission:0,preset:0,level:0,count:0,random:0,seed:0};
 // Settings survive reloads. Storage can be missing in some embedded viewers.
 const settings=(()=>{let v={};try{v=JSON.parse(localStorage.getItem('p207.settings')||'{}')}catch{}return v})();
@@ -26,6 +26,11 @@ const bindings=[
   ['Comma',',','Wiatr 15° w lewo (niezależny kierunek)','Pogoda'],['Period','.','Wiatr 15° w prawo (niezależny kierunek)','Pogoda'],
   ['Digit0','0','Pogoda losowa','Pogoda'],
   ['Digit7','7','Spacer po pokładzie: W/S krok, A/D lub U/O obrót, Y patrz na wprost','Kamera'],
+  ['Numpad4','Num 4','Działko: obrót w lewo','Działko'],['Numpad6','Num 6','Działko: obrót w prawo','Działko'],
+  ['Numpad8','Num 8','Działko: lufa w górę','Działko'],['Numpad2','Num 2','Działko: lufa w dół','Działko'],['Numpad0','Num 0','Działko: ogień','Działko'],
+  ['BracketLeft','[','Trał akustyczny: moc −','Trał'],['BracketRight',']','Trał akustyczny: moc + / trał elektromagnetyczny: impuls','Trał'],
+  ['Digit4','4','Zasłona dymna: wytwornica wł./wył.','Rejs'],['Digit1','1 / 2 / 3','Wybór komunikatu radiowego (MAYDAY)','Rejs'],
+  ['Escape','Esc','Menu pauzy','Gra'],
   ['KeyP','P','Pauza','Gra'],['KeyR','R','Powtórz scenę lub misję','Gra'],['KeyM','M','Menu','Gra'],
   ['KeyT','T','Pokaz cumowania','Gra'],['Enter','Enter','W menu własna próba cumowania','Gra']
 ];
@@ -50,8 +55,10 @@ function control(key,down){
   if(key==='ArrowLeft')key=sim.voyage&&gun?'KeyJ':'KeyA';
   if(key==='ArrowRight')key=sim.voyage&&gun?'KeyL':'KeyD';
   if(sim.voyage&&deck&&active&&!paused&&deckKeys.includes(key)){if(down)held.add(key);else held.delete(key);return}
+  if(key==='Numpad8'||key==='Numpad2'){if(down)held.add(key);else held.delete(key);return}
   const arrow=key==='KeyA'||key==='KeyD';
   if(!active||paused||demo||sim.phase!==Sailing)return;
+  if(key==='Numpad4')key='KeyJ';if(key==='Numpad6')key='KeyL';if(key==='Numpad0')key='Space';
   if(sim.voyage&&gun&&!overview&&['KeyJ','KeyL','Space'].includes(key)){
     if(down)held.add(key);else held.delete(key);
     if(key==='Space'&&down)shoot(sim);
@@ -99,13 +106,15 @@ function start(isDemo=false,preset=0,config=null){
   controlsOff();sim=newState();active=true;paused=false;demo=isDemo;
   if(windy&&!demo){sim.wind=4;sim.currentX=.065}
   launch=config||{mission:0,preset,level:demo?0:menuWeather(),count:0,random:0,seed:0};
-  if(launch.mission)startMission(sim,launch.mission,launch.preset,launch.level,launch.count);
+  play=newPlay();checkpoint=null;
+  if(launch.campaign)startCampaign(play,sim,launch.campaign,launch.level,launch.count,launch.seed||0);
+  else if(launch.mission)startMission(sim,launch.mission,launch.preset,launch.level,launch.count);
   else if(!demo){sim.sea=sim.seaGoal=sim.maxSea=launch.level}
   el('missionsPanel').hidden=el('keysPanel').hidden=el('padPanel').hidden=true;
   sim.randomWeather=launch.random;
-  if(launch.seed)sim.seed=launch.seed;
-  if(launch.mission===6&&launch.seed)sim.areaSeed=launch.seed;
-  if(launch.mission)preset=sim.voyage;
+  if(launch.seed&&!launch.campaign)sim.seed=launch.seed;
+  if(launch.mission===6&&launch.seed&&!launch.campaign)sim.areaSeed=launch.seed;
+  if(launch.mission||launch.campaign)preset=sim.voyage;
   el('home').hidden=true;el('game').hidden=false;el('overlay').hidden=true;
   document.activeElement?.blur();window.scrollTo(0,0);
   carry=0;last=performance.now();lastDraw=-Infinity;
@@ -115,7 +124,7 @@ function start(isDemo=false,preset=0,config=null){
   cancelAnimationFrame(frameId);frameId=requestAnimationFrame(advance);
 }
 function restart(){
-  if(launch.mission)start(false,0,launch);
+  if(launch.mission||launch.campaign)start(false,0,launch);
   else start(false,active?sim.voyage:0,active&&!demo?launch:null);
 }
 function menu(){
@@ -163,11 +172,12 @@ function instruments(){
 function advance(t){
   if(!active||paused)return;
   const real=Math.max(0,Math.min(.25,(t-last)/1000));
+  if(sim.voyage&&gun)sim.elev=clampTo(sim.elev+((held.has('Numpad8')?1:0)-(held.has('Numpad2')?1:0))*real*8*Rad,-5*Rad,20*Rad);
   carry+=factor*real;last=t;
   padAxes();deckStep(real);
   while(carry>=Dt && sim.phase<Berth){
     if(demo)demoInput(sim);
-    if(sim.voyage){voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));worldTick(world,sim,coast)}
+    if(sim.voyage){voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));worldTick(world,sim,coast);if(launch.campaign)campaignStep()}
     else tick(sim);
     carry-=Dt;
   }
@@ -191,6 +201,7 @@ function report(s){
 }
 function finish(){
   controlsOff();hush();
+  if(launch.campaign&&window.campaignFinish){campaignFinish();return}
   if(sim.mission){
     const ok=sim.phase===Complete;
     dialog(ok?'Misja wykonana':sim.phase===Outside?'Granica mapy':'Kontakt z brzegiem',

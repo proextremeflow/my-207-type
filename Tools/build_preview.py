@@ -39,6 +39,7 @@ def build():
                     ('NAVDATA',base64.b64encode((ROOT/'Content/Data/Swina.nav').read_bytes()).decode()),
                     ('TERRAIN',base64.b64encode((ROOT/'Content/Data/Swina.map3').read_bytes()).decode()),
                     ('GAME',(ROOT/'Preview/game.js').read_text(encoding='utf-8')),
+                    ('SHELL',(ROOT/'Preview/shell.js').read_text(encoding='utf-8')),
                     ('MESH',base64.b64encode((ROOT/'Content/Data/Gardno.ship').read_bytes()).decode()),
                     ('PHOTO',base64.b64encode((ROOT/'Docs/Gardno.jpg').read_bytes()).decode())]:
         assert '@@'+key+'@@' in template

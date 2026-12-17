@@ -180,6 +180,12 @@ function graphics(){
         if(kind==6.)color=tint*(.25+.75*ambient);
       }
       float mist=1.-exp(-(cruise==1.?fog:.000017)*dist*dist);
+      if(kind==9.){
+        float r=length(n.xy);if(r>1.)discard;
+        float a=clamp(tint.r*(1.-r*r)*.6,0.,1.);
+        vec3 c=mix(vec3(.8,.81,.82),vec3(.55,.57,.6),n.y*.5+.5)*ambient*warm;
+        gl_FragColor=vec4(mix(c,haze,mist*.7),a);return;
+      }
       // Emissive lights (kind 8) keep their colour and pierce light fog.
       if(kind==8.){gl_FragColor=vec4(mix(tint,haze,mist*.45),1.);return;}
       gl_FragColor=vec4(mix(color,cruise==1.?haze:mix(vec3(.71,.81,.84),vec3(.55,.6,.63),cloud),mist),1.);
@@ -258,6 +264,79 @@ function graphics(){
         if(k===0)for(let j=-3;j<=3;j++)box(glow,x+fx*j*L*.1+sx*look.w*.51,y+fy*j*L*.1+sy*look.w*.51,z+look.h+3,.6,.2,.6,[1,.85,.55]);
       }
     }
+  }
+  // Campaign objects: sweep fields, placement points and objects, MAYDAY helicopter, smoke line.
+  function ring(arr,x,y,r,z,col,n=40,w=1.2){
+    for(let i=0;i<n;i++){const a=i/n*2*Math.PI,b=(i+1)/n*2*Math.PI;
+      cable(arr,[x+r*Math.cos(a),y+r*Math.sin(a),z],[x+r*Math.cos(b),y+r*Math.sin(b),z],w*.5,col)}
+  }
+  function campaignScene(lit,flat,glow,s,hull,night){
+    const surf=(x,y)=>waveAt(s,x,y),t=s.time;
+    if(s.gearType>0&&s.gear===GearStreamed){
+      const fx=fieldX(s),fy=-fieldY(s);
+      if(s.gearType===1)ring(flat,fx,fy,s.sweepRange,surf(fieldX(s),fieldY(s))+.3,[.35,.85,1],48,1.4+Math.sin(t*3));
+      const age=t-s.pulseTime;
+      if(s.gearType===2&&age<2.5)ring(flat,fx,fy,fieldRadius(s,Math.abs(s.u))*Math.min(1,age/1.2),surf(fieldX(s),fieldY(s))+.3,[.75,.55,1],48,3*(1-age/2.5)+.5);
+    }
+    if(s.mission===7){
+      for(let i=0;i<Drops;i++){
+        let used=false;for(let j=0;j<play.placed;j++)if(Math.hypot(play.objX[j]-play.dropX[i],play.objY[j]-play.dropY[i])<60)used=true;
+        if(!used){ring(flat,play.dropX[i],-play.dropY[i],35,surf(play.dropX[i],play.dropY[i])+.3,[1,.6,.15],32,1.6);
+          box(lit,play.dropX[i],-play.dropY[i],surf(play.dropX[i],play.dropY[i])+1.2,.5,.5,2.4,[1,.55,.1])}
+      }
+      for(let j=0;j<play.placed;j++){
+        const z=surf(play.objX[j],play.objY[j]);
+        box(lit,play.objX[j],-play.objY[j],z+.4,1.4,1.4,1.2,[.98,.85,.15]);box(lit,play.objX[j],-play.objY[j],z+1.3,.15,.15,1.2,[.2,.2,.22]);
+        if((t+j*.7)%2<.4)box(glow,play.objX[j],-play.objY[j],z+2,.5,.5,.5,[1,.9,.4]);
+      }
+      if(play.dropAnim>0){
+        const k=1-play.dropAnim/4,arm=hull(-19,0,5),hang=hull(-21,0,4.5-4*k);
+        cable(lit,hull(-17,0,2.5),arm,.12,[.3,.34,.38]);cable(lit,arm,hull(-21,0,5),.1,[.3,.34,.38]);
+        cable(flat,hull(-21,0,5),hang,.03,[.9,.9,.85]);box(lit,...hang,1.2,1.2,1.1,[.98,.85,.15]);
+      }
+    }
+    if(s.mission===8&&play.stage>=3){
+      if(play.stage<=4)ring(flat,play.zoneX,-play.zoneY,150,surf(play.zoneX,play.zoneY)+.3,[.2,1,.5],48,2);
+      const hx=play.heliX,hy=-play.heliY,hz=play.heliZ,yaw=play.heliYaw;
+      const fx=Math.cos(yaw),fy=-Math.sin(yaw),sx=-Math.sin(yaw),sy=-Math.cos(yaw);
+      obox(lit,hx,hy,hz,11,3,3,yaw,[.95,.35,.1]);obox(lit,hx+fx*.5,hy+fy*.5,hz+1.6,6,2.4,1,yaw,[.92,.92,.9]);
+      obox(lit,hx-fx*9,hy-fy*9,hz+.6,8,.6,.8,yaw,[.95,.35,.1]);obox(lit,hx-fx*13,hy-fy*13,hz+1.6,1,.3,2.6,yaw,[.92,.92,.9]);
+      obox(lit,hx+fx*1.5,hy+fy*1.5,hz-1.9,5,.2,.2,yaw,[.15,.15,.16]);
+      const spin=t*28;
+      for(const a of [spin,spin+Math.PI/2])obox(lit,hx,hy,hz+2.3,16,.5,.12,yaw+a,[.12,.12,.13]);
+      obox(lit,hx-fx*13+sx*.4,hy-fy*13+sy*.4,hz+1.6,.1,2.4,.2,yaw,[.15,.15,.16]);
+      box(glow,hx+sx*1.6,hy+sy*1.6,hz,.5,.5,.5,[.15,1,.35]);box(glow,hx-sx*1.6,hy-sy*1.6,hz,.5,.5,.5,[1,.15,.1]);
+      if(t%1.2<.15)box(glow,hx,hy,hz+3,.7,.7,.7,[1,1,1]);
+      if(night>.05)box(glow,hx+fx*5,hy+fy*5,hz-1.6,.8,.8,.8,[1,.97,.85]);
+      const below=surf(play.heliX,play.heliY);
+      if(hz-below<45){const k=1-(hz-below)/45,n=Math.round(10+18*k);
+        for(let i=0;i<n;i++){const a=i/n*2*Math.PI+t*.8,r=6+10*k+3*Math.sin(t*5+i);box(flat,hx+r*Math.cos(a),hy+r*Math.sin(a),below+.3,1.4,1.4,.25,[.9,.94,.95])}}
+      if(play.stage===4||play.stage===5&&play.stageTime<6){
+        const deck=hull(-14,0,2.6),k=Math.min(1,play.hoist/HoistNeeded),top=[hx,hy,hz-1.5];
+        const pz=deck[2]+(top[2]-deck[2])*k,pp=[deck[0]+(hx-deck[0])*k,deck[1]+(hy-deck[1])*k,pz];
+        cable(flat,top,pp,.04,[.9,.9,.85]);obox(lit,pp[0],pp[1],pp[2]-.4,2,.6,.3,yaw,[.95,.55,.1]);
+      }
+    }
+    if(s.mission===9){
+      for(const [x,y] of [[ScreenAX,ScreenAY],[ScreenBX,ScreenBY]]){const z=surf(x,y);box(lit,x,-y,z+1,1.2,1.2,2,[1,.8,.1]);box(lit,x,-y,z+2.6,.15,.15,1.4,[.2,.2,.2]);if(t%2<.4)box(glow,x,-y,z+3.4,.6,.6,.6,[1,.9,.4])}
+      for(let k=0;k<ScreenSamples;k++){const q=(k+.5)/ScreenSamples,x=ScreenAX+(ScreenBX-ScreenAX)*q,y=ScreenAY+(ScreenBY-ScreenAY)*q;box(lit,x,-y,surf(x,y)+.3,.6,.6,.6,[1,.55,.1])}
+    }
+  }
+  // Smoke puffs: camera-facing quads with a soft round edge, alpha-blended after the scene.
+  // Graphics quality decides how many are drawn; the simulation is the same at every setting.
+  function smokeQuads(s){
+    const arr=[],cam=window.lastCam;
+    if(!cam)return arr;
+    const right=unit(cross(cam.front,cam.up)),up=cam.up,limit=quality().smoke??Puffs;
+    const order=[];for(let i=0;i<Puffs;i++)if(play.pa[i]>=0)order.push(i);
+    order.sort((a,b)=>Math.hypot(play.px[b]-cam.eye[0],-play.py[b]-cam.eye[1])-Math.hypot(play.px[a]-cam.eye[0],-play.py[a]-cam.eye[1]));
+    const step=Math.max(1,order.length/limit);
+    for(let k=0;k<order.length;k+=step){
+      const i=order[Math.floor(k)],r=play.pr[i],d=puffDensity(play,i),c=[play.px[i],-play.py[i],play.pz[i]+r*.4];
+      const v=(a,b)=>[c[0]+right[0]*a*r+up[0]*b*r,c[1]+right[1]*a*r+up[1]*b*r,c[2]+right[2]*a*r+up[2]*b*r];
+      for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])arr.push(...v(a,b),a,b,0,d*Math.min(1,step),0,0);
+    }
+    return arr;
   }
   // Seabirds: body and two flapping wings, about 1.3 m span. Folded when resting.
   function birds(arr,s,eye){
@@ -343,7 +422,7 @@ function graphics(){
     return {b,n:data.length/9};
   }
   const boat=buffer(loadShip()),turret=buffer(rotating),land=buffer(pier),ocean=buffer(water),rope=buffer([]);
-  const fxLit=buffer([]),fxFlat=buffer([]),fxGlow=buffer([]);
+  const fxLit=buffer([]),fxFlat=buffer([]),fxGlow=buffer([]),fxSmoke=buffer([]);
   // Local wave grid that follows the ship. Resolution depends on the quality preset.
   let sea=null,seaKey='';
   function seaGrid(){
@@ -426,6 +505,7 @@ function graphics(){
     const glow=[];
     const night=skyLight(s).light[2]+.6*s.fog;
     civil(lit,glow,s,night);
+    if(typeof launch!=='undefined'&&launch.campaign)campaignScene(lit,flat,glow,s,hull,night);
     birds(lit,s,window.lastCam?window.lastCam.eye:[s.x,-s.y,10]);
     if(night>.05){
       const t=s.time;
@@ -450,7 +530,8 @@ function graphics(){
       const operator=cam===3&&!gun;
       const rel=gun?s.aim:operator?Math.PI+pan:pan,angle=s.yaw+rel;
       const onboard=gun||cam===2||operator, k=onboard?1:steady();
-      let pitch=gun?-.014:operator?-.2:(cam===2?-.07:-.165)/zoom;
+      // Gun camera: barrel elevation and a short recoil kick after each shot.
+      let pitch=gun?-.014+s.elev+.025*Math.exp(-Math.max(0,s.time-s.shotTime)*9):operator?-.2:(cam===2?-.07:-.165)/zoom;
       pitch+=k*(s.pitch*Math.cos(rel)-s.roll*Math.sin(rel));
       bank=k*(s.roll*Math.cos(rel)+s.pitch*Math.sin(rel));
       eye=gun?hull(11.52,0,5.3):cam===2?hull(8.55,0,5.63):operator?hull(-13,0,9.5):local(-57,9,16+k*s.heave);
@@ -495,6 +576,11 @@ function graphics(){
     draw(boat,1);draw(turret,5);draw(ocean,2);
     if(half)draw(seaGrid(),7);
     if(s.voyage)effects(s,local,hull);
+    if(s.voyage&&typeof launch!=='undefined'&&launch.campaign){
+      const q=smokeQuads(s);
+      if(q.length){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+        upload(fxSmoke,q,9);gl.depthMask(true);gl.disable(gl.BLEND)}
+    }
     if(s.voyage && s.time-s.shotTime<.44){
       const age=s.time-s.shotTime,arr=[];
       const a=[s.flashX,-s.flashY,3.94],b=[s.splashX,-s.splashY,s.lastHit?3.8:0];
