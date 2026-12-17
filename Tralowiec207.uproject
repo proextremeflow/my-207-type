@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.6",
   "Category": "Games",
-  "Description": "Projekt 207P | Manewr portowy",
+  "Description": "TRAŁOWIEC: ŚWINOUJŚCIE — NOWA GENERACJA | HAURATRONS",
   "Modules": [
     { "Name": "Tralowiec207", "Type": "Runtime", "LoadingPhase": "Default" }
   ],

@@ -1,10 +1,6 @@
 # Pierwsza sesja w VS Code
 
-Po sklonowaniu repozytorium folderem roboczym jest `my-207-type`. Tekst do wklejenia w Codexie znajduje się poniżej.
-
-> Pracuj w repozytorium my-207-type. Przeczytaj AGENTS.md, README.md, Docs/Fizyka.md, Docs/Swina.md oraz Docs/Model.md. Najpierw doprowadź do potwierdzonego uruchomienia wersji 0.2 na tym komputerze. Sprawdź zainstalowane wersje Unreal Engine, MSVC, Windows SDK i Blendera. Projekt celuje w UE 5.6. Jeżeli jest tylko inna wersja UE5, dostosuj konfigurację na osobnej gałęzi i opisz zmianę. Zbuduj Tralowiec207Editor Win64 Development, napraw błędy UBT, UHT lub kompilatora i uruchom grę w oknie. Sprawdź, czy na mapie Entry widać port, kolorowy kadłub, prawidłowe normalne, numer 631 i czytelne menu. Sprawdź ruch z klawiatury, trzy kamery, pokaz T, podanie obu cum, wygraną, przegraną i restart. Sprawdź też starty 1–7, widok ze sterówki, mapę, skalę radaru, UKF i trafienia w trzy fikcyjne tarcze. Porównaj widoczność miasta z Docs/Swina.jpg oraz Docs/Sterowka.jpg. Zmierz czasy klatek na wejściu do portu i w kanale. Sprawdź logi. Nie uznawaj testu HTML za dowód uruchomienia UE.
->
-> Po pierwszej działającej kompilacji zachowaj punkt odniesienia i uruchom testy. Priorytetem jest manewrowanie przy małej prędkości. Porównaj wybieg, hamowanie, pracę różnicową i skręt z dotychczasowym CSV. Rozdziel dane źródłowe od hipotez. Bez dodatkowych pomiarów nie zmieniaj współczynników wyłącznie na podstawie wyglądu modelu. Następnie w Blenderze porównaj profil, dziób, rufę, mostek i maszt z publicznymi zdjęciami tej samej jednostki. Przygotuj widoki porównawcze i popraw największe rozbieżności proporcji. Zachowaj istniejące ręczne zmiany. Wyeksportuj siatkę, uruchom ponownie grę i testy. Na koniec opisz co działa, co jest nadal przybliżeniem i jakie próby rzeczywiście wykonano.
+Bieżący stan opisuje [CODEX_HANDOFF.md](CODEX_HANDOFF.md). Pierwsza sesja na PC obejmuje kompilację i próbę Play według [procedury natywnej](NativeBuild.md). Następnie należy porównać manewry, kampanię i oba nowe rejsy. Zachować ręczne zmiany kadłuba. Dalsze wyposażenie jest fikcyjne. Poniżej historyczne wyniki prototypu 0.2 i dodatkowa lista regresji.
 
 ## Sprawdzony punkt odniesienia
 

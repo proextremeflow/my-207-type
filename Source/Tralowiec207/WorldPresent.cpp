@@ -52,7 +52,13 @@ void AHarborController::PresentWorld()
     const double Night=1.0-FMath::SmoothStep(-12.0,-3.0,Harbor::sunElevation(Sim.clock,Sim.day)/Harbor::Rad);
     if (Birds)
     {
-        for (int32 I=0;I<Harbor::MaxBirds;++I)
+        const int32 Count=Harbor::visibleGulls(Sim,QualityLevel);
+        if (Birds->GetInstanceCount()!=3*Count)
+        {
+            Birds->ClearInstances();
+            for (int32 I=0;I<3*Count;++I) Birds->AddInstance(FTransform(FVector::ZeroVector),true);
+        }
+        for (int32 I=0;I<Count;++I)
         {
             const bool bRest=W.bmode[I]>=1;
             const double Yaw=bRest ? FMath::Fmod(I*97.0,360.0) : FMath::Atan2(W.bvy[I],W.bvx[I])/Harbor::Rad;
@@ -67,7 +73,7 @@ void AHarborController::PresentWorld()
                 const FRotator Wing(0,Yaw,Sign*Flap);
                 const FVector Root=At+Heading.RotateVector(FVector(0,Sign*.05,0));
                 const FVector Mid=Root+Wing.RotateVector(FVector(0,Sign*Span*.5,0));
-                Birds->UpdateInstanceTransform(3*I+1+Side,FTransform(Wing,Mid*100,FVector(.26,Span,.025)),true,Side==1 && I==Harbor::MaxBirds-1,true);
+                Birds->UpdateInstanceTransform(3*I+1+Side,FTransform(Wing,Mid*100,FVector(.26,Span,.025)),true,Side==1 && I==Count-1,true);
             }
         }
     }

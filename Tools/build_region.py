@@ -1,6 +1,7 @@
 """Bake the offline projection of Świna. Data provenance and rebuild notes in Docs/Swina.md."""
 from region import AREA, ROOT, coastline, join, layers, polygons
 from collections import defaultdict
+from postcard import add_scenery, retain
 from math import cos, sin, pi
 from random import Random
 from struct import pack
@@ -77,7 +78,7 @@ def scenery(l,land):
     boundary=land.boundary
     trees=Random(632)
     # Low sand apron and a higher tree line, with a distant bluff on Wolin.
-    for key,h,col in [('sand',2.1,'eed49e'),('industrial',2.4,'979b99'),('wood',14,'436d58')]:
+    for key,h,col in [('sand',2.1,'eed49e'),('wood',14,'436d58')]:
         mask=orient_polygons(set_precision(join(l[key],3600).simplify(13).intersection(land),1))
         def z(e,n):
             if key!='wood':return h
@@ -103,15 +104,13 @@ def scenery(l,land):
                           max(1.7,h0-5),h0+trees.uniform(4,14),tint,k=4,tier=1)
     for p in l['pier']:
         for g in polygons(orient_polygons(set_precision(p,1))):
-            if g.area>180:surface(g,lambda e,n:2.9,'b7aa91','766f62')
+            if g.area>180 and retain(*g.centroid.coords[0]):surface(g,lambda e,n:2.9,'b7aa91','766f62')
     count=0
     for p,h in l['building']:
         e,n=p.centroid.coords[0]
         if h<12 and p.area<320:continue
         if not land.contains(p.centroid) or (e-260)**2+(n+1547)**2<270:continue
-        if p.area>7000 and 750<e<1300 and -2200<n<-1900:
-            tower(e,n,(p.area/pi)**.5,(p.area/pi)**.5,1,29,'c9ced0',16)
-            continue
+        if not retain(e,n):continue
         rect=orient_polygons(p.minimum_rotated_rectangle)
         pts=list(rect.exterior.coords)[:-1]
         height=max(h,rng.choice([8,10,12,15]))+2
@@ -136,19 +135,9 @@ def scenery(l,land):
                 slab(balcony,z,z+1.55,'506e7b',tier=1)
         count+=1
     print(count,'building proxies')
-    # Waterfront cranes, light towers, and the Młyny silhouette. Approximate decoration.
+    add_scenery(block,tower,slab)
     dark='344552'
     white='f6f1dc'
-    amber='d77d39'
-    for e,n in [(-300,-2325),(-191,-2243),(-54,-2120),(43,-2030),(124,-1905),
-                (-1450,-3670),(-1380,-3710),(-1080,-3890)]:
-        for i in [-1,1]:
-            block(e+i*6,n,1.5,5,1,16,dark)
-        block(e,n,10,6,15,20,amber)
-        block(e,n,3,3,20,42,amber)
-        block(e-8,n+9,36,2,31,34,amber,-.73)
-        block(e+9,n-8,6,4,26,32,dark)
-        block(e-31,n+28,.65,.65,13,31,dark)
     for r,r2,z,b,c in [(10,10,1,15,'e1c298'),(7,4.6,15,59,'cf8954'),
                        (6,6,59,61,dark),(4,4,61,65,white),(5,1,65,68,dark)]:
         tower(260,-1547,r,r2,z,b,c)

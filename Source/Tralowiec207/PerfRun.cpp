@@ -2,6 +2,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
@@ -62,7 +63,7 @@ void AHarborController::PerfTick(float DeltaSeconds)
     PerfClock+=DeltaSeconds;
     if (!bPerfShot && PerfClock>Warmup-2.0)
     {
-        ConsoleCommand(FString::Printf(TEXT("HighResShot 1 filename=MY207_%s"),Stages[PerfStage].Name));
+        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("MY207_%s.png"),Stages[PerfStage].Name),false,true,false);
         bPerfShot=true;
     }
     if (PerfClock>Warmup) PerfFrames.Add(DeltaSeconds*1000.f);
@@ -88,7 +89,14 @@ void AHarborController::PerfFinish()
 {
     const FString Path=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Perf"),
         FString::Printf(TEXT("MY207-perf-%s.csv"),*FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"))));
-    FFileHelper::SaveStringToFile(PerfReport,*Path);
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
+    if (!FFileHelper::SaveStringToFile(PerfReport,*Path))
+    {
+        UE_LOG(LogTemp,Error,TEXT("MY207 PerfRun could not write %s"),*Path);
+        bPerfRun=false;
+        FPlatformMisc::RequestExitWithStatus(false,1);
+        return;
+    }
     UE_LOG(LogTemp,Display,TEXT("MY207 PerfRun written to %s"),*Path);
     bPerfRun=false;
     FPlatformMisc::RequestExit(false);

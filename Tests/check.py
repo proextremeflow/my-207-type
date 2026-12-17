@@ -160,3 +160,30 @@ Path('BuildLocal/campaign.js').write_text(test,encoding='utf-8')
 actual=json.loads(run('node','BuildLocal/campaign.js'))
 assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
 print('OK  C++ and JS campaign layer agree.')
+
+# Coastal modes. Re-run the night passage from the same helm commands in generated JS.
+run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/coastal.cpp','-o','BuildLocal/coastal')
+out=run('BuildLocal/coastal')
+print(out.strip())
+expected=list(map(float,re.search('COASTAL (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const s=newState(),p=newPlay(),w=newWorld();
+startCampaign(p,s,NightReturn,0,0,0);initWorld(w,s);
+let next=1;
+for(let k=0;k<120*1600 && s.phase===Sailing;k++){
+    if(k%30===0){
+        let [x,y]=m.trail[next];
+        if(norm2d(x-s.x,y-s.y)<145&&next+1<m.trail.length)[x,y]=m.trail[++next];
+        const e=wrapPi(Math.atan2(y-s.y,x-s.x)-s.yaw)-8*s.r;
+        s.helm=e>1.5*Rad?1:e< -1.5*Rad?-1:0;
+    }
+    voyageTick(s,m,0,false);worldTick(w,s,m);playTick(p,s,m);
+    if(p.restore)throw Error('restore');
+}
+if(s.phase!==Complete||portCue(s,w)!==5)throw Error('night');
+console.log(JSON.stringify([s.time,s.x,s.y,homeCourse(s),homeDistance(s),s.step,airTemperature(s),cloudOf(s),beachCount(s,3)]));
+"""
+Path('BuildLocal/coastal.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/coastal.js'))
+assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
+print('OK  four seasons, postcard recovery and entire night return C++/JS')

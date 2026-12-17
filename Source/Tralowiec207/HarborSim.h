@@ -108,6 +108,9 @@ struct State
     double clock = 930.0;
     double day = 196.0;
     int clockRun = 0;
+    // 0 legacy voyage, 1 postcard, 2 return after dark. Keep mission IDs stable.
+    int coastalMode = 0;
+    double coldSeconds = 0;
     // Fictional contact sweep and training targets.
     int gear = GearStowed;
     double gearOut = 0.0;
@@ -243,8 +246,38 @@ inline double waveAt(const State& s, double x, double y)
     return 0.5*waveHeight(s)*(0.69*std::sin(a) + 0.31*std::sin(b));
 }
 inline double waveBody(const State& s, double a, double b) { return waveAt(s,pointX(s,a,b),pointY(s,a,b)); }
-inline double rainOf(const State& s) { return clampTo((s.sea-5.5)/3.5,0.0,1.0); }
-inline double cloudOf(const State& s) { return clampTo(0.15+0.085*s.sea,0.0,1.0); }
+// Representative days are also the save format. Old July/December saves still work.
+inline int seasonOf(const State& s)
+{
+    return s.day<60 || s.day>=335 ? 3 : s.day<152 ? 0 : s.day<244 ? 1 : 2;
+}
+inline void setSeason(State& s, int index)
+{
+    const double day = index==0 ? 111 : index==2 ? 288 : index==3 ? 355 : 196;
+    if (s.day!=day) s.coldSeconds=0;
+    s.day=day;
+}
+inline double airTemperature(const State& s)
+{
+    const int k=seasonOf(s);
+    return (k==0 ? 10.0 : k==1 ? 21.0 : k==2 ? 8.0 : -2.0)
+         + 3.0*std::cos((s.clock-840.0)*Pi/720.0) - 0.45*s.sea - 2.0*s.fog;
+}
+inline double cloudOf(const State& s)
+{
+    const int k=seasonOf(s);
+    return clampTo(0.15+0.085*s.sea+(k==0 ? 0.08 : k==2 ? 0.24 : k==3 ? 0.18 : 0.0),0.0,1.0);
+}
+// Smooth deterministic shower fronts. No RNG draws from the ship or flock streams.
+inline double rainOf(const State& s)
+{
+    const int k=seasonOf(s);
+    const double front=0.5+0.5*std::sin(s.time/67.0+s.day);
+    const double shift=k==0 ? 1.4 : k==2 ? 3.5 : k==3 ? 2.7 : 0.0;
+    return clampTo((s.sea-5.5+shift*(0.6+0.8*front))/3.5,0.0,1.0);
+}
+inline bool snowing(const State& s) { return rainOf(s)>0 && airTemperature(s)<=0; }
+inline bool shoreIce(const State& s) { return s.coldSeconds>=90.0 && s.sea<3 && airTemperature(s)<0; }
 inline double sprayOf(const State& s) { return clampTo((s.sea-4.0)/5.0,0.0,1.0)*shelter(s); }
 // Metres. 24 km in fair weather, about 2 km at level 10 in rain.
 inline double visibility(const State& s)
@@ -304,6 +337,11 @@ inline double nextRandom(State& s)
 inline void weatherStep(State& s)
 {
     if (s.clockRun) setClock(s,s.clock+Dt/60.0);
+    if (s.voyage && (seasonOf(s)==3 || s.coldSeconds>0))
+    {
+        const bool freezes=airTemperature(s)<-3 && s.sea<2.5;
+        s.coldSeconds=clampTo(s.coldSeconds+(freezes ? Dt : -3.0*Dt),0.0,180.0);
+    }
     s.sea = approach(s.sea,s.seaGoal,0.12*Dt);
     const double turn = std::atan2(std::sin(s.windGoal-s.windFrom),std::cos(s.windGoal-s.windFrom));
     s.windFrom += clampTo(turn,-4.0*Rad*Dt,4.0*Rad*Dt);
@@ -582,7 +620,7 @@ inline double mountX(const State& s) { return pointX(s,11.52,0); }
 inline double mountY(const State& s) { return pointY(s,11.52,0); }
 inline bool shoot(State& s)
 {
-    if (!s.voyage || s.phase!=Sailing || s.time<s.shotTime+.19) return false;
+    if (!s.voyage || s.coastalMode || s.phase!=Sailing || s.time<s.shotTime+.19) return false;
     s.shotTime=s.time;
     s.shots+=1;
     s.lastHit=0;
@@ -630,6 +668,7 @@ inline bool shoot(State& s)
 // Gear streams astern in a band 40-220 m behind the ship and 55 m to each side.
 inline void toggleGear(State& s)
 {
+    if (s.coastalMode) return;
     if (!s.voyage || s.phase!=Sailing) return;
     if (s.gear==GearStowed) s.gear=GearDeploying;
     else s.gear=GearRecovering;
@@ -789,7 +828,7 @@ inline void missionTick(State& s)
 }
 inline void weatherShift(State& s)
 {
-    setWeather(s,s.seaGoal+6.0*nextRandom(s)-3.0);
+    setWeather(s,s.seaGoal+6.0*nextRandom(s)-3.0+(seasonOf(s)==2 ? 0.8 : 0.0));
     setWind(s,s.windGoal+(nextRandom(s)-0.5)*80.0*Rad);
     s.nextWeather=s.time+75.0+60.0*nextRandom(s);
 }
@@ -798,7 +837,7 @@ inline void voyageTick(State& s, const Coast& m, double aimStep, bool firing)
     if (s.phase!=Sailing) return;
     if (s.randomWeather && !s.rampTime && s.time>=s.nextWeather) weatherShift(s);
     s.aim=clampTo(s.aim+aimStep*Dt*24*Rad,-65*Rad,65*Rad);
-    if (firing) shoot(s);
+    if (firing && !s.coastalMode) shoot(s);
     tick(s);
     s.dist+=Dt*sog(s);
     sweepTick(s);

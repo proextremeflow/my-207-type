@@ -19,6 +19,8 @@ param(
     [switch]$SkipEditor,
     [switch]$SkipShipping,
     [switch]$SkipPerf,
+    [switch]$Installer,
+    [string]$Nsis = "makensis",
     [int]$ResX = 2560,
     [int]$ResY = 1440
 )
@@ -31,12 +33,17 @@ $Dist = Join-Path $Root "Dist"
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Report = New-Object System.Collections.Generic.List[string]
 $Failed = $false
+$VersionLine = Get-Content -Encoding UTF8 (Join-Path $Root "Config\DefaultGame.ini") | Where-Object { $_ -match "^ProjectVersion=" } | Select-Object -First 1
+$Version = ($VersionLine -split "=",2)[1].Trim()
+if ($Version -notmatch '^[0-9A-Za-z.-]+$') { throw 'Nieprawidłowa wersja projektu' }
+if ($Installer -and $SkipShipping) { throw 'Instalator wymaga nowej paczki Shipping.' }
 
 function Note([string]$Line) { Write-Host $Line; $Report.Add($Line) }
 function Step([string]$Name, [scriptblock]$Body) {
     $t = Get-Date
     Note ""
     Note "## $Name"
+    if ($script:Failed) { Note "Pominięto po błędzie wcześniejszego etapu."; return }
     try {
         & $Body
         Note ("Wynik: OK ({0:n0} s)" -f ((Get-Date) - $t).TotalSeconds)
@@ -70,8 +77,10 @@ Step "Środowisko" {
     Note "CPU: $cpu"
     Note "GPU: $gpu"
     Note "RAM: $ram GB"
-    $pads = Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
+    $pads = if (Get-Command Get-PnpDevice -ErrorAction SilentlyContinue) {
+        Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
         Where-Object { $_.FriendlyName -match "game controller|joystick|gamepad|xbox|hotas|thrustmaster|logitech extreme|t\.16000" }
+    }
     if ($pads) { $pads | ForEach-Object { Note "Kontroler: $($_.FriendlyName) [$($_.Status)]" } }
     else { Note "Kontroler: nie wykryto (to nie blokuje budowania)" }
 }
@@ -116,6 +125,12 @@ if (-not $SkipEditor) {
 
 $Archive = Join-Path $Out "Package"
 if (-not $SkipShipping) {
+    $Archive = Join-Path $Out ("Package-" + (Get-Date -Format "yyyyMMdd-HHmmss-fff"))
+} elseif (!(Test-Path -LiteralPath $Archive)) {
+    $Previous = Get-ChildItem -LiteralPath $Out -Directory -Filter "Package-*" | Sort-Object Name -Descending | Select-Object -First 1
+    if ($Previous) { $Archive = $Previous.FullName }
+}
+if (-not $SkipShipping) {
     Step "Pakiet Shipping MY207.exe (BuildCookRun)" {
         Run (Join-Path $EngineRoot "Engine\Build\BatchFiles\RunUAT.bat") @(
             "BuildCookRun", "-project=`"$Project`"", "-target=MY207", "-platform=Win64", "-clientconfig=Shipping",
@@ -126,12 +141,20 @@ if (-not $SkipShipping) {
         if (-not $exe) { throw "w archiwum nie ma MY207.exe" }
         Note "Plik: $($exe.FullName) ($([math]::Round($exe.Length/1MB,1)) MB)"
     }
-    Step "ZIP" {
+    Step "ZIP i źródła danych" {
         New-Item -ItemType Directory -Force -Path $Dist | Out-Null
         $game = Get-ChildItem $Archive -Directory | Where-Object { $_.Name -match "^Windows" } | Select-Object -First 1
         if (-not $game) { throw "brak katalogu Windows w archiwum" }
         Copy-Item (Join-Path $Root "Docs\Install-Windows.md") (Join-Path $game.FullName "CZYTAJ-INSTALACJA.md") -Force
-        $zip = Join-Path $Dist "MY207-0.4-Win64-Shipping.zip"
+        if (!(Test-Path -LiteralPath (Join-Path $game.FullName "MY207.exe") -PathType Leaf)) { throw "Brak startowego MY207.exe" }
+        if (!(Get-ChildItem $game.FullName -Recurse -Filter "*.pak")) { throw "Brak plików .pak" }
+        Copy-Item (Join-Path $Root "Docs\SOURCES.md") $game.FullName -Force
+        $data = Join-Path $game.FullName "ODbL"
+        New-Item -ItemType Directory -Force -Path $data | Out-Null
+        foreach ($item in "Content\Data\Swina.nav","Content\Data\Swina.map3","Tools\region.py","Tools\build_region.py","Tools\postcard.py","Docs\Swina.md") {
+            Copy-Item -LiteralPath (Join-Path $Root $item) -Destination $data
+        }
+        $zip = Join-Path $Dist "MY207-$Version-Win64-Shipping.zip"
         if (Test-Path $zip) { Remove-Item $zip }
         Compress-Archive -Path (Join-Path $game.FullName "*") -DestinationPath $zip -CompressionLevel Optimal
         $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
@@ -139,6 +162,15 @@ if (-not $SkipShipping) {
     }
 }
 
+if ($Installer) {
+    Step "Instalator użytkownika (NSIS 3)" {
+        $game = Get-ChildItem $Archive -Directory | Where-Object { $_.Name -match "^Windows" } | Select-Object -First 1
+        $target = Join-Path $Dist "MY207-$Version-Setup.exe"
+        & (Join-Path $PSScriptRoot "New-Installer.ps1") -Stage $game.FullName -Output $target -Version $Version -Compiler $Nsis |
+            Out-File (Join-Path $Out "installer.log") -Encoding utf8
+        Note ("Instalator: $target, SHA-256 " + (Get-FileHash $target -Algorithm SHA256).Hash)
+    }
+}
 if (-not $SkipPerf) {
     Step "Pomiar wydajności (-PerfRun, $ResX x $ResY)" {
         $exe = Get-ChildItem $Archive -Recurse -Filter "MY207.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -146,15 +178,20 @@ if (-not $SkipPerf) {
         $start = Get-Date
         $p = Start-Process -FilePath $exe.FullName -ArgumentList @("-PerfRun", "-windowed", "-ResX=$ResX", "-ResY=$ResY", "-log") -PassThru
         if (-not $p.WaitForExit(15 * 60 * 1000)) { $p.Kill(); throw "PerfRun nie zakończył się w 15 min" }
+        if ($p.ExitCode -ne 0) { throw "PerfRun zakończony kodem $($p.ExitCode)" }
         $csv = @(Get-ChildItem $exe.Directory.FullName -Recurse -Filter "MY207-perf-*.csv" -ErrorAction SilentlyContinue) +
                @(Get-ChildItem (Join-Path $env:LOCALAPPDATA "Tralowiec207") -Recurse -Filter "MY207-perf-*.csv" -ErrorAction SilentlyContinue) |
                Where-Object { $_.LastWriteTime -ge $start } | Sort-Object LastWriteTime | Select-Object -Last 1
         if (-not $csv) { throw "PerfRun nie zapisał pliku CSV" }
+        $rows = @(Get-Content $csv.FullName | Where-Object { $_ -notmatch "^#" } | ConvertFrom-Csv)
+        if ($rows.Count -ne 6 -or ($rows | Where-Object { [int]$_.frames -le 0 })) { throw "Niepełny pomiar 6 scen" }
         Copy-Item $csv.FullName $Out -Force
         Note "CSV: $(Join-Path $Out $csv.Name)"
         Get-Content $csv.FullName | Where-Object { $_ -notmatch "^# frames" } | ForEach-Object { Note ("    " + $_) }
-        $shots = Get-ChildItem $exe.Directory.FullName -Recurse -Filter "MY207_*.png" -ErrorAction SilentlyContinue |
+        $shots = @(Get-ChildItem $exe.Directory.FullName -Recurse -Filter "MY207_*.png" -ErrorAction SilentlyContinue) +
+                 @(Get-ChildItem (Join-Path $env:LOCALAPPDATA "Tralowiec207") -Recurse -Filter "MY207_*.png" -ErrorAction SilentlyContinue) |
                  Where-Object { $_.LastWriteTime -ge $start }
+        if (@($shots).Count -lt 6) { throw "Niepełny zestaw zrzutów z PerfRun." }
         foreach ($s in $shots) { Copy-Item $s.FullName $Out -Force; Note "Zrzut UE: $($s.Name)" }
     }
 }

@@ -2,7 +2,9 @@
 
 Plik [Gardno207P.blend](../Art/Gardno207P.blend) zawiera siedem kolekcji. Kadłub, napęd, relingi i polery, nadbudówkę, maszt, pokład rufowy i pokład dziobowy można edytować osobno. Widoczne wyposażenie to uproszczone bryły dekoracyjne. To autorskie studium sylwetki 631, bez potwierdzenia konfiguracji z konkretnego roku.
 
-## Zdjęcia do porównania
+## Historyczne odniesienia prototypu
+
+Archiwalne linki dokumentują pochodzenie sylwetki. Obowiązuje [fikcyjna modernizacja](NEXT_GENERATION.md). Dalsze elementy powstają według potrzeb gry.
 
 | Widok | Publiczna referencja | Co porównać |
 | --- | --- | --- |
@@ -17,10 +19,10 @@ Plik [Gardno207P.blend](../Art/Gardno207P.blend) zawiera siedem kolekcji. Kadłu
 
 ## Kolejność poprawek
 
-1. Wybrać rok i konkretną konfigurację 631. Zebrać możliwie prostopadły profil, widok od dziobu, od rufy i dwie ćwiartki. Lokalne pliki odniesienia mogą trafić do ignorowanego przez Git katalogu `References/Local`.
-2. Ustawić kamerę Blendera dla każdej fotografii. Dopasować horyzont i perspektywę na podstawie tych samych punktów. Wymiary kadłuba pozostają zablokowane. Okręt widziany ukośnie ma na zdjęciu skróconą długość.
-3. Porównać linię wodną, obrys dziobu i pawęży, wznios pokładu, początek i koniec nadbudówki oraz maszt. Po dopasowaniu dużych brył przejść do okien, relingów, drabinek i oznaczeń. Jedno odłożone zdjęcie służy wyłącznie do kontroli.
-4. Zdjęcie z poziomu nabrzeża nie rozstrzyga kształtu dna. Dalsza korekta wymaga publicznego rysunku linii teoretycznych lub użytecznych zdjęć w suchym doku. Po zmianie wodnicy sprawdzić objętość zanurzoną i zaktualizować punkty podparcia w modelu ruchu.
+1. Zachować bazę i ręczne poprawki kadłuba. Nowe elementy mostka i pokładów trzymać w oddzielnych kolekcjach.
+2. Przygotować własne widoki od dziobu, z burty, rufy i oka gracza. Oceniać proporcje, widoczność i ergonomię w świecie gry.
+3. Modelować wyposażenie i wnętrza według [koncepcji NG](NEXT_GENERATION.md). Oznaczenia prototypu można zastąpić autorskimi w kolejnej rewizji siatki.
+4. Po zmianie wodnicy sprawdzić objętość zanurzoną i punkty podparcia w modelu ruchu. Porównać próby manewrowe.
 
 ## Eksport i ponowne generowanie
 

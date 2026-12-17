@@ -4,10 +4,12 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/HUD.h"
-#include "WorldSim.h"
+#include "VoyageSave.h"
 #include "HarborGame.generated.h"
 
 class ACameraActor;
+class USoundWaveProcedural;
+class UAudioComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInterface;
@@ -76,6 +78,22 @@ public:
     float Shape(float Value,const FHarborPadAxis& Axis) const;
     // 0.5: systemic world (seabirds, civilian traffic) shared with the browser, and the deck walk.
     Harbor::World WorldState;
+    Harbor::Play Campaign;
+    int32 CampaignId=0;
+    int32 SelectedCampaign=1;
+    int32 ProfileIndex=1;
+    int32 ProfileBest[Harbor::NightReturn+1]={};
+    bool bAbout=false;
+    bool bCampaignMenu=false;
+    bool bEnglishRadio=false;
+    bool bPhoto=false;
+    bool bAutoQuality=true;
+    float PhotoFov=54.f;
+    float PhotoEv=0.f;
+    FString SaveNotice;
+    FString PortText() const;
+    FString CampaignName(int32 Id) const;
+    FString CampaignHint() const;
     bool bDeckWalk = false;
     double DeckX = -12.0;
     double DeckY = 0.0;
@@ -88,7 +106,45 @@ public:
     TArray<float> PerfFrames;
     FString PerfReport;
 private:
+    void StartCampaign(int32 Id);
+    void CampaignStep();
+    void PhotoStep(float DeltaSeconds);
+    void ApplyQuality();
+    void SelectProfile(int32 Index);
+    void SaveVoyage(bool bAutomatic);
+    bool LoadVoyage(bool bAutomatic);
+    Harbor::VoyageSave CaptureVoyage() const;
+    Harbor::VoyageSave Checkpoint;
+    double NextAutoSave=60;
+    double NoticeUntil=0;
+    bool bHaveCheckpoint=false;
+    FVector PhotoOrigin=FVector::ZeroVector;
+    FRotator PhotoRotation=FRotator::ZeroRotator;
+    void BuildCoastalScene();
+    void UpdateCoastalScene();
+    void CoastalAudio();
     void PerfTick(float DeltaSeconds);
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BeachPeople;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BeachProps;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ShoreLamps;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Glints;
+    double NextGlint=0;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ShoreFrost;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SmokePuffs;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TaskMarkers;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> SeasonalMeshes;
+    TArray<int32> SeasonalSlots;
+    TArray<FColor> SeasonalColors;
+    int32 PaintedSeason=-1;
+    int32 PeopleCount=-1;
+    double BeachUpdate=-1;
+    UPROPERTY() TObjectPtr<UAudioComponent> SeaSound;
+    UPROPERTY() TObjectPtr<UAudioComponent> GullSound;
+    UPROPERTY() TObjectPtr<USoundWaveProcedural> SeaWave;
+    UPROPERTY() TObjectPtr<USoundWaveProcedural> GullWave;
+    int64 AudioSample=0;
+    double NextGull=0;
+    uint32 AudioSeed=207;
     void BuildWorld();
     void PresentWorld();
     void DeckStep(float DeltaSeconds);

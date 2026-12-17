@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Trałowiec: Świnoujście · Christmas Edition 2026</title>
+<title>TRAŁOWIEC: ŚWINOUJŚCIE — NOWA GENERACJA</title>
 <style>
 *{box-sizing:border-box} :root{--photo:url('data:image/jpeg;base64,@@PHOTO@@');color-scheme:dark;--base:#07171f;--panel:#0c2430;--muted:#a9c1cd;--fg:#f0f7f7;--mint:#76f0d2;--gold:#ffbf65;--hair:#ffffff26;--mono:ui-monospace,Consolas,monospace}
 body{margin:0;height:100dvh;background:var(--base);color:var(--fg);font:16px/1.35 Arial,sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -172,13 +172,21 @@ body.clean #top,body.clean #guide,body.clean #controls,body.clean #scene .row,bo
 body.clean #cleanCredit{display:block}
 @media(max-width:610px){#ops{top:auto;bottom:118px;left:6px;max-width:calc(100% - 12px);font-size:10px;padding:5px 7px}#sky{top:50px}}
 @media(max-height:500px) and (orientation:landscape){#ops{top:46px;font-size:10px;padding:4px 7px}}
+#sky{max-height:calc(100% - 70px);overflow:auto;z-index:8}
+#sky select{width:auto;padding:2px 6px;min-height:26px;height:auto;font:inherit}
+body.clean #camp,body.clean #alert,body.photograph #cleanCredit{display:none!important}
+body.photograph #scene{position:fixed;inset:0;height:100dvh;z-index:40}
+#lens{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:45;background:#031826ee;padding:10px 15px;border-radius:12px;width:max-content;max-width:96vw;color:white;font:13px/1.5 system-ui;text-align:center}
+#lens button{font:inherit;padding:5px 10px;min-height:30px}
+#lens label{display:inline-flex;align-items:center;gap:6px;margin:4px}#lens input{width:98px}
+#lens output{min-width:36px}
 </style>
 </head>
 <body>
 <section id="home">
 <header>
-<div class="brand"><svg class="badge" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 29 4 19l16-6 16 6-3 10m-13-16v17M11 16V9h18v7M16 9V4h8v5M3 33q4 4 9 0t8 0 8 0 9 0"/></svg>PROJEKT 207P</div>
-<span class="small">ORP GARDNO &nbsp; / &nbsp; 631<br>SYMULACJA 3D &nbsp; · &nbsp; 0.3</span></header>
+<div class="brand"><svg class="badge" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 29 4 19l16-6 16 6-3 10m-13-16v17M11 16V9h18v7M16 9V4h8v5M3 33q4 4 9 0t8 0 8 0 9 0"/></svg>HAURATRONS</div>
+<span class="small">NOWA GENERACJA<br>FIKCYJNA MODERNIZACJA</span></header>
 <main id="intro">
 <div class="small gold">ZATOKA POMORSKA &nbsp; / &nbsp; ŚWINOUJŚCIE</div>
 <h1>Rejs Świną</h1>
@@ -199,7 +207,7 @@ body.clean #cleanCredit{display:block}
 </section>
 <section id="game" hidden>
 <header id="top">
-<div class="brand mint">207P</div>
+<div class="brand mint">NG 207</div>
 <div id="readings">
 <div><b class="label">Prędkość</b><span id="sog">–</span></div>
 <div><b class="label">Kąt</b><span id="yaw">–</span></div>
@@ -207,7 +215,7 @@ body.clean #cleanCredit{display:block}
 <div><b class="label">Dziób</b><span id="bow">–</span></div>
 <div><b class="label">Rufa</b><span id="aft">–</span></div>
 </div>
-<div class="row"><button id="hold">Ⅱ Pauza</button><button id="back">Menu</button></div>
+<div class="row"><button id="hold">Pauza</button><button id="back">Menu</button></div>
 </header>
 <div id="scene">
 <canvas id="ocean"></canvas><canvas id="chart"></canvas><canvas id="glass" hidden></canvas>
@@ -216,7 +224,7 @@ body.clean #cleanCredit{display:block}
 <button id="rangeKey">Radar <kbd>B</kbd></button><button id="fast">×1 <kbd>H</kbd></button>
 <button id="ukf">UKF <kbd>K</kbd></button><button id="call">Wywołaj <kbd>I</kbd></button>
 <button id="deck">Działko <kbd>G</kbd></button>
-<button id="gearKey">Trał <kbd>N</kbd></button><button id="opsCam">Operator <kbd>8</kbd></button><button id="skyKey">Pogoda <kbd>−/=</kbd></button></div>
+<button id="gearKey">Trał <kbd>N</kbd></button><button id="opsCam">Operator <kbd>8</kbd></button><button id="photoKey" hidden>Zdjęcie</button><button id="skyKey">Pogoda <kbd>−/=</kbd></button></div>
 <div id="credit" hidden>OpenFreeMap © OpenMapTiles Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/proextremeflow/my-207-type/blob/main/Docs/Swina.md" target="_blank" rel="noopener">ODbL 1.0</a></div>
 <div class="row"><div id="status"><span id="mode" class="mint"></span> &nbsp; <span id="clock"></span><small id="rate"></small></div>
 <button id="view">Widok &nbsp; ↻</button></div>
@@ -228,7 +236,8 @@ body.clean #cleanCredit{display:block}
 <input id="skyWind" type="range" min="0" max="355" step="5" value="270" aria-label="Kierunek, z którego wieje wiatr">
 <label><span><input type="checkbox" id="skyRandom"> Pogoda losowa</span></label>
 <label>Godzina <b id="clockValue"></b></label><input id="skyClock" type="range" min="0" max="1439" step="1" value="930" aria-label="Pora dnia od 00:00 do 23:59">
-<label><span><input type="checkbox" id="clockRun"> Czas płynie (1:1)</span><span><input type="checkbox" id="winter"> Zima</span></label>
+<label><span><input type="checkbox" id="clockRun"> Czas płynie (1:1)</span></label>
+<label>Pora roku <select id="season"><option value="0">Wiosna</option><option value="1" selected>Lato</option><option value="2">Jesień</option><option value="3">Zima</option></select> <b id="temp"></b></label>
 <label>Mgła morska <b id="fogValue"></b></label><input id="skyFog" type="range" min="0" max="100" step="5" value="0" aria-label="Gęstość mgły morskiej w procentach">
 <small class="label">Przybliżenie do gry, nie prognoza morska</small>
 </div>
@@ -244,7 +253,7 @@ body.clean #cleanCredit{display:block}
 </div>
 </section>
 <div id="missionsPanel" class="panel" hidden><div role="dialog" aria-modal="true" aria-labelledby="missionsTitle">
-<div class="small gold">WERSJA 0.3 &nbsp; / &nbsp; ĆWICZENIA FIKCYJNE</div>
+<div class="small gold">TRYB KLASYCZNY &nbsp; / &nbsp; ĆWICZENIA FIKCYJNE</div>
 <h2 id="missionsTitle">Misje i ustawienia</h2>
 <label>Misja <select id="missionSel">
 <option value="1">1 &nbsp; Wybrzeże Bałtyku</option><option value="2">2 &nbsp; Pogarszająca się pogoda</option>
@@ -290,6 +299,7 @@ body.clean #cleanCredit{display:block}
 </div></div>
 <script>
 'use strict';
+const credits=@@META@@;
 @@MODEL@@
 const rawMesh='@@MESH@@';
 const el=id=>document.getElementById(id);
@@ -298,6 +308,7 @@ const coast=loadCoast('@@NAVDATA@@'),rawRegion='@@TERRAIN@@';
 @@SCENE@@
 @@VOYAGE@@
 @@GAME@@
+@@PHOTO_MODE@@
 @@SHELL@@
 </script>
 </body></html>

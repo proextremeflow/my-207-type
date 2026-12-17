@@ -1,10 +1,10 @@
-// Trałowiec: Świnoujście – Christmas Edition 2026. Product shell for the browser build:
+// Trałowiec: Świnoujście – Nowa Generacja. Product shell for the browser build:
 // title screen with a live scene, main and pause menus, players, saves with checksums,
 // campaign briefings, HUD, scoring, achievements, audio buses and procedural music.
 // The campaign rules live in GameSim.h (shared with Unreal); this file only presents them.
 
-const VERSION='1.0 RC';
-const DISCLAIMER='Niezależna gra komputerowa inspirowana tematyką morską. Wykorzystuje materiały publiczne oraz fikcyjne mechaniki rozgrywki. Nie stanowi oficjalnego symulatora szkoleniowego Marynarki Wojennej RP ani NATO.';
+const VERSION=credits.version;
+const DISCLAIMER=credits.disclaimer;
 const testMode=!!window.TEST_MODE;
 
 // ---------- Storage with checksums, temp write and backup ----------
@@ -94,13 +94,17 @@ const missions=[null,
    win:'Oba punkty osiągnięte.',lose:'Pięć powrotów do punktu kontrolnego.'},
   {title:'Swobodny rejs',goal:'Bez celu i bez pośpiechu. Pogoda, pora dnia, ruch cywilny i ptaki żyją własnym życiem.',
    start:'Zatoka Pomorska, ustawienia z panelu pogody.',keys:'P wszystkie klawisze · Pogoda −/=',
-   win:'Brak. Zaliczone cele liczą się do profilu.',lose:'Brak.'}];
+   win:'Brak. Zaliczone cele liczą się do profilu.',lose:'Brak.'},
+  {title:'Pocztówka ze Świnoujścia',goal:'Widok na plażę i dzielnicę uzdrowiskową. Swobodny rejs bez ćwiczeń, punktów i limitu czasu.',
+   start:'Maszyny zatrzymane. Panel Pogoda zmienia światło, porę roku, wiatr i mgłę.',keys:'W/S maszyny · A/D ster · F lornetka · V kamera · J zdjęcie · 9 ukrywa HUD',win:'Dowolna trasa.',lose:'Po kontakcie z lądem okręt wraca na wodę.'},
+  {title:'Powrót do Świnoujścia',goal:'Po zmroku przepłyń przez cztery punkty na mapie gry. Za wiatrakiem otworzy się widok na światła nabrzeży.',
+   start:'Zatoka Pomorska, 23:00, lekki wiatr.',keys:'A/D ster · Tab mapa · H tempo · K/I radio · L język VTS',win:'Cztery punkty po zmroku, ostatni w porcie.',lose:'Pięć powrotów do punktu kontrolnego.'}];
 const achievementsList=[
   ['first-voyage','Pierwszy rejs','Ukończ misję 01.'],['first-target','Pierwszy zaliczony cel','Zalicz pierwszy cel ćwiczebny.'],
   ['rescuer','Ratownik Bałtyku','Ukończ misję MAYDAY.'],['helmsman','Mistrz manewrowania','Rozmieść obiekty ze średnią dokładnością lepszą niż 25 m albo zdobądź 3 gwiazdki w misji 01.'],
   ['storm','Kapitan sztormu','Ukończ misję Sztorm.'],['smoke','Zasłona','Ukończ misję Zasłona dymna.'],
   ['three','Trzy gwiazdki','Zdobądź 3 gwiazdki w dowolnej misji.'],['all','Wszystkie ćwiczenia ukończone','Ukończ misje 01–09.']];
-const unlocked=(p,c)=>c===1||c===10||!!p.missions[c-1]?.done;
+const unlocked=(p,c)=>c===1||c>=10||!!p.missions[c-1]?.done;
 const pad2=n=>String(n).padStart(2,'0');
 
 // ---------- Audio buses and procedural music ----------
@@ -150,7 +154,16 @@ const css=document.createElement('style');
 css.textContent=`
 :root{--navy:#061a2b;--deep:#020c16;--brass:#e3b04b;--foam:#eaf5f7;--sea:#2b8fa5}
 #title{position:fixed;inset:0;z-index:20;display:grid;grid-template-columns:minmax(300px,440px) 1fr;background:linear-gradient(90deg,#020c16f2 0%,#020c16cc 38%,#020c1610 75%);color:var(--foam);font-family:"Segoe UI",Arial,sans-serif}
-#title nav{padding:4vh 3.2vw;display:flex;flex-direction:column;gap:8px;overflow:auto}
+#title nav{padding:3vh 2.8vw;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:7px;overflow:auto}
+#title nav>*{grid-column:1/-1}
+#title nav button{font-size:clamp(14px,2vh,17px);padding:clamp(6px,1.3vh,12px) 12px;min-height:36px}
+#title nav button.pairButton{grid-column:auto}
+#title nav .logo{margin-bottom:0;width:min(380px,44vh)}
+#title nav .who{margin-top:8px}
+#title #tPostcard{background:#105261;border-color:#76cfca88}
+#title nav .profileTag{margin:0 0 7px}
+@media(max-width:600px){#title{grid-template-columns:100%!important}#title nav{padding:16px 20px}}
+
 #title .logo{width:380px;max-width:100%;flex:none;margin-bottom:2vh;filter:drop-shadow(0 4px 18px #0008)}
 #title nav button,.tsw button{font:600 17px "Segoe UI",Arial,sans-serif;text-align:left;padding:11px 16px;border-radius:10px;border:1px solid #ffffff1f;background:#0b2a3ccc;color:var(--foam);cursor:pointer;transition:.15s}
 #title nav button:hover,#title nav button:focus,.tsw button:hover,.tsw button:focus{background:#13405a;border-color:var(--brass);outline:none;transform:translateX(3px)}
@@ -174,19 +187,19 @@ css.textContent=`
 #camp .opts{display:grid;gap:4px}#camp .opts button{text-align:left;padding:6px 8px;font:600 12px ui-monospace,Consolas;background:#0b2a3c;color:#fff;border:1px solid #ffffff30;border-radius:6px}
 #alert{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:4;text-align:center;font:800 34px/1.2 "Segoe UI",Arial;color:#ffd166;text-shadow:0 2px 12px #000;letter-spacing:2px;pointer-events:none;white-space:pre}
 #alert.red{color:#ff6b5b}#alert small{display:block;font-size:18px;color:#fff;letter-spacing:1px}
-body.attract #top,body.attract #controls,body.attract #guide,body.attract #nav,body.attract #ops,body.attract #scene .row,body.attract #credit,body.attract #camp,body.attract #sky{display:none!important}
+body.attract #glass,body.attract #top,body.attract #controls,body.attract #guide,body.attract #nav,body.attract #ops,body.attract #scene .row,body.attract #credit,body.attract #camp,body.attract #sky{display:none!important}
 body.attract #game{position:fixed;inset:0}body.attract #scene{position:fixed;inset:0;height:100dvh}
 `;
 document.head.appendChild(css);
-const logoSvg=`<svg class="logo" viewBox="0 0 600 230" role="img" aria-label="Trałowiec: Świnoujście, Christmas Edition 2026">
+const logoSvg=`<svg class="logo" viewBox="0 0 600 230" role="img" aria-label="Trałowiec: Świnoujście, Nowa Generacja">
 <defs><linearGradient id="lg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f6d27a"/><stop offset="1" stop-color="#c58b2a"/></linearGradient></defs>
 <g fill="none" stroke="#e3b04b" stroke-width="3"><circle cx="70" cy="86" r="58" opacity=".9"/><circle cx="70" cy="86" r="48" opacity=".4"/></g>
 <path d="M34 98 L48 98 52 88 60 88 62 70 66 70 68 52 72 52 74 70 80 70 82 88 98 88 104 98 106 98 100 112 40 112Z" fill="#eaf5f7"/>
 <path d="M22 120 q12 8 24 0 t24 0 t24 0 t24 0" fill="none" stroke="#2bb3cf" stroke-width="4" stroke-linecap="round"/>
-<text x="148" y="92" font-family="Segoe UI,Arial" font-weight="800" font-size="62" fill="url(#lg)" letter-spacing="2">TRAŁOWIEC</text>
+<text x="148" y="92" font-family="Segoe UI,Arial" font-weight="800" font-size="62" fill="url(#lg)" letter-spacing="2">TRAŁOWIEC:</text>
 <text x="150" y="140" font-family="Segoe UI,Arial" font-weight="300" font-size="40" fill="#eaf5f7" letter-spacing="9">ŚWINOUJŚCIE</text>
-<text x="151" y="176" font-family="Segoe UI,Arial" font-weight="600" font-size="17" fill="#e3b04b" letter-spacing="5">CHRISTMAS EDITION 2026</text>
-<g fill="#eaf5f7" opacity=".85">${[0,1,2,3,4].map(i=>`<circle cx="${560-i*9}" cy="${30+i*7}" r="${2+i%2}"/>`).join('')}</g></svg>`;
+<text x="151" y="176" font-family="Segoe UI,Arial" font-weight="600" font-size="17" fill="#e3b04b" letter-spacing="5">NOWA GENERACJA</text>
+</svg>`;
 function panel(id,html){
   let p=el(id);
   if(!p){p=document.createElement('div');p.id=id;p.className='tsw';document.body.appendChild(p)}
@@ -207,21 +220,25 @@ function showTitle(){
   closeAllPanels();
   title.innerHTML=`<nav>${logoSvg}
   <div class="profileTag">Profil: ${escapeHtml(p.name)} · ${p.score} pkt</div>
+  <button id="tPostcard">Pocztówka ze Świnoujścia</button>
+  <button id="tNight">Powrót do Świnoujścia · noc</button>
   <button class="main" id="tNew">Nowa gra</button>
-  <button id="tCont">Kontynuuj</button>
-  <button id="tLoad">Wczytaj grę</button>
-  <button id="tMissions">Wybór misji</button>
-  <button id="tFree">Swobodny rejs</button>
-  <button id="tProfile">Profil gracza</button>
-  <button id="tSettings">Ustawienia</button>
-  <button id="tControls">Sterowanie</button>
-  <button id="tAbout">O grze</button>
-  <button id="tClassic">Tryb klasyczny</button>
-  <button id="tQuit">Wyjście</button>
-  <div class="who">Szymon Kowalczyk · HAURATRONS · wersja ${VERSION}<br>© OpenStreetMap contributors · ODbL 1.0</div></nav><div></div>`;
+  <button class="pairButton" id="tCont">Kontynuuj</button>
+  <button class="pairButton" id="tLoad">Wczytaj grę</button>
+  <button class="pairButton" id="tMissions">Wybór misji</button>
+  <button class="pairButton" id="tFree">Swobodny rejs</button>
+  <button class="pairButton" id="tProfile">Profil gracza</button>
+  <button class="pairButton" id="tSettings">Ustawienia</button>
+  <button class="pairButton" id="tControls">Sterowanie</button>
+  <button class="pairButton" id="tAbout">O grze</button>
+  <button class="pairButton" id="tClassic">Tryb klasyczny</button>
+  <button class="pairButton" id="tQuit">Wyjście</button>
+  <div class="who">Autor: Szymon Kowalczyk · HAURATRONS<br>Fikcyjna modernizacja · wersja ${VERSION}<br>© OpenStreetMap contributors · ODbL 1.0</div></nav><div></div>`;
   title.hidden=false;
   el('tCont').disabled=!readSafe('save.'+players.current+'.auto')&&!anySave();
   el('tNew').onclick=()=>{const next=[1,2,3,4,5,6,7,8,9].find(c=>!profile().missions[c]?.done)||1;briefing(next)};
+  el('tPostcard').onclick=()=>briefing(Postcard);
+  el('tNight').onclick=()=>briefing(NightReturn);
   el('tCont').onclick=continueGame;
   el('tLoad').onclick=()=>loadPanel(false);
   el('tMissions').onclick=missionSelect;
@@ -241,7 +258,7 @@ function startAttract(){
   attract=true;document.body.classList.add('attract');
   start(false,0,{campaign:10,level:3,count:0,random:0,seed:0});
   setClock(sim,1265);syncSky();
-  sim.x=2200;sim.y=1400;sim.yaw=60*Rad;
+  sim.x=-178;sim.y=-1000;sim.yaw=149*Rad;pan=0;
   order(sim,0,0);
   el('home').hidden=true;
 }
@@ -251,7 +268,7 @@ function attractStep(){
   sim.helm=.18;
   if(sim.portCmd<.4)order(sim,1,1);
   pan=(pan+.0006)%(2*Math.PI);
-  if(edgeDistance(sim,coast)<1500||play.depth<8){sim.x=2200;sim.y=1400}
+  if(edgeDistance(sim,coast)<1500||play.depth<8){sim.x=-178;sim.y=-1000;sim.yaw=149*Rad;pan=0}
 }
 function escapeHtml(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function closeAllPanels(){for(const p of document.querySelectorAll('.tsw'))p.hidden=true}
@@ -268,12 +285,12 @@ function missionSelect(){
 function briefing(c){
   closeAllPanels();
   const m=missions[c],p=profile(),best=p.missions[c];
-  panel('briefPanel',`<div class="kicker">Odprawa · misja ${pad2(c)}</div><h2>${m.title}</h2>
+  panel('briefPanel',`<div class="kicker">${c===Postcard?'Turystyka':c===NightReturn?'Nocny rejs':'Odprawa · misja '+pad2(c)}</div><h2>${m.title}</h2>
   <p>${m.goal}</p><table>
   <tr><th>Warunki początkowe</th><td>${m.start}</td></tr>
-  <tr><th>Sukces</th><td>${m.win}</td></tr><tr><th>Niepowodzenie</th><td>${m.lose}</td></tr>
+  <tr><th>${c===Postcard?'Trasa':'Sukces'}</th><td>${m.win}</td></tr><tr><th>${c===Postcard?'Brzeg':'Niepowodzenie'}</th><td>${m.lose}</td></tr>
   <tr><th>Sterowanie</th><td>${m.keys}</td></tr>
-  <tr><th>Punkty kontrolne</th><td>Co 20 s bezpiecznej żeglugi. Granica mapy i mielizny dają 10 s na reakcję.</td></tr>
+  ${c===Postcard?'':'<tr><th>Punkty kontrolne</th><td>Co 20 s bezpiecznej żeglugi. Granica mapy i mielizny dają 10 s na reakcję.</td></tr>'}
   ${best?`<tr><th>Najlepszy wynik</th><td><span class="stars">${stars(best.stars)}</span> ${best.best} pkt</td></tr>`:''}
   </table><p class="small" style="opacity:.7">Wszystkie zasady ćwiczeń są fikcyjne i służą wyłącznie grze.</p>
   <div class="row"><button id="bGo" style="background:#e3b04b;color:#1b1202">Rozpocznij &nbsp;→</button><button id="bBack">Wróć</button></div>`);
@@ -283,14 +300,14 @@ function briefing(c){
 let runId='',sessionMark=0;
 function launchCampaign(c,saved=null){
   closeAllPanels();leaveAttract();
-  const level=c===10?menuWeather():3,count=c===10?+el('menuTargets').value:0;
+  const level=c===10?menuWeather():c===Postcard?(menuWeather()||2):3,count=c===10?+el('menuTargets').value:0;
   const cfg=saved?saved.launch:{campaign:c,level,count,random:c===10&&el('menuRandom').checked?1:0,seed:c===10?+el('menuSeed').value:0};
-  start(false,0,cfg);
+  lastAuto=c===Postcard?performance.now():0; start(false,0,cfg);
   runId=saved?saved.runId:Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   if(saved){
     Object.assign(sim,saved.sim);
     for(const [dst,src] of [[world,saved.world],[play,saved.play]])for(const k in src)dst[k]=Array.isArray(src[k])?Float64Array.from(src[k]):src[k];
-    checkpoint=null;syncSky();
+    checkpoint=cloneRun();syncSky();draw();
   }
   camp.hidden=false;sessionMark=performance.now();
   ensureAudio();applyMix();instruments();
@@ -353,11 +370,11 @@ function setPreset(name){
 // Short real-scene benchmark: draws the live scene and picks the highest preset that keeps
 // the measured frame time inside budget. The browser cannot read the GPU directly.
 function benchmark(show){
-  if(!draw3d||!active)return null;
+  if(!draw3d||!active||photo)return null;
   const keep=settings.quality;settings.quality='high';
   draw();
-  const t0=performance.now();for(let i=0;i<24;i++)draw();
-  const ms=(performance.now()-t0)/24;
+  const t0=performance.now();for(let i=0;i<4;i++)draw();
+  const ms=(performance.now()-t0)/4;
   const pick=ms<6?'ultra':ms<12?'high':ms<22?'medium':'low';
   settings.bench={ms,pick,at:Date.now()};
   settings.quality=keep;
@@ -368,12 +385,16 @@ function benchmark(show){
 }
 function aboutPanel(){
   panel('aboutPanel',`${logoSvg}<div class="kicker">O grze · wersja ${VERSION}</div><h2>Trałowiec: Świnoujście</h2>
-  <p>${DISCLAIMER}</p>
+  <p>${escapeHtml(credits.titleen)}</p><p>Rejsy, fotografia i fikcyjne ćwiczenia na artystycznej mapie wybrzeża. Fikcyjna modernizacja okrętu. Mapa służy wyłącznie do gry.</p>
+  <p>${escapeHtml(DISCLAIMER)}</p>
   <table><tr><th>Autor</th><td>Szymon Kowalczyk</td></tr><tr><th>Wydawca</th><td>HAURATRONS</td></tr>
+  <tr><th>HAURATRONS</th><td>${credits.website.startsWith('https://')?'<a target="_blank" rel="noopener" href="'+escapeHtml(credits.website)+'">'+escapeHtml(credits.website)+'</a>':'Do uzupełnienia'}</td></tr>
+  <tr><th>Kontakt autora</th><td>${escapeHtml(credits.contact||'Do uzupełnienia')}</td></tr>
+  <tr><th>Podziękowania</th><td>Twórcom OpenStreetMap i osobom testującym rejsy. Inspiracje turystyczne · Visit Świnoujście.</td></tr>
   <tr><th>Mapa</th><td>© OpenStreetMap contributors, ODbL 1.0 · OpenFreeMap © OpenMapTiles</td></tr>
   <tr><th>Muzyka i dźwięk</th><td>Generowane proceduralnie w grze, bez nagrań.</td></tr>
-  <tr><th>Grafika</th><td>Proceduralna; model okrętu własny (Docs/Model.md).</td></tr>
-  <tr><th>Źródła i licencje</th><td>SOURCES.md w repozytorium</td></tr></table>
+  <tr><th>Grafika</th><td>Własny model okrętu i proceduralna sceneria (Docs/Model.md).</td></tr>
+  <tr><th>Źródła i licencje</th><td><a href="https://github.com/proextremeflow/my-207-type/blob/codex/next-generation/Docs/SOURCES.md" target="_blank" rel="noopener">Źródła w repozytorium</a></td></tr></table>
   <p class="small">Mechaniki trałowania, rozmieszczania obiektów, ewakuacji i zasłony dymnej są umowne i fikcyjne. Gra nie odwzorowuje rzeczywistego wyposażenia, procedur ani parametrów.</p>
   <div class="row"><button id="aBack">Wróć</button></div>`);
   el('aBack').onclick=()=>closePanel('aboutPanel');
@@ -451,6 +472,10 @@ function cloneRun(){const c=o=>{const r={};for(const k in o)r[k]=o[k] instanceof
 function campaignStep(){
   if(attract){attractStep();playTick(play,sim,coast);return}
   playTick(play,sim,coast);
+  if(sim.coastalMode===1){
+    if(performance.now()-lastAuto>60000){lastAuto=performance.now();saveGame('auto')}
+    return;
+  }
   if(play.checkpointDue>0){
     play.checkpointDue=0;checkpoint=cloneRun();
     if(performance.now()-lastAuto>60000&&launch.campaign!==10||!lastAuto){lastAuto=performance.now();writeSafe('save.'+players.current+'.auto',snapshotSave())}
@@ -469,6 +494,7 @@ function campaignStep(){
 function bar(v){return `<div class="bar"><i style="width:${Math.round(100*clampTo(v,0,1))}%"></i></div>`}
 function campaignHud(){
   if(!launch.campaign||attract){camp.hidden=true;alertBox.hidden=true;return}
+  if(sim.coastalMode){camp.hidden=alertBox.hidden=true;return}
   camp.hidden=false;
   const c=launch.campaign,m=missions[c],s=sim;
   let h=`<b style="color:#e3b04b">MISJA ${pad2(c)} · ${m.title.toUpperCase()}</b>`;
@@ -544,7 +570,7 @@ window.campaignFinish=function(){
   }
   const names=Object.fromEntries(achievementsList.map(([k,n])=>[k,n]));
   const extra=c===6?`\nŚrednia odległość od punktów  ${Math.round([...play.objErr].reduce((a,b)=>a+b,0)/Drops)} m`:c===7?`\nBłędne komunikaty  ${play.wrongCalls}`:c===8?`\nPokrycie linii  ${Math.round(100*play.coverage)} %`:'';
-  const reason=ok?'Ćwiczenie zakończone.':sim.phase===Timeout?'Zbyt wiele powrotów do punktu kontrolnego.':'Ćwiczenie przerwane.';
+  const reason=ok?(c===NightReturn?portMessage(sim):'Ćwiczenie zakończone.'):sim.phase===Timeout?'Zbyt wiele powrotów do punktu kontrolnego.':'Ćwiczenie przerwane.';
   panel('resultPanel',`<div class="kicker">Raport · misja ${pad2(c)} ${missions[c].title}</div><h2>${ok?'Misja wykonana':'Misja nieudana'}</h2>
   ${ok?`<p class="stars" style="font-size:34px;margin:0">${stars(play.stars)}</p><p style="font-size:22px;margin:4px 0">${play.score} pkt</p>`:''}
   <p style="white-space:pre-line">${reason}\n\n${report(sim)}${extra}\nPowroty do punktu kontrolnego  ${play.restores}</p>

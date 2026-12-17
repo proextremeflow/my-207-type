@@ -103,6 +103,9 @@ function start(isDemo=false,preset=0,config=null){
   if(draw3d===undefined){
     try{draw3d=graphics()}catch(err){console.warn(err);draw3d=null}
   }
+  if(photo)leavePhoto();
+  if(clean)toggleClean();
+  el('sky').hidden=true;
   controlsOff();sim=newState();active=true;paused=false;demo=isDemo;
   if(windy&&!demo){sim.wind=4;sim.currentX=.065}
   launch=config||{mission:0,preset,level:demo?0:menuWeather(),count:0,random:0,seed:0};
@@ -135,6 +138,7 @@ function menu(){
 function instruments(){
   if(sim.voyage){
     voyagePanel(sim);
+    if(!el('sky').hidden)syncSky();
     for(const b of document.querySelectorAll('[data-key]'))b.disabled=sim.phase!==Sailing;
     return;
   }
@@ -171,6 +175,7 @@ function instruments(){
 }
 function advance(t){
   if(!active||paused)return;
+  if(photo){photoFrame(t);frameId=requestAnimationFrame(advance);return}
   const real=Math.max(0,Math.min(.25,(t-last)/1000));
   if(sim.voyage&&gun)sim.elev=clampTo(sim.elev+((held.has('Numpad8')?1:0)-(held.has('Numpad2')?1:0))*real*8*Rad,-5*Rad,20*Rad);
   carry+=factor*real;last=t;
@@ -227,7 +232,7 @@ function pause(){
     cancelAnimationFrame(frameId);
     let help='W/S   Obie maszyny    ·    X   Stop\nQ/Z   Lewa    ·    E/C   Prawa\nA/D   Ster w lewo i w prawo\nV   Widok    ·    R   Od nowa    ·    M   Menu\n−/=   Pogoda    ·    9   Czysty obraz';
     help+=sim.voyage?'\nTab   Mapa    ·    B   Radar    ·    H   Czas\nU/O   Rozglądanie    ·    Y   Na wprost\nF   Lornetka    ·    K   UKF    ·    I   Wywołanie\nG   Działko    ·    J/L   Obrót\nSpacja / LPM   Ogień\nN   Trał    ·    8   Operator    ·    ,/.   Wiatr    ·    0   Losowa\n\nGamepad: Start wznawia, Y powtarza misję.\nMapa i sonda są symulowane. Trałowanie jest fikcyjne.':'\nSpacja   Cumy    ·    T   Pokaz';
-    dialog('Pauza',help,'PROJEKT 207P',true)
+    dialog('Pauza',help,'NG 207 · FIKCYJNA MODERNIZACJA',true)
   }else{
     el('overlay').hidden=true;last=performance.now();frameId=requestAnimationFrame(advance)
   }
@@ -262,17 +267,18 @@ window.addEventListener('keydown',e=>{
   else if(weatherKey(k))return;
   else if(onboard(k))return;
   else if(k==='KeyT')start(true);
+  else if(k==='KeyM'&&launch.campaign&&!testMode)showTitle();
   else if(k==='KeyM'||k==='Escape')menu();
   else if((k==='KeyR'&&active)||(k==='Enter'&&active&&sim.phase>=Berth))restart();
   else if((k==='Enter'||k==='KeyR')&&!active)start(false,0);
   else if(k==='KeyN'&&!active)conditions();
-  else if(k==='KeyP'&&active)pause();
+  else if(k==='KeyP'&&active){if(launch.campaign&&!testMode)pausePanel();else pause()}
   else if(k==='KeyV'&&active)swapView();
   else control(k,true);
 });
 window.addEventListener('keyup',e=>{const k=e.isTrusted?translate(e.code):e.code;if(k!==null)control(k,false)});
 window.addEventListener('blur',controlsOff);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!paused&&sim.phase<Berth)pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!paused&&sim.phase<Berth&&!photo&&!attract){if(launch.campaign&&!testMode)pausePanel();else pause()}});
 window.addEventListener('resize',()=>{if(active)draw()});
 el('ocean').addEventListener('webglcontextlost',e=>{e.preventDefault();draw3d=null;setView(0)});
 
@@ -304,7 +310,8 @@ function menuWeather(){return +el('menuSea').value}
 function weatherKey(k){
   if(k==='Digit9'&&active){toggleClean();return true}
   if(!active||paused||sim.phase>=Berth)return false;
-  if(k==='Minus'||k==='Equal'){if(!sim.rampTime)setWeather(sim,sim.seaGoal+(k==='Equal'?1:-1));}
+  if(k==='Insert')setSeason(sim,(seasonOf(sim)+1)%4);
+  else if(k==='Minus'||k==='Equal'){if(!sim.rampTime)setWeather(sim,sim.seaGoal+(k==='Equal'?1:-1));}
   else if(k==='Comma'||k==='Period'){setWind(sim,sim.windGoal+(k==='Period'?15:-15)*Rad);el('windOwn').checked=true}
   else if(k==='Digit0'){sim.randomWeather=sim.randomWeather?0:1;sim.nextWeather=sim.time+5}
   else return false;
@@ -316,14 +323,15 @@ function syncSky(){
   el('skyWind').value=Math.round(((sim.windGoal/Rad)%360+360)%360);
   el('skyWind').disabled=!el('windOwn').checked;put('windValue',el('skyWind').value+'°  '+fromName(sim.windGoal));
   el('skyRandom').checked=!!sim.randomWeather;
-  el('skyClock').value=Math.floor(sim.clock);el('clockRun').checked=!!sim.clockRun;el('winter').checked=sim.day>300;
+  el('skyClock').value=Math.floor(sim.clock);el('clockRun').checked=!!sim.clockRun;el('season').value=seasonOf(sim);
+  put('temp',num(airTemperature(sim),0)+' °C');
   put('clockValue',clockText(sim.clock)+'  słońce '+num(sunElevation(sim.clock,sim.day)/Rad,0)+'°');
   el('skyFog').value=Math.round(sim.fog*100);put('fogValue',Math.round(sim.fog*100)+' %');
 }
 function clockText(m){const t=Math.floor(m);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 el('skyClock').oninput=()=>{setClock(sim,+el('skyClock').value);syncSky();draw()};
 el('clockRun').onchange=()=>{sim.clockRun=el('clockRun').checked?1:0;syncSky()};
-el('winter').onchange=()=>{sim.day=el('winter').checked?355:196;syncSky();draw()};
+el('season').onchange=()=>{setSeason(sim,+el('season').value);el('season').blur();syncSky();instruments();draw()};
 el('skyFog').oninput=()=>{setFog(sim,+el('skyFog').value/100);syncSky();instruments();draw()};
 el('skySea').oninput=()=>{if(!sim.rampTime)setWeather(sim,+el('skySea').value);syncSky()};
 el('skyWind').oninput=()=>{setWind(sim,+el('skyWind').value*Rad);syncSky()};

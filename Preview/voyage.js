@@ -42,7 +42,7 @@ function ambience(s){
   const t=audio.currentTime,gust=gustFactor(s);
   ambient.wind.gain.setTargetAtTime(.0012+.05*(s.sea/10)**1.6*gust,t,.4);
   ambient.low.frequency.setTargetAtTime(260+90*s.sea*gust,t,.4);
-  ambient.rain.gain.setTargetAtTime(.035*rainOf(s),t,.6);
+  ambient.rain.gain.setTargetAtTime((snowing(s)?.004:.035)*rainOf(s),t,.6);
 }
 function cues(s){
   if(s.foundTime!==heardFound){heardFound=s.foundTime;if(s.foundTime>0){tone(1250,.5,.05);tone(940,.7,.03)}}
@@ -64,6 +64,16 @@ function pathOfCoast(){
     }
   }
   return coastPath;
+}
+const seasonNames=['Wiosna','Lato','Jesień','Zima'];
+function detailLevel(){return settings.quality==='low'?0:settings.quality==='medium'?1:2}
+function portMessage(s){
+  const en=settings.portEnglish, cue=portCue(s,world);
+  const line=en?['Welcome to the islands.','Visibility '+(visibility(s)/1000).toFixed(1)+' km. Wind '+Math.round(windSpeed(s))+' m/s.',
+    'Civil traffic nearby.','The harbour lights are in sight.','City quays ahead.','Welcome home. Voyage complete.','Quiet watch over the bay.']:
+    ['Witamy na wyspach.','Widzialność '+num(visibility(s)/1000,1)+' km. Wiatr '+num(windSpeed(s),0)+' m/s.',
+    'Ruch cywilny w pobliżu.','Widać światła portu.','Przed nami nabrzeża miasta.','Witamy w domu. Rejs zakończony.','Spokojny nasłuch nad zatoką.'];
+  return 'VTS SIM · '+line[cue];
 }
 const channels=['Port','Pogoda','Załoga'];
 const labels=['Basen','Stawa Młyny','Port miejski','Kanał Piastowski','Tarcze','Plaża','Międzyzdroje','Zatoka Pomorska'];
@@ -87,7 +97,7 @@ function initVoyage(preset){
   gun=preset===4&&!sim.mission;overview=operator=false;deck=null;factor=zoom=1;radio=pan=heard=0;until=-1;radius=750;
   heardFound=heardClear=-100;heardGear=heardFault=0;
   if(preset){
-    if(!sim.mission)embark(sim,preset);
+    if(!sim.mission&&!sim.coastalMode)embark(sim,preset);
     try{if(!audio&&window.AudioContext)audio=new AudioContext();audio?.resume()}catch{}
   }
   el('glass').hidden=el('nav').hidden=el('ops').hidden=!preset;
@@ -98,6 +108,8 @@ function initVoyage(preset){
 }
 function updateDeck(){
   const show=!!sim.voyage;
+  for(const id of ['deck','gearKey','opsCam','gear'])el(id).hidden=!!sim.coastalMode;
+  el('photoKey').hidden=!sim.coastalMode||!draw3d;
   el('credit').hidden=!(show&&(overview||!draw3d));
   el('fire').hidden=!(show&&gun&&!overview);
   el('guide').classList.toggle('aiming',!el('fire').hidden);
@@ -112,6 +124,9 @@ function updateDeck(){
 }
 function onboard(key){
   if(!active||!sim.voyage||paused||sim.phase!==Sailing)return false;
+  if(sim.coastalMode&&['KeyN','KeyG','Digit8','Digit4','BracketLeft','BracketRight'].includes(key))return true;
+  if(sim.coastalMode&&key==='KeyJ'){enterPhoto();return true}
+  if(sim.coastalMode&&key==='KeyL'){settings.portEnglish=!settings.portEnglish;save();instruments();return true}
   switch(key){
   case 'KeyG':
     controlsOff();gun=!gun;overview=operator=false;deck=null;pan=0;zoom=factor=1;break;
@@ -151,9 +166,14 @@ function voyagePanel(s){
     step=missionNames[s.mission]+'  •  '+Math.round(100*missionProgress(s))+'%';
     hint=objective(s);
   }
+  if(s.coastalMode){
+    if(s.time>=until)step=portMessage(s);
+    hint='J zdjęcie · F lornetka · V kamera · L PL/EN · Pogoda zmienia porę roku';
+    put('rate',seasonNames[seasonOf(s)]+' · '+clockText(s.clock)+' · '+num(airTemperature(s),0)+' °C');
+  }
   if(overview){
     step='Mapa gry  /  północ u góry';
-    hint='Żółta linia prowadzi na zalew. Przycisk Radar zmienia skalę lokalną.';
+    hint=s.coastalMode===2?'Turkusowy punkt wyznacza kolejny cel nocnego rejsu.':'Żółta linia prowadzi na zalew. Przycisk Radar zmienia skalę lokalną.';
   }else if(gun && s.time>=until){
     step='2 × 23 mm   /   '+(s.targets?'cele '+clearedCount(s)+' z '+s.targets:hitCount(s)+' z 3');
     hint='J / L lub strzałki  obrót   ·   Spacja lub LPM  ogień   ·   G  wyjście';
@@ -171,6 +191,11 @@ function voyagePanel(s){
   put('goal',s.mission?objective(s):s.targets?'':'Rejs swobodny  •  '+num(s.dist/1852,1)+' Mm');
   el('bar').style.width=Math.round(100*missionProgress(s))+'%';
   el('bar').parentElement.hidden=!s.mission;
+  if(s.coastalMode===2){
+    put('goal',isNight(s)?'Powrót · '+(homeGate(s)+1)+'/4 · '+num(homeDistance(s),0)+' m · '+num(homeCourse(s),0)+'°':'Punkty są aktywne po zmroku');
+    if(play.shoal||play.zone)put('goal','Zawróć · '+Math.ceil(play.shoal?play.shoalLeft:play.zoneLeft)+' s');
+  }
+  if(s.coastalMode===1)put('goal','Pocztówka ze Świnoujścia · '+regionName(s));
   put('gear','TRAŁ  '+gearNames[s.gear]+(s.gear!==GearStowed?'  •  długość '+Math.round(100*s.gearOut)+'%  •  napięcie '+Math.round(100*s.tension)+'%':'')+(s.gear===GearStreamed&&Math.abs(s.u)<1?'  •  za wolno':''));
   el('gear').className=s.gear===GearFault?'warn':s.tension>1?'gold':'';
   el('strain').style.width=Math.round(100*s.strain)+'%';
@@ -199,12 +224,19 @@ function glass(s){
   const map=overview||!camera;
   if(!map&&camera){
     const rain=Math.round(quality().rain*rainOf(s)),slant=clampTo(Math.sin(s.windFrom-s.yaw-(gun?s.aim:pan))*.6,-.6,.6);
-    g.strokeStyle='#c9dde6'+(rain>0?'55':'00');g.lineWidth=1;g.beginPath();
+    const snow=snowing(s);
+    g.strokeStyle='#c9dde6'+(rain>0?'55':'00');g.lineWidth=snow?2:1;g.beginPath();
     for(let i=0;i<rain;i++){
-      const x=(i*97.31+s.time*41*(1+i%3))%(w+80)-40,y=(i*53.7+s.time*(620+97*(i%5)))%(h+40)-20;
-      g.moveTo(x,y);g.lineTo(x+slant*18,y+18);
+      const x=(i*97.31+s.time*41*(1+i%3))%(w+80)-40,y=(i*53.7+s.time*(snow?25+8*(i%5):620+97*(i%5)))%(h+40)-20;
+      g.moveTo(x,y);g.lineTo(x+slant*(snow?3:18),y+(snow?2:18));
     }
     g.stroke();
+    if(seasonOf(s)===2&&s.x<-510&&s.x>-2500&&s.y<0&&s.y>-3200){
+      for(let j=0;j<quality().spray;j++){
+        g.fillStyle=j%2?'#be7d39bf':'#e5ac4ba3';
+        g.fillRect((s.time*46+j*176)%w,(s.time*29+57*j+6*Math.sin(s.time+j))%h,4,2);
+      }
+    }
     if(clean)return;
   }
   function plot(cx,cy,width,height,x0,y0,scale,round){
@@ -232,7 +264,7 @@ function glass(s){
     g.restore();
     g.beginPath();for(const [x,y] of coast.trail)g.lineTo(X(y),Y(x));
     g.strokeStyle=gold;g.setLineDash([5,4]);g.lineWidth=1.6;g.stroke();g.setLineDash([]);
-    for(let i=0;i<3;i++)if(afloat(s,i))circle(X(markerY(i)),Y(markerX(i)),3,gold,true);
+    for(let i=0;i<3;i++)if(!s.coastalMode&&afloat(s,i))circle(X(markerY(i)),Y(markerX(i)),3,gold,true);
     if(s.targets){
       const a=s.areaHalf*scale;
       g.setLineDash([4,4]);g.strokeStyle=gold;g.lineWidth=1;g.strokeRect(X(s.areaY)-a,Y(s.areaX)-a,2*a,2*a);g.setLineDash([]);
@@ -242,6 +274,7 @@ function glass(s){
         if(isCleared(s,i)){line(tx-3,ty-3,tx+3,ty+3,'#8aa',1.4);line(tx-3,ty+3,tx+3,ty-3,'#8aa',1.4)}else circle(tx,ty,4,'#ff7b3a',true);
       }
     }
+    if(s.coastalMode===2)circle(X(HomeY[homeGate(s)]),Y(HomeX[homeGate(s)]),7,mint);
     const cp=s.mission===1||s.mission===2?s.step:s.mission===5&&s.step===2?0:-1;
     if(cp>=0&&s.phase===Sailing){
       const cx2=X(checkpointY(s,cp)),cy2=Y(checkpointX(s,cp));
@@ -272,8 +305,9 @@ function glass(s){
       text(labels[s.voyage],x,base*.29+23,15,paper,'left');
       text('SZYBKOŚĆ / KURS',x,base*.29+68,11,gold,'left');
       text(num(sog(s)/Knot,1)+' w.  /  '+num(heading(s))+'°',x,base*.29+91,15,paper,'left');
-      text('TARCZE',x,base*.29+135,11,gold,'left');
-      text(hitCount(s)+' / 3',x,base*.29+158,15,paper,'left');
+      const tourism=s.coastalMode===1,night=s.coastalMode===2;
+      text(tourism?'PORA ROKU':night?'PUNKTY TRASY':'TARCZE',x,base*.29+135,11,gold,'left');
+      text(tourism?seasonNames[seasonOf(s)]:night?s.step+' / '+HomeGates:hitCount(s)+' / 3',x,base*.29+158,15,paper,'left');
     }
     const cx=phone?w*.34:w*.60,cy=(base-(phone?12:5))*.5+(short?4:22);
     const scale=Math.min(areaW/24300,areaH/35700);
@@ -391,7 +425,7 @@ function spatial(s){
   space.winch.g.gain.setTargetAtTime(muted*(winching?.03:0),t,.2);
   space.winch.whine.frequency.setTargetAtTime(winching?84+10*Math.sin(s.time*3):84,t,.2);
   const near=Math.hypot(s.x-Harbour[0],-s.y-Harbour[1]);
-  space.port.g.gain.setTargetAtTime(muted*.6*(near<6000?1:0),t,1);
+  space.port.g.gain.setTargetAtTime(muted*(seasonOf(s)===3?.18:.6)*(near<6000?1:0),t,1);
   if(s.shotTime!==heardShot){
     heardShot=s.shotTime;
     if(s.shotTime>0&&muted){
@@ -403,9 +437,9 @@ function spatial(s){
   // Gull calls from the nearest flying bird, and horn signals from the civilian vessel that sounded.
   const eye=window.lastCam?.eye;
   if(muted&&eye&&s.time>(space.callAt||0)){
-    space.callAt=s.time+2.5+5*((s.time*5.13)%1);
+    space.callAt=s.time+gullInterval(s)+5*((s.time*5.13)%1);
     let best=-1,bd=220;
-    for(let i=0;i<MaxBirds;i++){const d=Math.hypot(world.bx[i]-eye[0],-world.by[i]-eye[1],world.bz[i]-eye[2]);if(d<bd){bd=d;best=i}}
+    for(let i=0;i<visibleGulls(s,detailLevel());i++){if(world.bmode[i]>=1)continue;const d=Math.hypot(world.bx[i]-eye[0],-world.by[i]-eye[1],world.bz[i]-eye[2]);if(d<bd){bd=d;best=i}}
     if(best>=0){
       const o=audio.createOscillator(),g=audio.createGain(),f=audio.createBiquadFilter(),p=space.panner(10,1.2,'sea');
       const hz=1500+500*((best*0.37)%1),calls=1+(best%3);
