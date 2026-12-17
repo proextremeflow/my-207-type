@@ -1,0 +1,34 @@
+"""Generate one offline file. No network, bundler or duplicated JS physics model."""
+from pathlib import Path
+import base64, re
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'BuildLocal'
+OUT.mkdir(exist_ok=True)
+def source_as_js():
+    source=(ROOT/'Source/Tralowiec207/HarborSim.h').read_text(encoding='utf-8')
+    source=source.split('// BEGIN MODEL')[1].split('// END MODEL')[0]
+    source=re.sub(r'constexpr (double|int) ', 'const ',source)
+    source=re.sub(r'struct State\s*\{(.*?)\};',
+                  lambda m: 'function newState() {return {'+re.sub(
+                      r'(?:double|int) (\w+) = ([^;]+);',r'\1:\2,',m[1])+'};}',source,flags=re.S)
+    source=re.sub(r'inline \w+ (\w+)\(([^)]*)\)',
+                  lambda m: 'function '+m[1]+'('+re.sub(r'(?:const State&|State&|double|bool|int) ','',m[2])+')',source)
+    source=re.sub(r'const (double|int|bool) ', 'const ',source)
+    source=re.sub(r'\b(double|int|bool) ', 'let ',source)
+    source=source.replace('std::','Math.')
+    assert 'State&' not in source and 'constexpr' not in source
+    return source
+
+def build():
+    core=source_as_js()
+    (OUT/'model.js').write_text(core,encoding='utf-8')
+    template=(ROOT/'Preview/index.html').read_text(encoding='utf-8')
+    for key,src in [('MODEL',core),('SCENE',(ROOT/'Preview/scene.js').read_text(encoding='utf-8')),
+                    ('GAME',(ROOT/'Preview/game.js').read_text(encoding='utf-8')),
+                    ('MESH',base64.b64encode((ROOT/'Content/Data/Gardno.ship').read_bytes()).decode()),
+                    ('PHOTO',base64.b64encode((ROOT/'Docs/Gardno.jpg').read_bytes()).decode())]:
+        assert '@@'+key+'@@' in template
+        template=template.replace('@@'+key+'@@',src)
+    (OUT/'Manewr207.html').write_text(template,encoding='utf-8')
+    print('BuildLocal/Manewr207.html')
+if __name__=='__main__': build()

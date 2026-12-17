@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manewr portowy • Projekt 207P</title>
+<style>
+*{box-sizing:border-box} :root{--photo:url('data:image/jpeg;base64,@@PHOTO@@');color-scheme:dark;--base:#07171f;--panel:#0c2430;--muted:#a9c1cd;--fg:#f0f7f7;--mint:#76f0d2;--gold:#ffbf65;--hair:#ffffff26;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;height:100dvh;background:var(--base);color:var(--fg);font:16px/1.35 Arial,sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+button{color:inherit;background:#17323f;border:1px solid var(--hair);border-radius:8px;font:inherit;font-weight:600;min-height:44px;padding:0 16px;cursor:pointer;touch-action:manipulation;white-space:nowrap;transition:background .12s}
+button:hover{background:#234454}button:active,button.engaged{background:#386171}
+button:focus-visible{outline:2px solid white;outline-offset:3px}
+button.primary{color:#092528;background:var(--mint);border-color:transparent} button.primary:hover{background:#abffed}
+button:disabled{opacity:.52;cursor:default}
+.small,.label{font:600 11px/1.2 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.gold{color:var(--gold)}.mint{color:var(--mint)}
+#home{isolation:isolate;position:relative;min-height:100dvh;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(24px,5vw,84px) 6vw;gap:42px}
+#home{overflow:hidden;background:radial-gradient(ellipse at 68% 46%,#223e48 0,#0a1f2a 50%,#06151d 85%)}
+#home:before{content:'';position:absolute;z-index:-1;right:0;top:50%;width:81%;aspect-ratio:1480/820;transform:translateY(-50%);background:linear-gradient(90deg,#081a23ff,#0a1d27bb 14%,transparent 55%),var(--photo) center / 100% auto no-repeat;mask-image:linear-gradient(0deg,transparent 0%,#000 18%,#000 90%,transparent 100%);opacity:.96}
+#home:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#07171f 0%,#07171f 20%,#07171f09 50%,transparent 74%)}
+.brand,header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{justify-content:flex-start;letter-spacing:.14em;font-size:13px;font-weight:700}
+.badge{width:38px;height:40px;color:var(--mint)}
+#home header{align-items:flex-start}#home header>span{text-align:right;line-height:1.75;color:#d7e8ee}
+#intro{max-width:435px}
+h1{font-size:clamp(52px,6.6vw,104px);font-weight:600;line-height:.96;letter-spacing:-.06em;margin:.22em 0 .30em}
+p{color:#d1e0e6;margin:0 0 1.5em;max-width:38ch;line-height:1.55}
+#intro .row{justify-content:flex-start;flex-wrap:wrap;gap:10px}
+#intro button{height:52px;padding:0 21px}
+#intro #conditions{background:transparent;border:0;color:#ccdae1;font-size:14px;padding:0;margin:13px 0 0;height:auto}
+#conditions:before{content:'';border-radius:50%;display:inline-block;width:8px;height:8px;background:var(--mint);margin-right:10px}
+#conditions[aria-pressed=true]:before{background:var(--gold)}
+footer{color:#bfced5;font:12px var(--mono)}
+#game{height:100dvh;min-height:350px;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+#top{display:flex;justify-content:space-between;align-items:center;padding:11px 18px;gap:12px;background:#081923;border-bottom:1px solid var(--hair)}
+#top .row{gap:7px}#top button{font-size:13px;padding:0 13px}
+#readings{flex:1;display:grid;grid-template-columns:repeat(5,1fr);max-width:820px;gap:16px}
+#readings div{border-left:1px solid var(--hair);padding-left:12px}
+#readings span{display:block;font:600 clamp(14px,1.48vw,25px)/1.2 var(--mono);margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#top b{display:block}.label{letter-spacing:.08em}
+#scene{position:relative;overflow:hidden;background:#11445a}
+canvas{width:100%;height:100%;inset:0;position:absolute;display:block}
+#scene .row{position:absolute;top:14px;left:16px;right:16px;align-items:flex-start;pointer-events:none}
+#scene .row>*{background:#051721da;padding:10px 12px;border:1px solid #d6f1ff33;border-radius:7px}
+#scene button{pointer-events:auto;font:600 13px Arial,sans-serif}
+#status{font:600 12px/1.6 var(--mono);padding:9px 13px}
+#status small{display:block;font-size:11px;color:var(--muted)}
+#guide{display:flex;justify-content:space-between;align-items:center;gap:9px;background:#10313e;border-block:1px solid var(--hair);padding:10px 18px}
+#guide>div{display:grid;gap:4px} #guide strong{font-size:16px} #hint{font-size:13px;color:#c0d8e2}
+#controls{margin:auto;display:grid;grid-template-columns:repeat(4,1fr) 1.1fr;gap:12px;max-width:1080px;width:100%;padding:14px 18px 17px}
+#controls>div{text-align:center}
+.pair{display:flex;gap:5px;margin-top:8px}.pair button{flex:1;min-width:0;padding:0;font:500 22px/1 var(--mono);touch-action:none}
+kbd{font:12px var(--mono);color:var(--muted);vertical-align:middle}
+#controls .stop{display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
+#controls .stop button{color:var(--gold);background:#342e26;border-color:#ffc67361}
+#overlay{position:fixed;inset:0;background:#05121aae;display:grid;place-items:center;z-index:5;backdrop-filter:blur(4px);padding:14px;overflow:auto}
+#dialog{width:min(440px,100%);background:var(--base);border:1px solid #5b7783;border-radius:16px;padding:28px;box-shadow:0 20px 70px #0006}
+h2{font-size:34px;line-height:1.06;letter-spacing:-.04em;margin:12px 0 20px}
+#dialog .row{flex-wrap:wrap;justify-content:flex-start;gap:8px}#dialog p{white-space:pre-line}
+@media(min-width:751px) and (max-aspect-ratio:13/10){
+#home:before{width:100%;top:9%;transform:none;background-position:center;background-size:cover;background-image:var(--photo)}
+#home:after{background:linear-gradient(0deg,#07171f 34%,transparent 61%)}#home header{margin-bottom:26vw}
+#home{gap:20px}#home h1{font-size:clamp(50px,7vw,72px)}
+}
+@media(max-width:850px){
+#top .brand{display:none}#top{gap:6px;padding:8px}#readings{gap:8px}#readings div{padding-left:6px}
+#controls{gap:6px;padding:10px 9px max(10px,env(safe-area-inset-bottom))}#guide{padding:10px}
+kbd{display:none}#controls button{padding:0 7px}#scene .row{left:8px;top:9px;right:8px}
+}
+@media(max-width:750px) and (orientation:portrait){
+#home{padding:22px 6vw;gap:12px;justify-content:flex-start}
+#home:before{width:116%;left:50%;top:48px;transform:translateX(-50%);background:var(--photo) center / 100% auto no-repeat;mask-image:linear-gradient(0deg,transparent 0%,black 21%,black 88%,transparent)}
+#home:after{display:none}
+#home header{margin-bottom:clamp(160px,62vw,44dvh)}.brand{font-size:11px;gap:7px}.badge{width:29px;height:29px}#home header>span{font-size:9px}
+h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
+#home p{font-size:15px;line-height:1.45;margin-bottom:18px}
+#intro button{height:49px;font-size:14px;padding:0 16px}#intro #conditions{margin-top:7px}
+#home footer{margin-top:auto;font-size:10px}#home footer span:last-child{display:none}
+}
+@media(max-width:610px){
+#top{display:block}#readings{gap:3px}#readings div{border:none;padding-left:1px}.label{font-size:9px;letter-spacing:0}
+#top .row{position:absolute;z-index:2;right:8px;top:104px;flex-direction:column;align-items:stretch}
+#top button{background:#061a24e0;min-height:35px;font-size:12px;padding:0 8px}
+#readings span{font-size:clamp(11px,3.35vw,15px)}#guide strong{font-size:13px}#hint{font-size:11px}
+#guide button{padding:0 10px;font-size:13px}#status{font-size:11px}#status small{font-size:10px}
+#controls{grid-template-columns:1fr 1fr 1fr;gap:9px 7px}
+#controls>div:nth-child(4){grid-column:span 2}
+#controls .small{font-size:10px;letter-spacing:.04em}
+.pair{margin-top:5px}.pair button{min-height:46px}
+#scene .row>*{padding:6px 9px}#scene button{font-size:11px;min-height:34px}
+}
+@media(max-height:700px) and (orientation:portrait){
+#home{padding:16px 5vw;gap:7px}#home:before{top:43px}#home h1{font-size:42px}
+#intro button{padding:0 12px;font-size:13px;height:43px}#intro #conditions{margin:0}#home p{margin-bottom:13px}
+}
+@media(max-height:500px) and (orientation:landscape){
+#home{padding:11px 4vw;gap:12px}#home header{align-items:center}#home footer{display:none}#home header>span{font-size:10px}
+#home h1{font-size:44px;line-height:1;margin:7px 0 10px}#home p{font-size:13px;line-height:1.25;margin-bottom:12px}#intro button{height:42px;min-height:36px;font-size:13px}#intro #conditions{margin:0}
+#top{padding:4px 10px}#top .brand{display:none}.label,#controls .small{font-size:9px}#readings span{font-size:13px;margin-top:3px}
+#controls{padding:4px 10px;gap:8px}.pair{margin-top:3px}button{min-height:36px}#guide{padding:4px 10px}#guide strong{font-size:13px}#hint{font-size:11px}#status{font-size:10px}#scene .row>*{padding:5px 10px}#dialog{padding:18px}h2{margin-bottom:11px}
+}
+</style>
+</head>
+<body>
+<section id="home">
+<header>
+<div class="brand"><svg class="badge" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 29 4 19l16-6 16 6-3 10m-13-16v17M11 16V9h18v7M16 9V4h8v5M3 33q4 4 9 0t8 0 8 0 9 0"/></svg>PROJEKT 207P</div>
+<span class="small">ORP GARDNO &nbsp; / &nbsp; 631<br>SYMULACJA 3D &nbsp; · &nbsp; 0.1</span></header>
+<main id="intro">
+<div class="small gold">Ćwiczenie 01 &nbsp; / &nbsp; Prawa burta</div>
+<h1>Manewr<br>portowy</h1>
+<p>Ustaw okręt wzdłuż nabrzeża, wytrać prędkość i podaj obie cumy. Na cały manewr są trzy minuty.</p>
+<div class="row"><button id="play" class="primary">Rozpocznij manewr &nbsp; →</button><button id="show">▷ &nbsp; Pokaz</button></div>
+<button id="conditions" aria-pressed="false">Spokojny basen &nbsp; ⇄</button>
+</main>
+<footer><span>38,47 m &nbsp; / &nbsp; 199 t &nbsp; / &nbsp; 2 śruby</span><span>Model poglądowy &nbsp; · &nbsp; Gra offline</span></footer>
+</section>
+<section id="game" hidden>
+<header id="top">
+<div class="brand mint">207P</div>
+<div id="readings">
+<div><b class="label">Prędkość</b><span id="sog">–</span></div>
+<div><b class="label">Kąt</b><span id="yaw">–</span></div>
+<div><b class="label">Do celu</b><span id="target">–</span></div>
+<div><b class="label">Dziób</b><span id="bow">–</span></div>
+<div><b class="label">Rufa</b><span id="aft">–</span></div>
+</div>
+<div class="row"><button id="hold">Ⅱ Pauza</button><button id="back">Menu</button></div>
+</header>
+<div id="scene">
+<canvas id="ocean"></canvas><canvas id="chart"></canvas>
+<div class="row"><div id="status"><span id="mode" class="mint"></span> &nbsp; <span id="clock"></span><small id="rate"></small></div>
+<button id="view">Widok &nbsp; ↻</button></div>
+</div>
+<div id="guide"><div><strong id="step"></strong><span id="hint"></span></div><button id="rope" class="primary">Podaj cumy</button></div>
+<div id="controls">
+<div><span class="small">Lewa <b id="lc" class="mint"></b></span><div class="pair"><button data-key="KeyA" aria-label="Lewa mniej">− <kbd>A</kbd></button><button data-key="KeyQ" aria-label="Lewa więcej">+ <kbd>Q</kbd></button></div></div>
+<div><span class="small">Obie</span><div class="pair"><button data-key="KeyS" aria-label="Obie mniej">− <kbd>S</kbd></button><button data-key="KeyW" aria-label="Obie więcej">+ <kbd>W</kbd></button></div></div>
+<div><span class="small">Prawa <b id="rc" class="mint"></b></span><div class="pair"><button data-key="KeyD" aria-label="Prawa mniej">− <kbd>D</kbd></button><button data-key="KeyE" aria-label="Prawa więcej">+ <kbd>E</kbd></button></div></div>
+<div><span class="small">Ster <b class="mint" id="rud"></b></span><div class="pair"><button data-key="ArrowLeft" aria-label="Ster w lewo">←</button><button data-key="ArrowRight" aria-label="Ster w prawo">→</button></div></div>
+<div class="stop"><span class="small">Maszyny</span><button data-key="KeyX">Stop <kbd>X</kbd></button></div>
+</div>
+</section>
+<div id="overlay" hidden><div id="dialog" role="dialog" aria-modal="true" aria-labelledby="outcome">
+<div class="small gold" id="flag"></div>
+<h2 id="outcome"></h2><p id="detail"></p>
+<div class="row"><button id="continue" class="primary">Wznów</button><button id="again">Od nowa</button><button id="menu">Menu</button></div>
+</div></div>
+<script>
+'use strict';
+@@MODEL@@
+const rawMesh='@@MESH@@';
+const el=id=>document.getElementById(id);
+@@SCENE@@
+@@GAME@@
+</script>
+</body></html>

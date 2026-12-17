@@ -1,0 +1,20 @@
+# Pierwsza sesja w VS Code
+
+Po sklonowaniu repozytorium folderem roboczym jest `my-207-type`. Tekst do wklejenia w Codexie znajduje się poniżej.
+
+> Pracuj w repozytorium my-207-type. Przeczytaj AGENTS.md, README.md, Docs/Fizyka.md oraz Docs/Model.md. Najpierw doprowadź do potwierdzonego uruchomienia wersji 0.1 na tym komputerze. Sprawdź zainstalowane wersje Unreal Engine, MSVC, Windows SDK i Blendera. Projekt celuje w UE 5.6. Jeżeli jest tylko inna wersja UE5, dostosuj konfigurację na osobnej gałęzi i opisz zmianę. Zbuduj Tralowiec207Editor Win64 Development, napraw błędy UBT, UHT lub kompilatora i uruchom grę w oknie. Sprawdź, czy na mapie Entry widać port, kolorowy kadłub, prawidłowe normalne, numer 631 i czytelne menu. Sprawdź ruch z klawiatury, trzy kamery, pokaz T, podanie obu cum, wygraną, przegraną i restart. Sprawdź logi. Nie uznawaj testu HTML za dowód uruchomienia UE.
+>
+> Po pierwszej działającej kompilacji zachowaj punkt odniesienia i uruchom testy. Priorytetem jest manewrowanie przy małej prędkości. Porównaj wybieg, hamowanie, pracę różnicową i skręt z dotychczasowym CSV. Rozdziel dane źródłowe od hipotez. Bez dodatkowych pomiarów nie zmieniaj współczynników wyłącznie na podstawie wyglądu modelu. Następnie w Blenderze porównaj profil, dziób, rufę, mostek i maszt z publicznymi zdjęciami tej samej jednostki. Przygotuj widoki porównawcze i popraw największe rozbieżności proporcji. Zachowaj istniejące ręczne zmiany. Wyeksportuj siatkę, uruchom ponownie grę i testy. Na koniec opisz co działa, co jest nadal przybliżeniem i jakie próby rzeczywiście wykonano.
+
+## Kryteria odbioru na komputerze z Unreal
+
+- [ ] `Tralowiec207Editor Win64 Development` kompiluje się i uruchamia bez błędu ładowania modułu.
+- [ ] Play tworzy basen i okręt. W grze kadłub ma około 3847 cm długości, dziób jest skierowany w +X, nabrzeże znajduje się po prawej.
+- [ ] `T` kończy się komunikatem o zacumowaniu po około 43,4 s czasu symulacji i wynikiem 88/100. Przebieg jest zgodny przy 30, 60 i 120 FPS.
+- [ ] Klawisze Q/A oraz E/D działają niezależnie. X nie zatrzymuje kadłuba natychmiast. Po zwolnieniu strzałek ster wraca do zera.
+- [ ] Obie cumy są widoczne po podaniu. Kolizja kończy próbę. R zeruje stan, a M przywraca menu.
+- [ ] Kamera na prawym skrzydle nie przenika przez model. Po ewentualnej zmianie geometrii należy sprawdzić również widoki z rufy i z góry.
+- [ ] W spakowanej wersji Windows są obecne mapa Entry, materiały oraz `Content/Data/Gardno.ship`. Osobno sprawdzić pierwszy start na komputerze bez edytora.
+
+Testy sprzętowe i pakowanie pozostają do wykonania. Gra w przeglądarce pozwala wcześniej ocenić sterowanie i geometrię.
+

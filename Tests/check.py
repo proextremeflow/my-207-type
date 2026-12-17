@@ -1,0 +1,54 @@
+"""Smoke tests on Linux/macOS (g++, Python 3 and node). No external packages."""
+from pathlib import Path
+import subprocess as sp
+import re, json, struct, os, csv
+root=Path(__file__).resolve().parents[1]
+os.chdir(root)
+def run(*args):
+    return sp.check_output(args,text=True)
+project=json.loads(Path('Tralowiec207.uproject').read_text())
+assert project['Modules'][0]['Name']=='Tralowiec207'
+raw=Path('Content/Data/Gardno.ship').read_bytes()
+magic,count=struct.unpack_from('<4sI',raw)
+assert magic==b'P207' and 1<=count<=128
+offset=8
+points=[]
+for _ in range(count):
+    n,=struct.unpack_from('<I',raw,offset+4)
+    assert 0<n<=150000
+    offset+=8
+    points.extend(struct.iter_unpack('<3h',raw[offset:offset+18*n]))
+    offset+=18*n
+assert offset==len(raw)
+x,y,z=zip(*points)
+assert min(x)<=-19235 and max(x)>=19235 and min(y)<=-3670 and max(y)>=3670
+assert -2000<min(z)<-1600 and 15000<max(z)<18000
+print(len(points)//3,'triangles,',count,'materials')
+print(run('python3','Tools/build_preview.py'))
+print(run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tests/sim.cpp','-o','BuildLocal/tests'))
+output=run('BuildLocal/tests')
+print(output)
+expected=list(map(float,re.search('DEMO (.*)',output).group(1).split()))
+core=Path('BuildLocal/model.js').read_text(encoding='utf-8')
+test=core+"""
+const s=newState();
+for(let i=0;i<21601 && s.phase<Berth;i++){demoInput(s); tick(s)}
+if(s.phase!==Berth)process.exit(1);
+console.log(JSON.stringify([s.time,s.x,s.y,s.yaw,s.score]));
+"""
+Path('BuildLocal/parity.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/parity.js'))
+assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
+html=Path('BuildLocal/Manewr207.html').read_text(encoding='utf-8')
+assert '@@' not in html
+Path('BuildLocal/preview.js').write_text(html.split('<script>')[1].split('</script>')[0],encoding='utf-8')
+run('node','--check','BuildLocal/preview.js')
+print('OK  C++ and JS tutorial trajectories agree at finish. Preview syntax valid.')
+
+run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tools/trials.cpp','-o','BuildLocal/trials')
+trials=run('BuildLocal/trials')
+rows=list(csv.DictReader(trials.splitlines()))
+assert {r['scenario'] for r in rows}=={'coast','brake','split','turn','wind','demo'}
+assert rows[-1]['phase']=='2'
+Path('BuildLocal/trials.csv').write_text(trials,encoding='utf-8')
+print('OK  six synthetic trials · BuildLocal/trials.csv')
