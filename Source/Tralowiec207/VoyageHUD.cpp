@@ -23,7 +23,24 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
     {
         DrawText(Str,Color,L+K*X,T+K*Y,GEngine->GetMediumFont(),Size*K,false);
     };
-    const bool bBridge=PC.ViewIndex==2 && !PC.bGunner;
+    // Rain streaks are part of the scene, so they stay in the clean view.
+    const int32 Rain=FMath::RoundToInt(180*Harbor::rainOf(S)*(PC.QualityLevel+1)/3.f);
+    if (!PC.bChart && Rain>0)
+    {
+        const double Slant=FMath::Clamp(FMath::Sin(S.windFrom-S.yaw)*.6,-.6,.6);
+        for (int32 I=0;I<Rain;++I)
+        {
+            const double X=FMath::Fmod(I*97.31+S.time*41*(1+I%3),1360.0)-40;
+            const double Y=FMath::Fmod(I*53.7+S.time*(620+97*(I%5)),760.0)-20;
+            Line(X,Y,X+Slant*18,Y+18,FLinearColor(.79f,.87f,.9f,.33f),1);
+        }
+    }
+    if (PC.bClean)
+    {
+        Say(TEXT("© OpenStreetMap contributors  •  ODbL 1.0"),1010,700,Snow,.8f);
+        return;
+    }
+    const bool bBridge=PC.ViewIndex==2 && !PC.bGunner && !PC.bOperator;
     if (bBridge && !PC.bChart)
     {
         for (float X : {0.f,330.f,950.f,1280.f})
@@ -44,15 +61,53 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
     }
     else if (!PC.bChart && PC.bGunner)
     {
+        // The roll offsets the line of fire. The cross shows where a shot goes now (49 deg view).
+        const float CX=float(640+640*FMath::Tan(Harbor::gunSway(S))/FMath::Tan(24.5*Harbor::Rad));
         for (int D : {-1,1})
         {
-            Line(640+D*8,360,640+D*46,360,Gold,2);
-            Line(640,360+D*8,640,360+D*33,Gold,2);
+            Line(CX+D*8,360,CX+D*46,360,Gold,2);
+            Line(CX,360+D*8,CX,360+D*33,Gold,2);
         }
-        Box(639,359,3,3,Gold);
+        Box(CX-1,359,3,3,Gold);
         Box(485,406,310,45);
-        Say(FString::Printf(TEXT("2 × 23 mm   %+.1f°    %d / 3"),S.aim/Harbor::Rad,Harbor::hitCount(S)),506,416,Gold,1.3f);
-        if (S.lastHit && S.time-S.shotTime<.55) Say(TEXT("TRAFIENIE"),586,299,Gold,1.35f);
+        if (S.targets)
+            Say(FString::Printf(TEXT("2 × 23 mm   %+.1f°    cele %d / %d"),S.aim/Harbor::Rad,Harbor::clearedCount(S),S.targets),506,416,Gold,1.3f);
+        else
+            Say(FString::Printf(TEXT("2 × 23 mm   %+.1f°    %d / 3"),S.aim/Harbor::Rad,Harbor::hitCount(S)),506,416,Gold,1.3f);
+        if (S.lastHit && S.time-S.shotTime<.55) Say(S.lastHit==2 ? TEXT("CEL ZALICZONY") : TEXT("TRAFIENIE"),560,299,Gold,1.35f);
+    }
+    // Weather, mission and fictional sweep status.
+    const TCHAR* Gear[]={TEXT("Na pokładzie"),TEXT("Wystawianie"),TEXT("Wystawiony"),TEXT("Podnoszenie"),TEXT("AWARIA")};
+    const TCHAR* Missions[]={TEXT("Rejs swobodny"),TEXT("Wybrzeże"),TEXT("Pogarszająca się pogoda"),TEXT("Trałowanie, spokojnie"),
+                             TEXT("Trałowanie, sztorm"),TEXT("Ćwiczenie łączone"),TEXT("Piaskownica")};
+    Box(12,108,560,S.mission ? 116+26 : 64+26);
+    Say(FString::Printf(TEXT("POGODA  %.1f B  •  wiatr %.0f m/s z %03.0f°  •  fala %.1f m  •  widzialność %.1f km%s"),
+        S.sea,Harbor::windSpeed(S),FMath::Fmod(S.windFrom/Harbor::Rad+360.,360.),Harbor::waveHeight(S),Harbor::visibility(S)/1000.,
+        S.randomWeather ? TEXT("  •  losowa") : TEXT("")),25,118,Snow,.98f);
+    Say(FString::Printf(TEXT("GODZINA  %02d:%02d%s  •  mgła %.0f %%  •  PgUp/PgDn  Home  End  Ins"),int32(S.clock)/60,int32(S.clock)%60,
+        S.clockRun ? TEXT(" ▶") : TEXT(""),100*S.fog),25,S.mission ? 222 : 170,Snow,.9f);
+    {
+        const Harbor::World& W=PC.WorldState;
+        bool bGive=false;
+        for (int32 Ci=0;Ci<Harbor::MaxCivil;++Ci) bGive|=W.cgive[Ci]>0;
+        if (bGive || W.contacts>0)
+            Say(FString::Printf(TEXT("%s%s"),bGive ? TEXT("Jednostka cywilna ustępuje drogi") : TEXT(""),
+                W.contacts>0 ? *FString::Printf(TEXT("   KONTAKT z jednostką cywilną: %.0f"),W.contacts) : TEXT("")),25,S.mission ? 244 : 192,Gold,.9f);
+        if (PC.bDeckWalk) Say(TEXT("SPACER PO POKŁADZIE  •  W/S krok  •  A/D obrót  •  Y na wprost  •  7 koniec"),400,560,Snow,.95f);
+    }
+    Say(FString::Printf(TEXT("TRAŁ  %s%s"),Gear[FMath::Clamp(S.gear,0,4)],S.gear!=Harbor::GearStowed ?
+        *FString::Printf(TEXT("  •  %.0f %%  •  napięcie %.0f %%  •  obciążenie %.0f %%"),100*S.gearOut,100*S.tension,100*S.strain) : TEXT("")),
+        25,144,S.gear==Harbor::GearFault ? FLinearColor(1,.35f,.3f) : Green,.98f);
+    if (S.mission)
+    {
+        FString Goal;
+        if (S.mission==1 || S.mission==2)
+            Goal=FString::Printf(TEXT("Punkt %d/%d  •  %.1f Mm"),S.step+1,Harbor::checkpointCount(S),Harbor::checkpointRange(S,FMath::Min(S.step,Harbor::checkpointCount(S)-1))/1852.);
+        else if (S.mission==5 && S.step==0) Goal=TEXT("Rejon ćwiczeń na Zatoce Pomorskiej");
+        else if (S.mission==5 && S.step==2) Goal=FString::Printf(TEXT("Podnieś trał i wróć do portu  •  %.1f Mm"),Harbor::checkpointRange(S,0)/1852.);
+        else Goal=FString::Printf(TEXT("Cele: wykryte %d, zaliczone %d z %d"),Harbor::foundCount(S),Harbor::clearedCount(S),S.targets);
+        Say(FString::Printf(TEXT("%s  •  %.0f %%"),Missions[FMath::Clamp(S.mission,0,6)],100*Harbor::missionProgress(S)),25,170,Gold,1.05f);
+        Say(Goal,25,196,Snow,.98f);
     }
     Box(12,12,322,90);
     Say(FString::Printf(TEXT("KURS   %05.1f°     %.2f w.     ×%d"),Harbor::heading(S),Harbor::sog(S)/Harbor::Knot,PC.TimeFactor),25,24,Green,1.3f);
@@ -138,13 +193,19 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
             100*S.portCmd,100*S.port,100*S.stbdCmd,100*S.stbd),29,588,Snow,1.17f);
     Say(TEXT("W/S  Obie     Q/Z  Lewa     E/C  Prawa     X  Stop     A/D  Ster     V  Widok     Tab  Mapa     B  Radar"),29,625,Snow);
     Say(PC.bGunner ? TEXT("J/L  Obrót      Spacja / LPM  Strzał      G  Wyjdź      R  Powtórz      P  Pauza      M  Menu") :
-        TEXT("G  Działko    H  Czas    K/I  UKF    U/O  Obrót    F  Zoom    Y  Środek    P  Pauza    R  Powtórz    M  Menu"),29,664,Gold);
+        TEXT("G  Działko   N  Trał   8  Operator   -/=  Pogoda   H  Czas   K/I  UKF   U/O  Obrót   F  Zoom   9  Czysty"),29,664,Gold);
     if (PC.bPausedSim || S.phase>=Harbor::Berth)
     {
-        Box(335,249,610,175);
-        Say(PC.bPausedSim ? TEXT("Pauza") : S.phase==Harbor::Outside ? TEXT("Granica mapy") :
+        Box(335,249,610,S.mission && !PC.bPausedSim ? 230 : 175);
+        Say(PC.bPausedSim ? TEXT("Pauza") : S.phase==Harbor::Complete ? TEXT("Misja wykonana") : S.phase==Harbor::Outside ? TEXT("Granica mapy") :
             TEXT("Kontakt z brzegiem"),365,275,Gold,2);
+        if (S.mission && !PC.bPausedSim)
+        {
+            Say(FString::Printf(TEXT("Czas %.0f s  •  droga %.1f Mm  •  postęp %.0f %%"),S.time,S.dist/1852.,100*Harbor::missionProgress(S)),365,322,Snow,1.05f);
+            Say(FString::Printf(TEXT("Cele %d / %d  •  strzały %d  •  awarie trału %d  •  max pogoda %.1f B"),
+                Harbor::clearedCount(S),S.targets,S.trainingShots,S.faults,S.maxSea),365,348,Snow,1.05f);
+        }
         Say(PC.bPausedSim ? TEXT("P   Wznów       R   Powtórz       M   Menu") :
-            TEXT("R   Powtórz       M   Wybierz inny start"),365,366,Snow,1.25f);
+            TEXT("R   Powtórz       M   Wybierz inny start"),365,S.mission && !PC.bPausedSim ? 430 : 366,Snow,1.25f);
     }
 }

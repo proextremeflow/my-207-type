@@ -31,3 +31,7 @@ Po sklonowaniu repozytorium folderem roboczym jest `my-207-type`. Tekst do wklej
 - [ ] W spakowanej wersji Windows są obecne mapa Entry, materiały oraz komplet plików w `Content/Data` (Gardno.ship, Swina.nav, Swina.map3). Osobno sprawdzić pierwszy start na komputerze bez edytora.
 
 Testy sprzętowe i pakowanie pozostają do wykonania. Gra w przeglądarce pozwala wcześniej ocenić sterowanie i geometrię.
+
+## Wersja 0.3
+
+Kod 0.3 dla UE (pogoda, trał, misje, gamepad, HUD) nie był jeszcze kompilowany. Dodatkowa lista odbiorcza jest w [TestReport-0.3.md](TestReport-0.3.md).

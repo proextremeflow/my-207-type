@@ -88,3 +88,75 @@ Path('BuildLocal/sea.js').write_text(test,encoding='utf-8')
 actual=json.loads(run('node','BuildLocal/sea.js'))
 assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
 print('OK  C++ and JS cruise, echo, shots and splash position agree.')
+
+# 0.3: weather, fictional sweep, training targets and missions in C++, then the same sample in JS.
+run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tests/missions.cpp','-o','BuildLocal/missions')
+out=run('BuildLocal/missions')
+print('\n'.join(l for l in out.splitlines() if l.startswith('OK')))
+expected=list(map(float,re.search('WEATHER (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const s=newState();
+startMission(s,4,0,0,0);
+toggleGear(s);
+for(let i=0;i<120*90;i++){
+    s.helm=i<120*30 ? 0.6 : i<120*50 ? -1 : 0.2;
+    if(i===120*60)setWind(s,30*Rad);
+    if(i===120*70)setWeather(s,8);
+    if(i===120*80)setFog(s,0.35);
+    voyageTick(s,m,i%240<120 ? 1 : -1,i%97===0);
+}
+console.log(JSON.stringify([s.x,s.y,s.yaw,s.roll,s.pitch,s.heave,s.sea,s.windFrom,s.strain,s.gearOut,s.shots,s.dist,sunElevation(1000.5,40),sunAzimuth(333.3,250),sunElevation(1234,355),visibility(s)]));
+"""
+Path('BuildLocal/weather.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/weather.js'))
+assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
+print('OK  C++ and JS weather, sea fog, sun position, wave motion, sweep gear and gunnery agree.')
+
+# 0.5: systemic world (seabirds, civilian traffic) in C++, then the same sample in JS.
+run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tests/world.cpp','-o','BuildLocal/world')
+out=run('BuildLocal/world')
+print(out.strip())
+expected=list(map(float,re.search('WORLD (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const a=newState();
+embark(a,1);setWeather(a,4);a.sea=a.seaGoal;a.maxSea=a.sea;setClock(a,1200);
+const u=newWorld();initWorld(u,a);
+let hx=0,hy=0,hz=0,cx=0,cy=0;
+for(let k=0;k<120*120;k++){
+    a.helm=k<120*60?0.4:-0.4;
+    if(k===120*10)a.shotTime=a.time;
+    voyageTick(a,m,0,false);worldTick(u,a,m);
+    if(k===120*25)for(let i=0;i<MaxBirds;i++){hx+=u.bx[i];hy+=u.by[i];hz+=u.bz[i];}
+}
+for(let k=0;k<MaxCivil;k++){cx+=u.cx[k];cy+=u.cy[k];}
+console.log(JSON.stringify([hx,hy,hz,cx,cy,u.flushed,u.warnings,u.horns]));
+"""
+Path('BuildLocal/world.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/world.js'))
+# Flocking is chaotic: last-bit differences between libm and V8 trigonometry grow over minutes.
+# Bird sums are taken at 25 s and must agree to 1e-7 relative; traffic and counters at 120 s exactly.
+assert len(actual)==len(expected),(actual,expected)
+assert all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual[:3],expected[:3])),(actual,expected)
+assert all(abs(a-b)<1e-6 for a,b in zip(actual[3:],expected[3:])),(actual,expected)
+print('OK  C++ and JS seabirds (1e-7 relative) and civilian traffic (exact) agree.')
+
+# 1.0: campaign layer (sweep types, boundaries, placement, MAYDAY, smoke, score) in C++, then JS.
+run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tests/campaign.cpp','-o','BuildLocal/campaign')
+out=run('BuildLocal/campaign')
+print(out.strip())
+expected=list(map(float,re.search('GAME (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const step=(p,s)=>{voyageTick(s,m,0,false);playTick(p,s,m);};
+const s=newState(),p=newPlay();
+startCampaign(p,s,8,4,0,0);p.smokeOn=1;
+for(let k=0;k<120*150;k++){s.helm=k<120*40?0.5:-0.3;step(p,s);}
+const a=newState(),q=newPlay();
+startCampaign(q,a,7,3,0,0);
+for(let k=0;k<120*100;k++){step(q,a);if(q.stage===1)radioCall(q,a,1);}
+let sx=0,sy=0;for(let i=0;i<Puffs;i++)if(p.pa[i]>=0){sx+=p.px[i];sy+=p.py[i];}
+console.log(JSON.stringify([sx,sy,p.coverage,q.stage,q.heliX,q.heliY,q.zoneX,p.dropX[2],s.x]));
+"""
+Path('BuildLocal/campaign.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/campaign.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS campaign layer agree.')

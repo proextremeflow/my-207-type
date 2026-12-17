@@ -14,6 +14,7 @@
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
@@ -149,10 +150,11 @@ void AHarborController::SetupPort()
     Stage->SetRootComponent(Root);
     Root->RegisterComponent();
 
-    auto AddSun = [W](FRotator Angle, float Brightness, FLinearColor Tint)
+    auto AddSun = [W,this](FRotator Angle, float Brightness, FLinearColor Tint)
     {
         ADirectionalLight* Sun = W->SpawnActor<ADirectionalLight>();
         ULightComponent* Light = Sun->GetLightComponent();
+        Suns.Add(Light);
         Light->SetMobility(EComponentMobility::Movable);
         Sun->SetActorRotation(Angle);
         Light->SetIntensity(Brightness);
@@ -221,8 +223,11 @@ void AHarborController::BeginPlay()
     Super::BeginPlay();
     if (!IsLocalController()) return;
     SetInputMode(FInputModeGameOnly());
+    LoadSettings();
+    ConsoleCommand(FString::Printf(TEXT("scalability %d"),QualityLevel));
     SetupPort();
     Present();
+    bPerfRun=FParse::Param(FCommandLine::Get(),TEXT("PerfRun"));
 }
 
 void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
@@ -236,6 +241,16 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     Carry=0;
     ViewIndex=Preset ? 1 : 0;
     if (Preset) Harbor::embark(Sim,Preset);
+    WorldState=Harbor::World{};
+    Harbor::initWorld(WorldState,Sim);
+    bDeckWalk=false;
+    if (!bDemo) { Sim.sea=MenuWeather; Sim.seaGoal=Sim.sea; Sim.maxSea=Sim.sea; }
+    LaunchMission=0;
+    LaunchPreset=Preset;
+    bOperator=false;
+    LookPad=0.f;
+    bControlsPage=false;
+    bCalibrate=false;
     bChart=false;
     bGunner=Preset==4;
     Radio=0;
@@ -246,33 +261,184 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     RadarRange=750;
 }
 
+void AHarborController::StartMission(int32 Mission,int32 Preset)
+{
+    if (!bRegionReady) return;
+    StartAttempt(false,1);
+    Sim=Harbor::State{};
+    Harbor::startMission(Sim,Mission,Preset,MenuWeather,MenuTargets);
+    WorldState=Harbor::World{};
+    Harbor::initWorld(WorldState,Sim);
+    LaunchMission=Mission;
+    LaunchPreset=Preset;
+    bGunner=false;
+    ViewIndex=1;
+}
+
+float AHarborController::Shape(float Value,const FHarborPadAxis& Axis) const
+{
+    const float A=FMath::Abs(Value);
+    if (A<Axis.Dead) return 0.f;
+    const float K=FMath::Clamp((A-Axis.Dead)/(1.f-Axis.Dead)*Axis.Gain,0.f,1.f);
+    return (Value<0 ? -K : K)*(Axis.bInvert ? -1.f : 1.f);
+}
+
+void AHarborController::LoadSettings()
+{
+    const TCHAR* Section=TEXT("/Script/Tralowiec207.Settings");
+    GConfig->GetInt(Section,TEXT("Quality"),QualityLevel,GGameUserSettingsIni);
+    QualityLevel=FMath::Clamp(QualityLevel,0,3);
+    for (int32 I=0;I<2;++I)
+    {
+        GConfig->GetFloat(Section,*FString::Printf(TEXT("PadDead%d"),I),PadAxis[I].Dead,GGameUserSettingsIni);
+        GConfig->GetFloat(Section,*FString::Printf(TEXT("PadGain%d"),I),PadAxis[I].Gain,GGameUserSettingsIni);
+        GConfig->GetBool(Section,*FString::Printf(TEXT("PadInvert%d"),I),PadAxis[I].bInvert,GGameUserSettingsIni);
+        PadAxis[I].Dead=FMath::Clamp(PadAxis[I].Dead,0.f,.4f);
+        PadAxis[I].Gain=FMath::Clamp(PadAxis[I].Gain,.5f,2.f);
+    }
+}
+
+void AHarborController::SaveSettings() const
+{
+    const TCHAR* Section=TEXT("/Script/Tralowiec207.Settings");
+    GConfig->SetInt(Section,TEXT("Quality"),QualityLevel,GGameUserSettingsIni);
+    for (int32 I=0;I<2;++I)
+    {
+        GConfig->SetFloat(Section,*FString::Printf(TEXT("PadDead%d"),I),PadAxis[I].Dead,GGameUserSettingsIni);
+        GConfig->SetFloat(Section,*FString::Printf(TEXT("PadGain%d"),I),PadAxis[I].Gain,GGameUserSettingsIni);
+        GConfig->SetBool(Section,*FString::Printf(TEXT("PadInvert%d"),I),PadAxis[I].bInvert,GGameUserSettingsIni);
+    }
+    GConfig->Flush(false,GGameUserSettingsIni);
+}
+
+// Weather keys work in the docking basin and on a voyage. Mission 2 drives its own ramp.
+void AHarborController::HandleWeatherKeys()
+{
+    auto Pressed=[this](const FKey& Key){ return WasInputKeyJustPressed(Key); };
+    const bool bLT=IsInputKeyDown(EKeys::Gamepad_LeftTrigger), bRT=IsInputKeyDown(EKeys::Gamepad_RightTrigger);
+    const int32 Level=int32(Pressed(EKeys::Equals) || (bLT && Pressed(EKeys::Gamepad_DPad_Right)))
+                     -int32(Pressed(EKeys::Hyphen) || (bLT && Pressed(EKeys::Gamepad_DPad_Left)));
+    if (Level && Sim.rampTime<=0) Harbor::setWeather(Sim,Sim.seaGoal+Level);
+    const int32 Turn=int32(Pressed(EKeys::Period) || (bRT && Pressed(EKeys::Gamepad_DPad_Right)))
+                    -int32(Pressed(EKeys::Comma) || (bRT && Pressed(EKeys::Gamepad_DPad_Left)));
+    if (Turn) Harbor::setWind(Sim,Sim.windGoal+Turn*15*Harbor::Rad);
+    if (Pressed(EKeys::Zero)) { Sim.randomWeather=Sim.randomWeather ? 0 : 1; Sim.nextWeather=Sim.time+5; }
+    // 0.4: time of day and sea fog, same model as the browser panel.
+    const int32 Hours=int32(Pressed(EKeys::PageUp))-int32(Pressed(EKeys::PageDown));
+    if (Hours) Harbor::setClock(Sim,Sim.clock+30.0*Hours);
+    if (Pressed(EKeys::Home)) Sim.clockRun=Sim.clockRun ? 0 : 1;
+    if (Pressed(EKeys::End)) Harbor::setFog(Sim,Sim.fog>=.99 ? 0.0 : Sim.fog+.25);
+    if (Pressed(EKeys::Insert)) Sim.day=Sim.day>300 ? 196 : 355;
+}
+
+// Standard gamepad layout. Keyboard input keeps priority when both are used.
+void AHarborController::ReadGamepad(double& Traverse,bool& bFire)
+{
+    auto Pressed=[this](const FKey& Key){ return WasInputKeyJustPressed(Key); };
+    PadRaw[0]=GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
+    PadRaw[1]=GetInputAnalogKeyState(EKeys::Gamepad_RightX);
+    const float Helm=Shape(PadRaw[0],PadAxis[0]);
+    const float Look=Shape(PadRaw[1],PadAxis[1]);
+    if (Sim.phase!=Harbor::Sailing || bDemo) return;
+    if (Helm!=0.f && Sim.helm==0.0) Sim.helm=Helm;
+    const bool bLB=IsInputKeyDown(EKeys::Gamepad_LeftShoulder), bRB=IsInputKeyDown(EKeys::Gamepad_RightShoulder);
+    const bool bTriggers=IsInputKeyDown(EKeys::Gamepad_LeftTrigger) || IsInputKeyDown(EKeys::Gamepad_RightTrigger);
+    const int32 Step=int32(Pressed(EKeys::Gamepad_DPad_Up))-int32(Pressed(EKeys::Gamepad_DPad_Down));
+    if (Step) Harbor::order(Sim,bRB && !bLB ? 0 : Step,bLB && !bRB ? 0 : Step);
+    if (Pressed(EKeys::Gamepad_FaceButton_Right)) Harbor::neutral(Sim);
+    if (!Sim.voyage)
+    {
+        if (Pressed(EKeys::Gamepad_FaceButton_Bottom)) Harbor::sendLines(Sim);
+        return;
+    }
+    if (Pressed(EKeys::Gamepad_FaceButton_Left)) Harbor::toggleGear(Sim);
+    if (Pressed(EKeys::Gamepad_FaceButton_Top)) { bGunner=!bGunner; bChart=false; bOperator=false; TimeFactor=1; Magnification=1; LookDegrees=0; }
+    if (Pressed(EKeys::Gamepad_Special_Left)) bChart=!bChart;
+    if (Pressed(EKeys::Gamepad_LeftThumbstick)) Magnification=Magnification==1 ? 2 : Magnification==2 ? 4 : 1;
+    if (Pressed(EKeys::Gamepad_RightThumbstick)) { LookDegrees=0; LookPad=0.f; }
+    if (!bTriggers && Pressed(EKeys::Gamepad_DPad_Left)) { bOperator=!bOperator; bGunner=false; bChart=false; }
+    if (!bTriggers && Pressed(EKeys::Gamepad_DPad_Right)) { ViewIndex=ViewIndex==1 ? 2 : 1; bOperator=false; }
+    if (bGunner)
+    {
+        Traverse=FMath::Clamp(Traverse+Look,-1.0,1.0);
+        bFire|=IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
+        if (Pressed(EKeys::Gamepad_FaceButton_Bottom)) Harbor::shoot(Sim);
+    }
+    else LookPad=FMath::Clamp(LookPad+Look*2.f,-180.f,180.f);
+}
+
 void AHarborController::PlayerTick(float DeltaSeconds)
 {
     Super::PlayerTick(DeltaSeconds);
     if (!IsLocalController() || !Camera207) return;
+    if (bPerfRun) PerfTick(DeltaSeconds);
     auto Pressed=[this](const FKey& Key){ return WasInputKeyJustPressed(Key); };
     int32 Preset=0;
+    int32 Mission=0;
+    if (Pressed(EKeys::F8))
+    {
+        QualityLevel=(QualityLevel+1)%4;
+        ConsoleCommand(FString::Printf(TEXT("scalability %d"),QualityLevel));
+        SaveSettings();
+    }
     if (bMenu)
     {
+        const bool bShift=IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
         const FKey Locations[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven};
-        for (int32 J=0;J<7;++J) if (Pressed(Locations[J])) Preset=J+1;
+        for (int32 J=0;J<7;++J) if (Pressed(Locations[J])) { if (bShift) { Mission=6; LaunchPreset=J+1; } else Preset=J+1; }
         if (Pressed(EKeys::F)) Preset=1;
+        const FKey Missions[]={EKeys::F1,EKeys::F2,EKeys::F3,EKeys::F4,EKeys::F5,EKeys::F6};
+        for (int32 J=0;J<6;++J) if (Pressed(Missions[J])) { Mission=J+1; if (J==5) LaunchPreset=7; }
+        if (Pressed(EKeys::Gamepad_Special_Right)) Mission=FMath::Max(1,LaunchMission);
+        MenuWeather=FMath::Clamp(MenuWeather+int32(Pressed(EKeys::Equals))-int32(Pressed(EKeys::Hyphen)),0,10);
+        MenuTargets=FMath::Clamp(MenuTargets+int32(Pressed(EKeys::RightBracket))-int32(Pressed(EKeys::LeftBracket)),0,Harbor::MaxTargets);
+        if (Pressed(EKeys::C)) { bControlsPage=!bControlsPage; bCalibrate=false; }
+        if (Pressed(EKeys::F10)) { bCalibrate=!bCalibrate; bControlsPage=false; }
+        if (bCalibrate)
+        {
+            PadRaw[0]=GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
+            PadRaw[1]=GetInputAnalogKeyState(EKeys::Gamepad_RightX);
+            if (Pressed(EKeys::Tab)) CalibrateAxis=1-CalibrateAxis;
+            FHarborPadAxis& Axis=PadAxis[CalibrateAxis];
+            const float Dead=.01f*(int32(Pressed(EKeys::Right))-int32(Pressed(EKeys::Left)));
+            const float Gain=.05f*(int32(Pressed(EKeys::Up))-int32(Pressed(EKeys::Down)));
+            const bool bFlip=Pressed(EKeys::I);
+            if (Dead!=0.f || Gain!=0.f || bFlip)
+            {
+                Axis.Dead=FMath::Clamp(Axis.Dead+Dead,0.f,.4f);
+                Axis.Gain=FMath::Clamp(Axis.Gain+Gain,.5f,2.f);
+                if (bFlip) Axis.bInvert=!Axis.bInvert;
+                SaveSettings();
+            }
+        }
     }
-    if (Preset) StartAttempt(false,Preset);
+    if (Mission) StartMission(Mission,Mission==6 ? LaunchPreset : 0);
+    else if (Preset) StartAttempt(false,Preset);
     else if (Pressed(EKeys::M)) { bMenu=true; bPausedSim=false; Sim=Harbor::State{}; }
     else if (Pressed(EKeys::T)) StartAttempt(true);
-    else if (Pressed(EKeys::R) || (Pressed(EKeys::Enter) && (bMenu || Sim.phase>=Harbor::Berth))) StartAttempt(false,Sim.voyage);
+    else if (!bMenu && (Pressed(EKeys::R) || (bPausedSim && Pressed(EKeys::Gamepad_FaceButton_Top)) ||
+             (Sim.phase>=Harbor::Berth && Pressed(EKeys::Gamepad_FaceButton_Bottom)) || (Pressed(EKeys::Enter) && Sim.phase>=Harbor::Berth)))
+    {
+        if (LaunchMission) StartMission(LaunchMission,LaunchPreset);
+        else StartAttempt(false,Sim.voyage);
+    }
+    else if (bMenu && (Pressed(EKeys::R) || Pressed(EKeys::Enter))) StartAttempt(false,0);
     else if (bMenu && Pressed(EKeys::N)) bWind=!bWind;
-    else if (!bMenu && Sim.phase<Harbor::Berth && Pressed(EKeys::P)) bPausedSim=!bPausedSim;
+    else if (!bMenu && Sim.phase<Harbor::Berth && (Pressed(EKeys::P) || Pressed(EKeys::Gamepad_Special_Right) ||
+             (bPausedSim && Pressed(EKeys::Gamepad_FaceButton_Right)))) bPausedSim=!bPausedSim;
+    if (!bMenu && Pressed(EKeys::Nine)) bClean=!bClean;
+    if (!bMenu && !bPausedSim && Sim.phase==Harbor::Sailing) HandleWeatherKeys();
     if (!bMenu && !bPausedSim && Pressed(EKeys::V))
     {
         if (Sim.voyage)
         {
             if (!bGunner && !bChart) ViewIndex=ViewIndex==1 ? 2 : 1;
             LookDegrees=0;
+            LookPad=0.f;
             Magnification=1;
             bGunner=false;
             bChart=false;
+            bOperator=false;
         }
         else ViewIndex=(ViewIndex+1)%3;
     }
@@ -286,8 +452,13 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             if (Pressed(EKeys::F)) Magnification=Magnification==1 ? 2 : Magnification==2 ? 4 : 1;
             if (Pressed(EKeys::Y)) { LookDegrees=0; Magnification=1; }
         }
+        if (Pressed(EKeys::N)) Harbor::toggleGear(Sim);
+        if (Pressed(EKeys::Seven)) { bDeckWalk=!bDeckWalk; DeckX=-12; DeckY=0; DeckYaw=0; bGunner=false; bOperator=false; bChart=false; Magnification=1; }
+        if (bDeckWalk && Pressed(EKeys::Y)) DeckYaw=0;
+        if (Pressed(EKeys::Eight)) { bOperator=!bOperator; bGunner=false; bChart=false; LookDegrees=0; }
         if (Pressed(EKeys::G))
         {
+            bOperator=false;
             bGunner=!bGunner;
             bChart=false;
             TimeFactor=1;
@@ -304,25 +475,30 @@ void AHarborController::PlayerTick(float DeltaSeconds)
     {
         if (!bDemo && Sim.phase==Harbor::Sailing)
         {
-            const int32 Both=int32(Pressed(EKeys::W))-int32(Pressed(EKeys::S));
+            // In the deck walk W/S/A/D move the camera; engines stay on Q/Z/E/C and the gamepad.
+            const bool bKeysToShip=!(Sim.voyage && bDeckWalk);
+            const int32 Both=bKeysToShip ? int32(Pressed(EKeys::W))-int32(Pressed(EKeys::S)) : 0;
             Harbor::order(Sim,Both+int32(Pressed(EKeys::Q))-int32(Pressed(EKeys::Z)),
                          Both+int32(Pressed(EKeys::E))-int32(Pressed(EKeys::C)));
             if (Pressed(EKeys::X)) Harbor::neutral(Sim);
             const bool bArrows=!Sim.voyage || !bGunner;
-            Sim.helm=int32(IsInputKeyDown(EKeys::D) || (bArrows && IsInputKeyDown(EKeys::Right)))-
-                     int32(IsInputKeyDown(EKeys::A) || (bArrows && IsInputKeyDown(EKeys::Left)));
+            if (bKeysToShip)
+                Sim.helm=int32(IsInputKeyDown(EKeys::D) || (bArrows && IsInputKeyDown(EKeys::Right)))-
+                         int32(IsInputKeyDown(EKeys::A) || (bArrows && IsInputKeyDown(EKeys::Left)));
+            else DeckStep(DeltaSeconds);
             if (!Sim.voyage && Pressed(EKeys::SpaceBar)) Harbor::sendLines(Sim);
         }
         const bool bAim=Sim.voyage && bGunner && !bChart;
-        const int32 Traverse=bAim ? int32(IsInputKeyDown(EKeys::Right) || IsInputKeyDown(EKeys::L))
-                                   -int32(IsInputKeyDown(EKeys::Left) || IsInputKeyDown(EKeys::J)) : 0;
-        const bool bFire=bAim && (IsInputKeyDown(EKeys::SpaceBar) || IsInputKeyDown(EKeys::LeftMouseButton));
+        double Traverse=bAim ? int32(IsInputKeyDown(EKeys::Right) || IsInputKeyDown(EKeys::L))
+                              -int32(IsInputKeyDown(EKeys::Left) || IsInputKeyDown(EKeys::J)) : 0;
+        bool bFire=bAim && (IsInputKeyDown(EKeys::SpaceBar) || IsInputKeyDown(EKeys::LeftMouseButton));
+        ReadGamepad(Traverse,bFire);
         if (bAim && (Pressed(EKeys::SpaceBar) || Pressed(EKeys::LeftMouseButton))) Harbor::shoot(Sim);
         Carry+=FMath::Min(0.25, double(DeltaSeconds))*TimeFactor;
         while (Carry>=Harbor::Dt)
         {
             if (bDemo) Harbor::demoInput(Sim);
-            if (Sim.voyage) Harbor::voyageTick(Sim,Region,Traverse,bFire);
+            if (Sim.voyage) { Harbor::voyageTick(Sim,Region,Traverse,bFire); Harbor::worldTick(WorldState,Sim,Region); }
             else Harbor::tick(Sim);
             Carry-=Harbor::Dt;
         }
@@ -334,7 +510,9 @@ void AHarborController::Present()
 {
     const FVector Origin(Sim.x,Sim.y,0);
     const FRotator Heading(0,Sim.yaw/Harbor::Rad,0);
-    Vessel->SetActorLocationAndRotation(Cm(Origin),Heading);
+    // Display motion only: heave, pitch (bow up) and roll (starboard down) from the shared model.
+    Vessel->SetActorLocationAndRotation(Cm(Origin+FVector(0,0,Sim.heave)),
+        FRotator(Sim.pitch/Harbor::Rad,Sim.yaw/Harbor::Rad,Sim.roll/Harbor::Rad));
     Stage->SetActorHiddenInGame(Sim.voyage!=0);
     if (Terrain) Terrain->SetActorHiddenInGame(Sim.voyage==0);
     Mount->SetRelativeRotation(FRotator(0,Sim.aim/Harbor::Rad,0));

@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/HUD.h"
-#include "HarborSim.h"
+#include "WorldSim.h"
 #include "HarborGame.generated.h"
 
 class ACameraActor;
@@ -12,6 +12,18 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInterface;
 class UProceduralMeshComponent;
+class ULightComponent;
+class UExponentialHeightFogComponent;
+class UPointLightComponent;
+class UInstancedStaticMeshComponent;
+
+// Gamepad axis calibration, stored in GameUserSettings.ini.
+struct FHarborPadAxis
+{
+    float Dead = .12f;
+    float Gain = 1.f;
+    bool bInvert = false;
+};
 
 UCLASS()
 class TRALOWIEC207_API AHarborGameMode : public AGameModeBase
@@ -47,7 +59,66 @@ public:
     int32 Radio = 0;
     int32 RadarRange = 750;
     double RadioUntil = -1;
+    // 0.3: missions, weather, sweep gear, cameras and settings.
+    bool bOperator = false;
+    bool bClean = false;
+    bool bControlsPage = false;
+    bool bCalibrate = false;
+    int32 CalibrateAxis = 0;
+    int32 QualityLevel = 2;
+    int32 MenuWeather = 0;
+    int32 MenuTargets = 4;
+    int32 LaunchMission = 0;
+    int32 LaunchPreset = 0;
+    float LookPad = 0.f;
+    FHarborPadAxis PadAxis[2];
+    float PadRaw[2] = {0.f,0.f};
+    float Shape(float Value,const FHarborPadAxis& Axis) const;
+    // 0.5: systemic world (seabirds, civilian traffic) shared with the browser, and the deck walk.
+    Harbor::World WorldState;
+    bool bDeckWalk = false;
+    double DeckX = -12.0;
+    double DeckY = 0.0;
+    double DeckYaw = 0.0;
+    // 0.4: scripted performance run started with -PerfRun. See Docs/NativeBuild.md.
+    bool bPerfRun = false;
+    int32 PerfStage = -1;
+    double PerfClock = 0.0;
+    bool bPerfShot = false;
+    TArray<float> PerfFrames;
+    FString PerfReport;
 private:
+    void PerfTick(float DeltaSeconds);
+    void BuildWorld();
+    void PresentWorld();
+    void DeckStep(float DeltaSeconds);
+    void PerfStart(int32 Index);
+    void PerfFinish();
+    void LoadSettings();
+    void SaveSettings() const;
+    void StartMission(int32 Mission,int32 Preset);
+    void HandleWeatherKeys();
+    void ReadGamepad(double& Traverse,bool& bFire);
+    void BuildWeather();
+    void PresentWeather();
+    void PresentGear();
+    uint32 ShownClear = 0;
+    double BlastTime = -100;
+    FVector BlastAt = FVector::ZeroVector;
+    TArray<FVector> SeaPoints;
+    TArray<FVector> SeaNormals;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> SeaGrid;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> SeaFlat;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TrainingTargets;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GearParts;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Blast;
+    UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> FogLayer;
+    UPROPERTY() TArray<TObjectPtr<ULightComponent>> Suns;
+    UPROPERTY() TObjectPtr<UPointLightComponent> Lighthouse;
+    UPROPERTY() TObjectPtr<UPointLightComponent> MillBeacon;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Birds;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CivilParts;
+    UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> CivilLights;
     double Carry = 0.0;
     UPROPERTY() TObjectPtr<UStaticMesh> UnitBox;
     UPROPERTY() TObjectPtr<UMaterialInterface> BasePaint;
@@ -79,4 +150,5 @@ public:
     virtual void DrawHUD() override;
 private:
     void DrawVoyage(const AHarborController& PC);
+    void DrawPanels(const AHarborController& PC);
 };
