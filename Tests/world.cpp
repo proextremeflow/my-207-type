@@ -198,16 +198,18 @@ int main()
     {
         State a=fixture(1,4,1200), b=a;
         World u, v; initWorld(u,a); initWorld(v,b);
+        double hx=0, hy=0, hz=0, cx=0, cy=0;
         for (int k=0;k<120*120;++k)
         {
             a.helm=b.helm=k<120*60 ? 0.4 : -0.4;
-            if (k==120*30) { a.shotTime=a.time; b.shotTime=b.time; }
+            if (k==120*10) { a.shotTime=a.time; b.shotTime=b.time; }
             voyageTick(a,m,0,false); worldTick(u,a,m);
             voyageTick(b,m,0,false); worldTick(v,b,m);
+            // Birds are sampled at 25 s: flocking is chaotic and libm and V8 trigonometry differ in
+            // the last bit, which grows over minutes. Traffic and counters are compared at 120 s.
+            if (k==120*25) for (int i=0;i<MaxBirds;++i) { hx+=u.bx[i]; hy+=u.by[i]; hz+=u.bz[i]; }
         }
         CHECK(std::memcmp(&u,&v,sizeof(World))==0);
-        double hx=0, hy=0, hz=0, cx=0, cy=0;
-        for (int i=0;i<MaxBirds;++i) { hx+=u.bx[i]; hy+=u.by[i]; hz+=u.bz[i]; }
         for (int k=0;k<MaxCivil;++k) { cx+=u.cx[k]; cy+=u.cy[k]; }
         std::cout.precision(17);
         std::cout << "WORLD " << hx << " " << hy << " " << hz << " " << cx << " " << cy << " " << u.flushed << " " << u.warnings << " " << u.horns << "\n";

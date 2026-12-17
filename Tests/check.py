@@ -121,20 +121,20 @@ test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadC
 const a=newState();
 embark(a,1);setWeather(a,4);a.sea=a.seaGoal;a.maxSea=a.sea;setClock(a,1200);
 const u=newWorld();initWorld(u,a);
+let hx=0,hy=0,hz=0,cx=0,cy=0;
 for(let k=0;k<120*120;k++){
     a.helm=k<120*60?0.4:-0.4;
-    if(k===120*30)a.shotTime=a.time;
+    if(k===120*10)a.shotTime=a.time;
     voyageTick(a,m,0,false);worldTick(u,a,m);
+    if(k===120*25)for(let i=0;i<MaxBirds;i++){hx+=u.bx[i];hy+=u.by[i];hz+=u.bz[i];}
 }
-let hx=0,hy=0,hz=0,cx=0,cy=0;
-for(let i=0;i<MaxBirds;i++){hx+=u.bx[i];hy+=u.by[i];hz+=u.bz[i];}
 for(let k=0;k<MaxCivil;k++){cx+=u.cx[k];cy+=u.cy[k];}
 console.log(JSON.stringify([hx,hy,hz,cx,cy,u.flushed,u.warnings,u.horns]));
 """
 Path('BuildLocal/world.js').write_text(test,encoding='utf-8')
 actual=json.loads(run('node','BuildLocal/world.js'))
-# Flocking is chaotic: last-bit differences between libm and V8 trigonometry grow over two minutes.
-# Bird sums must agree to 1e-7 relative, traffic and event counters exactly.
+# Flocking is chaotic: last-bit differences between libm and V8 trigonometry grow over minutes.
+# Bird sums are taken at 25 s and must agree to 1e-7 relative; traffic and counters at 120 s exactly.
 assert len(actual)==len(expected),(actual,expected)
 assert all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual[:3],expected[:3])),(actual,expected)
 assert all(abs(a-b)<1e-6 for a,b in zip(actual[3:],expected[3:])),(actual,expected)
