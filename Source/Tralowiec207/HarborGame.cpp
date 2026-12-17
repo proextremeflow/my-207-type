@@ -15,6 +15,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "HAL/PlatformMisc.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
@@ -224,7 +227,8 @@ void AHarborController::BeginPlay()
     if (!IsLocalController()) return;
     SetInputMode(FInputModeGameOnly());
     LoadSettings();
-    ConsoleCommand(FString::Printf(TEXT("scalability %d"),QualityLevel));
+    ApplyQuality();
+    SelectProfile(ProfileIndex);
     SetupPort();
     Present();
     bPerfRun=FParse::Param(FCommandLine::Get(),TEXT("PerfRun"));
@@ -234,6 +238,19 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
 {
     if (Preset && !bRegionReady) return;
     Sim=Harbor::State{};
+    Campaign=Harbor::Play{};
+    CampaignId=0;
+    bHaveCheckpoint=false;
+    bCampaignMenu=false;
+    bAbout=false;
+    bClean=false;
+    NextAutoSave=60;
+    NextGull=0;
+    NextGlint=0;
+    SaveNotice.Reset();
+    BeachUpdate=-1;
+    ShownClear=0;
+    BlastTime=-100;
     bPausedSim=false;
     bMenu=false;
     bDemo=bShowDemo;
@@ -286,7 +303,10 @@ float AHarborController::Shape(float Value,const FHarborPadAxis& Axis) const
 void AHarborController::LoadSettings()
 {
     const TCHAR* Section=TEXT("/Script/Tralowiec207.Settings");
-    GConfig->GetInt(Section,TEXT("Quality"),QualityLevel,GGameUserSettingsIni);
+    bAutoQuality=!GConfig->GetInt(Section,TEXT("Quality"),QualityLevel,GGameUserSettingsIni);
+    GConfig->GetBool(Section,TEXT("AutoQuality"),bAutoQuality,GGameUserSettingsIni);
+    GConfig->GetInt(Section,TEXT("PlayerIndex"),ProfileIndex,GGameUserSettingsIni);
+    GConfig->GetBool(Section,TEXT("EnglishVTS"),bEnglishRadio,GGameUserSettingsIni);
     QualityLevel=FMath::Clamp(QualityLevel,0,3);
     for (int32 I=0;I<2;++I)
     {
@@ -302,6 +322,9 @@ void AHarborController::SaveSettings() const
 {
     const TCHAR* Section=TEXT("/Script/Tralowiec207.Settings");
     GConfig->SetInt(Section,TEXT("Quality"),QualityLevel,GGameUserSettingsIni);
+    GConfig->SetBool(Section,TEXT("AutoQuality"),bAutoQuality,GGameUserSettingsIni);
+    GConfig->SetInt(Section,TEXT("PlayerIndex"),ProfileIndex,GGameUserSettingsIni);
+    GConfig->SetBool(Section,TEXT("EnglishVTS"),bEnglishRadio,GGameUserSettingsIni);
     for (int32 I=0;I<2;++I)
     {
         GConfig->SetFloat(Section,*FString::Printf(TEXT("PadDead%d"),I),PadAxis[I].Dead,GGameUserSettingsIni);
@@ -328,7 +351,7 @@ void AHarborController::HandleWeatherKeys()
     if (Hours) Harbor::setClock(Sim,Sim.clock+30.0*Hours);
     if (Pressed(EKeys::Home)) Sim.clockRun=Sim.clockRun ? 0 : 1;
     if (Pressed(EKeys::End)) Harbor::setFog(Sim,Sim.fog>=.99 ? 0.0 : Sim.fog+.25);
-    if (Pressed(EKeys::Insert)) Sim.day=Sim.day>300 ? 196 : 355;
+    if (Pressed(EKeys::Insert)) Harbor::setSeason(Sim,(Harbor::seasonOf(Sim)+1)%4);
 }
 
 // Standard gamepad layout. Keyboard input keeps priority when both are used.
@@ -351,12 +374,16 @@ void AHarborController::ReadGamepad(double& Traverse,bool& bFire)
         if (Pressed(EKeys::Gamepad_FaceButton_Bottom)) Harbor::sendLines(Sim);
         return;
     }
-    if (Pressed(EKeys::Gamepad_FaceButton_Left)) Harbor::toggleGear(Sim);
-    if (Pressed(EKeys::Gamepad_FaceButton_Top)) { bGunner=!bGunner; bChart=false; bOperator=false; TimeFactor=1; Magnification=1; LookDegrees=0; }
+    if (Pressed(EKeys::Gamepad_FaceButton_Left))
+    {
+        if (Sim.mission==7) Harbor::dropObject(Campaign,Sim);
+        else Harbor::toggleGear(Sim);
+    }
+    if (!Sim.coastalMode && Pressed(EKeys::Gamepad_FaceButton_Top)) { bGunner=!bGunner; bChart=false; bOperator=false; TimeFactor=1; Magnification=1; LookDegrees=0; }
     if (Pressed(EKeys::Gamepad_Special_Left)) bChart=!bChart;
     if (Pressed(EKeys::Gamepad_LeftThumbstick)) Magnification=Magnification==1 ? 2 : Magnification==2 ? 4 : 1;
     if (Pressed(EKeys::Gamepad_RightThumbstick)) { LookDegrees=0; LookPad=0.f; }
-    if (!bTriggers && Pressed(EKeys::Gamepad_DPad_Left)) { bOperator=!bOperator; bGunner=false; bChart=false; }
+    if (!Sim.coastalMode && !bTriggers && Pressed(EKeys::Gamepad_DPad_Left)) { bOperator=!bOperator; bGunner=false; bChart=false; }
     if (!bTriggers && Pressed(EKeys::Gamepad_DPad_Right)) { ViewIndex=ViewIndex==1 ? 2 : 1; bOperator=false; }
     if (bGunner)
     {
@@ -373,12 +400,59 @@ void AHarborController::PlayerTick(float DeltaSeconds)
     if (!IsLocalController() || !Camera207) return;
     if (bPerfRun) PerfTick(DeltaSeconds);
     auto Pressed=[this](const FKey& Key){ return WasInputKeyJustPressed(Key); };
+    if (bPhoto || (Sim.coastalMode && !bPausedSim && Sim.phase==Harbor::Sailing && Pressed(EKeys::J)))
+    {
+        PhotoStep(DeltaSeconds);
+        return;
+    }
+    if (bMenu && bAbout)
+    {
+        if (Pressed(EKeys::O) || Pressed(EKeys::M) || Pressed(EKeys::Enter) || Pressed(EKeys::Escape)) bAbout=false;
+        return;
+    }
+    if (bMenu && bCampaignMenu)
+    {
+        if (Pressed(EKeys::M) || Pressed(EKeys::A) || Pressed(EKeys::Escape)) bCampaignMenu=false;
+        const int32 Step=int32(Pressed(EKeys::Down))-int32(Pressed(EKeys::Up));
+        SelectedCampaign=1+(SelectedCampaign-1+Step+Harbor::Missions)%Harbor::Missions;
+        if (Pressed(EKeys::Enter)) { StartCampaign(SelectedCampaign); Present(); }
+        return;
+    }
+    if (bMenu && (bControlsPage || bCalibrate) && Pressed(EKeys::Escape))
+    {
+        bControlsPage=bCalibrate=false;
+        return;
+    }
+    if (bMenu && !bControlsPage && !bCalibrate)
+    {
+        if (Pressed(EKeys::O)) { bAbout=true; return; }
+        if (Pressed(EKeys::A)) { bCampaignMenu=true; return; }
+        if (Pressed(EKeys::Tab)) SelectProfile(ProfileIndex%3+1);
+        if (Pressed(EKeys::L) || Pressed(EKeys::U))
+        {
+            LoadVoyage(Pressed(EKeys::U)); Present(); return;
+        }
+        if (Pressed(EKeys::P) || Pressed(EKeys::H))
+        {
+            StartCampaign(Pressed(EKeys::P) ? Harbor::Postcard : Harbor::NightReturn);
+            Present(); return;
+        }
+        if (Pressed(EKeys::Escape)) { FPlatformMisc::RequestExit(false); return; }
+    }
+    if (!bMenu && !bDemo && Sim.phase<Harbor::Berth)
+    {
+        if (Pressed(EKeys::F9)) SaveVoyage(false);
+        if (Sim.coastalMode && Pressed(EKeys::L)) { bEnglishRadio=!bEnglishRadio; SaveSettings(); }
+    }
+    if (!SaveNotice.IsEmpty() && !bMenu && Sim.time>NoticeUntil) SaveNotice.Reset();
     int32 Preset=0;
     int32 Mission=0;
     if (Pressed(EKeys::F8))
     {
-        QualityLevel=(QualityLevel+1)%4;
-        ConsoleCommand(FString::Printf(TEXT("scalability %d"),QualityLevel));
+        const bool bWasAuto=bAutoQuality;
+        bAutoQuality=!bWasAuto && QualityLevel==3;
+        QualityLevel=bWasAuto ? 0 : (QualityLevel+1)%4;
+        ApplyQuality();
         SaveSettings();
     }
     if (bMenu)
@@ -389,7 +463,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
         if (Pressed(EKeys::F)) Preset=1;
         const FKey Missions[]={EKeys::F1,EKeys::F2,EKeys::F3,EKeys::F4,EKeys::F5,EKeys::F6};
         for (int32 J=0;J<6;++J) if (Pressed(Missions[J])) { Mission=J+1; if (J==5) LaunchPreset=7; }
-        if (Pressed(EKeys::Gamepad_Special_Right)) Mission=FMath::Max(1,LaunchMission);
+        if (Pressed(EKeys::Gamepad_Special_Right)) { Mission=FMath::Max(1,LaunchMission); if (Mission==6 && !LaunchPreset) LaunchPreset=7; }
         MenuWeather=FMath::Clamp(MenuWeather+int32(Pressed(EKeys::Equals))-int32(Pressed(EKeys::Hyphen)),0,10);
         MenuTargets=FMath::Clamp(MenuTargets+int32(Pressed(EKeys::RightBracket))-int32(Pressed(EKeys::LeftBracket)),0,Harbor::MaxTargets);
         if (Pressed(EKeys::C)) { bControlsPage=!bControlsPage; bCalibrate=false; }
@@ -414,12 +488,18 @@ void AHarborController::PlayerTick(float DeltaSeconds)
     }
     if (Mission) StartMission(Mission,Mission==6 ? LaunchPreset : 0);
     else if (Preset) StartAttempt(false,Preset);
-    else if (Pressed(EKeys::M)) { bMenu=true; bPausedSim=false; Sim=Harbor::State{}; }
+    else if (Pressed(EKeys::M))
+    {
+        if (!bMenu && !bDemo && Sim.phase<Harbor::Berth) SaveVoyage(true);
+        bMenu=true; bPausedSim=false; bControlsPage=bCalibrate=false; Sim=Harbor::State{};
+        CampaignId=0;
+    }
     else if (Pressed(EKeys::T)) StartAttempt(true);
     else if (!bMenu && (Pressed(EKeys::R) || (bPausedSim && Pressed(EKeys::Gamepad_FaceButton_Top)) ||
              (Sim.phase>=Harbor::Berth && Pressed(EKeys::Gamepad_FaceButton_Bottom)) || (Pressed(EKeys::Enter) && Sim.phase>=Harbor::Berth)))
     {
-        if (LaunchMission) StartMission(LaunchMission,LaunchPreset);
+        if (CampaignId) StartCampaign(CampaignId);
+        else if (LaunchMission) StartMission(LaunchMission,LaunchPreset);
         else StartAttempt(false,Sim.voyage);
     }
     else if (bMenu && (Pressed(EKeys::R) || Pressed(EKeys::Enter))) StartAttempt(false,0);
@@ -452,11 +532,28 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             if (Pressed(EKeys::F)) Magnification=Magnification==1 ? 2 : Magnification==2 ? 4 : 1;
             if (Pressed(EKeys::Y)) { LookDegrees=0; Magnification=1; }
         }
-        if (Pressed(EKeys::N)) Harbor::toggleGear(Sim);
+        if (Pressed(EKeys::N))
+        {
+            if (Sim.mission==7) Harbor::dropObject(Campaign,Sim);
+            else Harbor::toggleGear(Sim);
+        }
+        if (Sim.gearType==1)
+        {
+            const int32 Step=int32(Pressed(EKeys::RightBracket))-int32(Pressed(EKeys::LeftBracket));
+            if (Step) Harbor::setPower(Sim,Sim.power+Step);
+        }
+        if (Sim.gearType==2 && Pressed(EKeys::RightBracket)) Harbor::pulse(Sim);
+        if (Sim.mission==9 && Pressed(EKeys::Four)) Campaign.smokeOn=Campaign.smokeOn ? 0 : 1;
+        if (Sim.mission==8 && Campaign.stage==1)
+        {
+            if (Pressed(EKeys::One)) Harbor::radioCall(Campaign,Sim,1);
+            if (Pressed(EKeys::Two)) Harbor::radioCall(Campaign,Sim,2);
+            if (Pressed(EKeys::Three)) Harbor::radioCall(Campaign,Sim,3);
+        }
         if (Pressed(EKeys::Seven)) { bDeckWalk=!bDeckWalk; DeckX=-12; DeckY=0; DeckYaw=0; bGunner=false; bOperator=false; bChart=false; Magnification=1; }
         if (bDeckWalk && Pressed(EKeys::Y)) DeckYaw=0;
-        if (Pressed(EKeys::Eight)) { bOperator=!bOperator; bGunner=false; bChart=false; LookDegrees=0; }
-        if (Pressed(EKeys::G))
+        if (!Sim.coastalMode && Pressed(EKeys::Eight)) { bOperator=!bOperator; bGunner=false; bChart=false; LookDegrees=0; }
+        if (!Sim.coastalMode && Pressed(EKeys::G))
         {
             bOperator=false;
             bGunner=!bGunner;
@@ -495,13 +592,23 @@ void AHarborController::PlayerTick(float DeltaSeconds)
         ReadGamepad(Traverse,bFire);
         if (bAim && (Pressed(EKeys::SpaceBar) || Pressed(EKeys::LeftMouseButton))) Harbor::shoot(Sim);
         Carry+=FMath::Min(0.25, double(DeltaSeconds))*TimeFactor;
-        while (Carry>=Harbor::Dt)
+        while (Carry>=Harbor::Dt && Sim.phase<Harbor::Berth)
         {
             if (bDemo) Harbor::demoInput(Sim);
-            if (Sim.voyage) { Harbor::voyageTick(Sim,Region,Traverse,bFire); Harbor::worldTick(WorldState,Sim,Region); }
+            if (Sim.voyage)
+            {
+                Harbor::voyageTick(Sim,Region,Traverse,bFire);
+                Harbor::worldTick(WorldState,Sim,Region);
+                if (CampaignId) CampaignStep();
+            }
             else Harbor::tick(Sim);
             Carry-=Harbor::Dt;
         }
+    }
+    if (!bMenu && !bDemo && !bPerfRun && Sim.phase<Harbor::Berth && Sim.time>=NextAutoSave)
+    {
+        SaveVoyage(true);
+        NextAutoSave=Sim.time+60;
     }
     Present();
 }
@@ -516,7 +623,22 @@ void AHarborController::Present()
     Stage->SetActorHiddenInGame(Sim.voyage!=0);
     if (Terrain) Terrain->SetActorHiddenInGame(Sim.voyage==0);
     Mount->SetRelativeRotation(FRotator(0,Sim.aim/Harbor::Rad,0));
-    if (Sim.voyage) { PresentVoyage(); return; }
+    if (Sim.voyage) { PresentVoyage(); CoastalAudio(); return; }
+    CoastalAudio();
+    if (Suns.Num()>=2)
+    {
+        Suns[0]->SetWorldRotation(FRotator(-46,133,0));
+        Suns[0]->SetIntensity(4.3f);
+        Suns[0]->SetLightColor(FLinearColor(1.f,.906f,.778f));
+        Suns[1]->SetIntensity(1.85f);
+        Suns[1]->SetLightColor(FLinearColor(.62f,.80f,1.f));
+    }
+    if (FogLayer)
+    {
+        FogLayer->SetFogDensity(.003f);
+        FogLayer->SetStartDistance(9000.f);
+        FogLayer->SetFogInscatteringColor(FLinearColor(.45f,.6f,.75f));
+    }
     Camera207->GetCameraComponent()->SetFieldOfView(67.f);
     for (int32 I=0; I<2; ++I)
     {

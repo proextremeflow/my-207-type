@@ -1,12 +1,34 @@
-# Świna · projekt 207P
+# TRAŁOWIEC: ŚWINOUJŚCIE — NOWA GENERACJA
 
-Gra w Unreal Engine 5.6 i C++ oraz grywalna wersja offline w przeglądarce. Okrętem wzorowanym na ORP „Gardno” (631) można przepłynąć od strony Zatoki Pomorskiej przez Świnoujście do północnego skraju Zalewu Szczecińskiego. Na osobnym akwenie są trzy tarcze. W misji portowej cumownicy wybierają liny po podejściu prawą burtą do fikcyjnego nabrzeża.
+**MINESWEEPER: ŚWINOUJŚCIE — NEXT GENERATION**
 
-Wersja 0.3 dodaje pogodę w skali 0–10, fikcyjne trałowanie z celami ćwiczebnymi, pięć misji z piaskownicą i obsługę gamepada. [Opis zmian](CHANGELOG.md).
+Szymon Kowalczyk · HAURATRONS · Unreal Engine 5.6 · PC
 
-![Rejs ku plaży w Świnoujściu, widok z rufy](Docs/Swina.jpg)
+> Niezależna gra morska inspirowana Świnoujściem i jego tradycjami. Przedstawione jednostki, wyposażenie, wnętrza i scenariusze są autorskimi interpretacjami. Gra nie jest oficjalnym produktem Marynarki Wojennej RP ani Miasta Świnoujście
 
-*Zrzut wersji przeglądarkowej, start 5. Dostępne są również [widok ze sterówki](Docs/Sterowka.jpg) i [model z Blendera](Docs/Gardno.jpg). Silnik UE korzysta z osobnych materiałów, wody i interfejsu. [Opis terenu, źródeł i uproszczeń](Docs/Swina.md).*
+![Ekran tytułowy w Chromium](Docs/Menu-NG.jpg)
+
+**Stan 1.0.0-rc.ng1 z 17 grudnia 2026 r.** Działają i przeszły próby model C++ oraz grywalna wersja przeglądarkowa. Warstwa UE, paczka MY207.exe, instalator z grą i wydajność na PC wymagają sprawdzenia na Windowsie. [Audyt i wyniki](Docs/CODEX_HANDOFF.md) · [Procedura Win64](Docs/NativeBuild.md) · [Historia zmian](CHANGELOG.md)
+
+## Dwa nowe rejsy
+
+W **Pocztówce ze Świnoujścia** okręt czeka przy plaży. Można dopłynąć do miasta, zmienić porę roku, rozglądać się przez lornetkę lub zatrzymać chwilę na zdjęciu. Kontakt z brzegiem przenosi okręt na bezpieczną wodę. Brak limitu czasu i obowiązkowych ćwiczeń.
+
+W **Powrocie do Świnoujścia** rejs zaczyna się o 23.00. Cztery punkty prowadzą od zatoki ku światłom miasta. Fikcyjny VTS wyświetla po polsku lub angielsku informacje o warunkach i ruchu. Podczas rejsu J włącza aparat, L przełącza język komunikatów.
+
+| [Pocztówka i aparat](Docs/TOURISM_MODE.md) | [Noc, ruch cywilny i radio](Docs/CIVILIAN_TRAFFIC.md) |
+| --- | --- |
+| ![Plaża widziana z wody](Docs/Pocztowka-NG.jpg) | ![Powrót o 23.00](Docs/Powrot-NG.jpg) |
+
+Wszystkie powyższe obrazy to zrzuty z WebGL. Można wygenerować plik offline poleceniem `python Tools/build_preview.py` i otworzyć `BuildLocal/Swina207.html` w przeglądarce z obsługą WebGL. Wygenerowany plik zawiera model, mapę i interfejs. [Dalsze instrukcje i testy](#wersja-przeglądarkowa-i-testy)
+
+## Projekt
+
+- [Wizja i zasady gry](Docs/PRODUCT_VISION.md) · [Fikcyjna modernizacja i modułowe wnętrza](Docs/NEXT_GENERATION.md)
+- [Panorama miasta](Docs/SWINOUJSCIE_LANDMARKS.md) · [Środowisko, mewy i wydajność](Docs/ENVIRONMENT_DESIGN.md) · [Pory roku](Docs/SEASONS.md)
+- [Bielik i przyszła misja](Docs/BIELIK.md) · [Zakres wydania i 2027](Docs/ROADMAP_2027.md) · [Źródła, licencje i podziękowania](Docs/SOURCES.md)
+
+Zachowano rejs od Zatoki Pomorskiej przez Świnoujście do północnego skraju Zalewu Szczecińskiego, ćwiczenia, osobny basen cumowniczy, kampanię i ustawienia sterowania. Mapa stanowi artystyczną interpretację krajobrazu. Służy wyłącznie do gry.
 
 [OpenFreeMap](https://openfreemap.org/) © [OpenMapTiles](https://openmaptiles.org/) Data from [OpenStreetMap](https://www.openstreetmap.org/copyright). © OpenStreetMap contributors, ODbL 1.0. Symulacja jest przeznaczona wyłącznie do gry.
 
@@ -17,7 +39,7 @@ Wersja 0.3 dodaje pogodę w skali 0–10, fikcyjne trałowanie z celami ćwiczeb
 3. **1** rozpoczyna rejs przy Stawie Młyny. **T** uruchamia pokaz cumowania. **Enter** rozpoczyna własną próbę cumowania. **V** zmienia kamerę. W edytorze trzeba wybrać Play i kliknąć okno gry. Port powstaje w trakcie rozgrywki na mapie silnika `/Engine/Maps/Entry`, więc pusty widok przed Play jest spodziewany.
 
 ```powershell
-git clone https://github.com/proextremeflow/my-207-type.git
+git clone --branch codex/next-generation https://github.com/proextremeflow/my-207-type.git
 cd my-207-type
 code .
 .\Start.cmd
@@ -30,7 +52,11 @@ Alternatywnie skrypt PowerShell przyjmuje ścieżkę silnika oraz przełączniki
 .\Uruchom.ps1 -UE 'D:\Epic Games\UE_5.6' -Editor
 ```
 
-**Stan 0.3.** Model C++, zgodność C++ z JavaScriptem i wersja w Chromium przechodzą wszystkie testy. Wyniki 0.2 (pokaz 43,38 s i 88 pkt, rejs, `trials.csv`) pozostały bez zmian. Projekt UE nadal czeka na pierwszą kompilację i próbę Play na stanowisku z silnikiem. Kod 0.3 dla UE nie był jeszcze kompilowany. [Raport testów 0.3](Docs/TestReport-0.3.md), [instrukcja na pierwszą sesję z Codexem](Docs/Start-Codex.md).
+W menu UE przewidziano także P dla pocztówki, H dla nocnego rejsu, A dla kampanii, Tab do zmiany profilu, O dla informacji o grze oraz F8 do wyboru jakości. [Pełna instalacja i sterowanie](Docs/Install-Windows.md)
+
+## Historia prototypu
+
+Starsze raporty i obrazy poniżej dotyczą kolejnych etapów rozwoju. Stan bieżącej wersji zawiera [raport NG](Docs/CODEX_HANDOFF.md).
 
 ## Wersja 0.5: żywy świat wokół okrętu
 
@@ -51,7 +77,7 @@ Alternatywnie skrypt PowerShell przyjmuje ścieżkę silnika oraz przełączniki
 
 *Zrzuty z wersji przeglądarkowej, nie z UE: [noc](Docs/Noc.jpg), [mgła morska](Docs/Mgla.jpg), [spacer po pokładzie](Docs/Poklad.jpg), [profile sterowania](Docs/Profile.jpg).*
 
-- **Pora dnia 00:00–23:59** w panelu Pogoda (UE: PgUp/PgDn, Home zegar, Ins lato/zima). Słońce liczone dla Świnoujścia.
+- **Pora dnia 00:00–23:59** w panelu Pogoda (UE: PgUp/PgDn, Home zegar, Ins zmiana sezonu). Słońce liczone dla Świnoujścia.
 - **Mgła morska 0–100 %** (UE: End). Nocą i we mgle świecą latarnia, Stawa Młyny i światła nawigacyjne okrętu.
 - **Dźwięk przestrzenny** generowany w przeglądarce: maszyny, woda przy dziobie, wiatr, deszcz, trzeszczenie kadłuba, kabestan, działko, odległy port.
 - **Dowolne przypisanie klawiszy, osi i przycisków** z zapisanymi profilami (Misje, pogoda i ustawienia → Sterowanie / Gamepad).
@@ -153,9 +179,11 @@ Testy na Linuksie lub w WSL wymagają Python 3, g++ z C++17 oraz Node.js. Dodatk
 ```bash
 python3 Tests/check.py
 python3 Tests/browser.py
+python3 Tests/release.py
+python3 Tests/postcard.py
 ```
 
-Pierwsze polecenie sprawdza strumień geometrii, kompiluje testy modelu, sprawdza pełne przejście na zalew, porównuje pokaz, rejs i trafienia w C++ i JavaScript oraz generuje `BuildLocal/trials.csv`. Od 0.3 sprawdza też 11 stanów pogody, przejścia, stany trału, cele i ukończenie misji 1–5 samymi komendami gracza, a próbkę pogody z trałem porównuje między C++ i JS. Drugie polecenie sprawdza sterowanie, zwycięstwo, kolizję i interfejs, a od 0.3 także misje, pogodę, trał, kamery, czysty HUD i wirtualny gamepad. Oba działają bez Unreal Engine.
+Pierwsze polecenie sprawdza strumień geometrii, kompiluje testy modelu, sprawdza pełne przejście na zalew, porównuje pokaz, rejs i trafienia w C++ i JavaScript oraz generuje `BuildLocal/trials.csv`. Od 0.3 sprawdza też 11 stanów pogody, przejścia, stany trału, cele i ukończenie misji 1–5 samymi komendami gracza, a próbkę pogody z trałem porównuje między C++ i JS. Drugie polecenie sprawdza sterowanie, zwycięstwo, kolizję i interfejs, a od 0.3 także misje, pogodę, trał, kamery, czysty HUD i wirtualny gamepad. Dwa ostatnie testy dotyczą menu, profili, kampanii, nowych rejsów, komunikatów i zdjęć. Wszystkie cztery działają bez Unreal Engine.
 
 ## Pliki projektu
 

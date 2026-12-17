@@ -2,7 +2,7 @@
 
 Celem wersji 0.1 jest odczuwalna bezwładność przy podejściu do nabrzeża. Model służy wyłącznie rozgrywce. Rzeczywiste charakterystyki manewrowe jednostki pozostają niezweryfikowane.
 
-## Co wiadomo o jednostce
+## Źródła historyczne i umowne wartości prototypu
 
 Bazą liczbową jest zestawienie dla [ORP Gardno, sekcja Technical specifications](https://en.wikipedia.org/wiki/ORP_Gardno#Technical_specifications). [Zestawienie dla całej rodziny](https://pl.wikipedia.org/wiki/Tra%C5%82owce_projektu_207) i [publikacja AON, s. 63](https://www.aon.edu.pl/wp-content/uploads/biuletyn/Biuletyn_1_23.pdf#page=63) podają też inne wartości. Wymiarów i wyporności z różnych pozycji nie uśredniono.
 
@@ -15,7 +15,7 @@ Bazą liczbową jest zestawienie dla [ORP Gardno, sekcja Technical specification
 | Napęd | Dwie śruby o stałym skoku w stałych dyszach, dwa silniki po 1000 KM | Osobne nastawy i zwłoka wałów. Moc jest informacją o jednostce, nie przelicznikiem ciągu |
 | Stery | Dwa, po 1,25 m² | Wspólne wychylenie, osobny napływ na każdą płetwę |
 
-Opis rodziny podaje m.in. 217 t wyporności pełnej. Ten wariant danych nie jest podstawą stanu gry. Modernizacje, stan załadowania i sposób pomiaru to kwestie do sprawdzenia przy porównywaniu źródeł. Wzorcowy rok konfiguracji wizualnej pozostaje do ustalenia.
+Wariant NG traktuje powyższe liczby jako założenia gry. Dalsze parametry napędu wynikają z grywalności i prób regresji. Sylwetka i wyposażenie nie mają przypisanej rzeczywistej konfiguracji ani roku.
 
 Dla przyjętej gęstości wody 1005 kg/m³ z prawa Archimedesa wynika objętość 199000 / 1005 ≈ 198,010 m³. Generator Blendera dopasowuje jeden współczynnik kształtu obła do tej objętości. Oblicza objętość zamkniętej części podwodnej samego kadłuba, bez oddzielnie wymodelowanych elementów napędu. Wielu różnym kształtom odpowiada taka sama objętość.
 

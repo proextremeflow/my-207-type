@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.0-rc.ng1] — wersja robocza, 17.12.2026
+
+- Nowa tożsamość HAURATRONS, menu, O grze i ekran wyboru rejsu.
+- Dwa dodatkowe tryby, pocztówka z aparatem oraz nocny powrót z fikcyjnym VTS PL/EN.
+- Alternatywna panorama, cztery pory roku, warunkowy lód, życie plaży, sezonowe stada i ruch cywilny.
+- Podłączenie kampanii, trzech profili, zapisów, dźwięku i aparatu w kodzie Unreal. Natywny odbiór pozostaje otwarty.
+- Procedura Win64 z wersjonowaniem, kontrolą danych, źródłami ODbL oraz opcjonalnym instalatorem NSIS.
+- [Wyniki i ograniczenia](Docs/CODEX_HANDOFF.md) oraz [plan wydania i prac w 2027 r.](Docs/ROADMAP_2027.md).
+
 ## [0.5] – unreleased (branch feature/weather-and-minesweeping)
 
 The native Windows build, `MY207.exe` and real frame-rate measurements are **still not done**: no Windows machine with Unreal Engine has been connected to the work. See Docs/TestReport-0.5.md.

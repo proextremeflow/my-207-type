@@ -2,6 +2,7 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Misc/ConfigCacheIni.h"
 
 void AHarborHUD::DrawHUD()
 {
@@ -32,29 +33,75 @@ void AHarborHUD::DrawHUD()
     if (PC->bMenu && (PC->bControlsPage || PC->bCalibrate)) { DrawPanels(*PC); return; }
     if (PC->bMenu)
     {
-        Panel(32,44,664,626);
-        Label(TEXT("PROJEKT   207P     /     ORP GARDNO    631"),56,66,1.20f,Gold);
-        Label(TEXT("Świna   /   207P"),55,101,2.4f,Paper);
-        Label(TEXT("Cumowanie prawą burtą     •     Dwa żółte polery"),56,158,1.25f,Paper);
-        Label(TEXT("ENTER    Rozpocznij manewr"),56,209,1.32f,Mint);
-        Label(TEXT("T              Pokaz cumowania"),56,246,1.25f,Paper);
-        Label(PC->bWind ? TEXT("N              Wiatr 4 m/s i prąd 0,065 m/s") : TEXT("N              Spokojny basen"),56,283,1.2f,Paper);
-        Label(PC->bRegionReady ? TEXT("REJS     /     MIEJSCE STARTU") : TEXT("Brak danych akwenu w Content/Data"),56,341,1.35f,Gold);
-        Label(TEXT("1   Stawa Młyny       2   Port       3   Kanał Piastowski"),56,386,1.25f,Paper);
-        Label(TEXT("4   Tarcze 2 × 23 mm       5   Plaża w Świnoujściu"),56,423,1.25f,Mint);
-        Label(TEXT("6   Międzyzdroje             7   Zatoka Pomorska"),56,460,1.25f,Paper);
-        Label(TEXT("MISJE  0.3     /     ĆWICZENIA FIKCYJNE"),56,503,1.25f,Gold);
-        Label(TEXT("F1 Wybrzeże   F2 Pogoda   F3 Trał   F4 Trał w sztormie   F5 Łączone"),56,538,1.12f,Paper);
-        Label(FString::Printf(TEXT("F6 / Shift+1–7 Piaskownica    -/= Pogoda %d B    [ ] Cele %d"),PC->MenuWeather,PC->MenuTargets),56,569,1.12f,Mint);
+        if (PC->bAbout)
+        {
+            Panel(48,38,1184,644);
+            FString Version,Website,Contact,English;
+            GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"),TEXT("ProjectVersion"),Version,GGameIni);
+            GConfig->GetString(TEXT("MY207.Credits"),TEXT("Website"),Website,GGameIni);
+            GConfig->GetString(TEXT("MY207.Credits"),TEXT("Contact"),Contact,GGameIni);
+            GConfig->GetString(TEXT("MY207.Credits"),TEXT("TitleEN"),English,GGameIni);
+            Label(TEXT("O GRZE    /    HAURATRONS"),85,70,1.8f,Gold);
+            Label(English,85,128,1.22f,Mint);
+            Label(TEXT("Autor: Szymon Kowalczyk    •    wersja ")+Version,85,170,1.2f,Paper);
+            Label(FString(TEXT("HAURATRONS    /    "))+(Website.IsEmpty()?TEXT("do uzupełnienia"):*Website),85,206,1.12f,Paper);
+            Label(FString(TEXT("Kontakt    /    "))+(Contact.IsEmpty()?TEXT("do uzupełnienia"):*Contact),85,240,1.12f,Paper);
+            Label(TEXT("Niezależna gra morska inspirowana Świnoujściem i jego tradycjami."),85,298,1.19f,Paper);
+            Label(TEXT("Przedstawione jednostki, wyposażenie, wnętrza i scenariusze są autorskimi interpretacjami."),85,332,1.13f,Paper);
+            Label(TEXT("Gra nie jest oficjalnym produktem Marynarki Wojennej RP ani Miasta Świnoujście"),85,366,1.13f,Paper);
+            Label(TEXT("Alternatywna panorama miasta. Mapa służy wyłącznie do gry."),85,414,1.13f,Gold);
+            Label(TEXT("© OpenStreetMap contributors · ODbL 1.0 · OpenFreeMap © OpenMapTiles"),85,472,1.06f,Paper);
+            Label(TEXT("Inspiracje turystyczne · Visit Świnoujście    /    Źródła i licencje · SOURCES.md"),85,506,1.06f,Paper);
+            Label(TEXT("Podziękowania dla twórców otwartych map i osób testujących grę."),85,540,1.06f,Paper);
+            Label(TEXT("O   /   Enter     Powrót"),85,615,1.2f,Mint);
+            return;
+        }
+        if (PC->bCampaignMenu)
+        {
+            Panel(45,34,950,650);
+            Label(TEXT("KAMPANIA   /   ĆWICZENIA FIKCYJNE"),78,68,1.6f,Gold);
+            for (int32 Id=1;Id<=Harbor::Missions;++Id)
+            {
+                const bool bSelected=PC->SelectedCampaign==Id;
+                const float Y=135+46*(Id-1);
+                if (bSelected) DrawRect(FLinearColor(.04f,.22f,.26f,1),L+70*K,T+(Y-6)*K,855*K,39*K);
+                Label(FString::Printf(TEXT("%02d    %s"),Id,*PC->CampaignName(Id)),92,Y,1.26f,bSelected?Mint:Paper);
+                if (PC->ProfileBest[Id]) Label(FString::Printf(TEXT("%d pkt"),PC->ProfileBest[Id]),728,Y,1.15f,Gold);
+            }
+            Label(TEXT("↑ ↓  Wybór      Enter  Start      A  Wróć"),82,612,1.27f,Mint);
+            return;
+        }
+        Panel(30,26,748,666);
+        Label(TEXT("HAURATRONS    /    Autor: Szymon Kowalczyk"),55,48,1.13f,Gold);
+        Label(TEXT("TRAŁOWIEC: ŚWINOUJŚCIE"),54,82,2.1f,Paper);
+        Label(TEXT("NOWA GENERACJA"),56,132,1.45f,Gold);
+        Label(TEXT("Fikcyjna modernizacja   •   Mapa wyłącznie do gry"),56,170,1.02f,Paper);
+        Label(TEXT("P      POCZTÓWKA ZE ŚWINOUJŚCIA"),56,214,1.35f,Mint);
+        Label(TEXT("H      POWRÓT DO ŚWINOUJŚCIA    /    23:00"),56,248,1.29f,Mint);
+        Label(TEXT("A      Kampania   •   10 scenariuszy"),56,282,1.23f,Paper);
+        Label(FString::Printf(TEXT("Tab    Profil %d / 3      L  Wczytaj      U  Kontynuuj autozapis"),PC->ProfileIndex),56,320,1.11f,Gold);
+        Label(TEXT("Enter  Cumowanie    T  Pokaz    N  Wiatr w basenie"),56,360,1.14f,Paper);
+        Label(PC->bRegionReady ? TEXT("1  Stawa Młyny    2  Port    3  Kanał    4  Tarcze") : TEXT("Brak danych akwenu w Content/Data"),56,399,1.10f,Paper);
+        Label(TEXT("5  Plaża    6  Międzyzdroje    7  Zatoka Pomorska"),56,429,1.10f,Paper);
+        Label(TEXT("F1–F5  Misje klasyczne     F6 / Shift+1–7  Piaskownica"),56,459,1.10f,Paper);
+        Label(FString::Printf(TEXT("−/=  Pogoda %d B      [ ]  Cele %d      N  Wiatr %s"),PC->MenuWeather,PC->MenuTargets,
+            PC->bWind ? TEXT("wł.") : TEXT("wył.")),56,491,1.10f,Paper);
         const TCHAR* Quality[]={TEXT("Niska"),TEXT("Średnia"),TEXT("Wysoka"),TEXT("Epicka")};
-        Label(FString::Printf(TEXT("C Sterowanie    F10 Gamepad    F8 Grafika: %s"),Quality[FMath::Clamp(PC->QualityLevel,0,3)]),56,600,1.12f,Paper);
-        Label(TEXT("OpenFreeMap © OpenMapTiles   •   © OpenStreetMap contributors   ODbL 1.0"),56,640,.94f,Paper);
+        Label(FString::Printf(TEXT("C  Sterowanie    F10  Gamepad    F8  Grafika %s"),PC->bAutoQuality?TEXT("Auto"):Quality[PC->QualityLevel]),56,531,1.12f,Paper);
+        Label(TEXT("O  O grze      Esc  Wyjście      F9  Zapis podczas rejsu"),56,569,1.13f,Mint);
+        Label(PC->SaveNotice,56,606,1.04f,Gold);
+        Label(TEXT("OpenFreeMap © OpenMapTiles   •   © OpenStreetMap contributors   ODbL 1.0"),56,651,.92f,Paper);
         return;
+    }
+    if (!PC->SaveNotice.IsEmpty() && !PC->bClean && !PC->bPhoto)
+    {
+        Panel(600,12,348,42);
+        Label(PC->SaveNotice,610,20,.92f,Mint);
     }
     if (S.voyage) { DrawVoyage(*PC); return; }
     if (PC->bClean) return;
     Panel(18,16,334,176);
-    Label(PC->bDemo?TEXT("POKAZ    /    631"):TEXT("207P    /    631"),35,29,1.32f,Gold);
+    Label(PC->bDemo?TEXT("POKAZ    /    NG"):TEXT("NG 207    /    BASEN"),35,29,1.32f,Gold);
     Label(FString::Printf(TEXT("Prędkość    %.2f w.    |    %.0f s"),Harbor::sog(S)/Harbor::Knot,S.time),35,65,1.21f,Paper);
     Label(FString::Printf(TEXT("Kąt    %+.1f°    |    Ster    %+.0f°"),S.yaw/Harbor::Rad,S.rudder/Harbor::Rad),35,94,1.21f,Paper);
     Label(FString::Printf(TEXT("L    %+.0f %%       P    %+.0f %%"),100*S.portCmd,100*S.stbdCmd),35,123,1.18f,Paper);
@@ -129,6 +176,12 @@ void AHarborHUD::DrawPanels(const AHarborController& PC)
             TEXT("L3 / R3           Lornetka / na wprost"),TEXT("View / Menu       Mapa / pauza")};
         for (int32 I=0;I<int32(UE_ARRAY_COUNT(Left));++I) Say(Left[I],52,84+28*I,Paper,1.02f);
         for (int32 I=0;I<int32(UE_ARRAY_COUNT(Right));++I) Say(Right[I],680,84+28*I,I ? Paper : Gold,1.02f);
+        Say(TEXT("Pocztówka i nocny rejs"),680,458,Gold,1.1f);
+        Say(TEXT("Ins  Pora roku    PgUp/Dn  Czas    End  Mgła"),680,490,Paper);
+        Say(TEXT("J  Aparat     WASD  Ruch     Q/E  Wysokość"),680,522,Paper);
+        Say(TEXT("Strzałki  Obrót     −/=  Kąt     [ ]  Ekspozycja"),680,554,Paper);
+        Say(TEXT("Enter  Zapis PNG     J  Wróć     L  VTS PL/EN"),680,586,Paper);
+        Say(TEXT("F9  Zapisz rejs     7  Spacer po pokładzie"),680,618,Paper);
         return;
     }
     Say(TEXT("GAMEPAD     /     F10  zamknij"),48,36,Gold,1.4f);

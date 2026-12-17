@@ -91,13 +91,31 @@ inline double routeY(int k, double leg) { return RouteY[static_cast<int>(RouteSt
 inline bool isNight(const State& s) { return sunElevation(s.clock,s.day) < -6.0*Rad; }
 
 // Leisure craft stay in port in bad weather, fog or at night. The fishing boat keeps its own hours.
+inline int visibleGulls(const State& s, int quality)
+{
+    const int k=seasonOf(s);
+    const int limit=quality<=0 ? 12 : quality==1 ? 26 : MaxBirds;
+    return k==3 ? limit/3 : k==2 ? 2*limit/3 : k==0 ? limit : 5*limit/6;
+}
+inline int beachCount(const State& s, int quality)
+{
+    const int k=seasonOf(s);
+    if (k==3 || sunElevation(s.clock,s.day)<3*Rad || s.sea>=6 || s.fog>0.6) return 0;
+    const double visitors=k==1 ? 1.0 : k==0 ? 0.45 : 0.16;
+    return static_cast<int>((quality<=0 ? 18 : quality==1 ? 42 : 84)*visitors*(1.0-rainOf(s)));
+}
+inline double gullInterval(const State& s)
+{
+    const int k=seasonOf(s);
+    return k==0 ? 2.0 : k==1 ? 3.5 : k==2 ? 5.0 : 8.0;
+}
 inline bool civilSails(const State& s, int k)
 {
     const double hour = s.clock/60.0;
     if (k==0) return s.sea < 9.5;
     if (k==1) return s.sea < 8.0;
     if (k==3) return s.sea < 7.0 && (hour >= 3.0 && hour < 13.0);
-    return s.sea < 5.0 && s.fog < 0.4 && !isNight(s);
+    return seasonOf(s)!=3 && s.sea < 5.0 && s.fog < 0.4 && !isNight(s);
 }
 
 inline void initWorld(World& w, const State& s)
@@ -161,8 +179,8 @@ inline void birdsTick(World& w, const State& s)
     {
         const int f = static_cast<int>(w.bflock[i]);
         // Goal: roost at night or in a gale, follow a working or slow ship, otherwise circle home.
-        double tx = FlockX[f] + 260*std::cos(0.021*s.time + 2.1*f);
-        double ty = FlockY[f] + 260*std::sin(0.021*s.time + 2.1*f);
+        double tx = (s.coastalMode==1 && f==0 ? -540 : FlockX[f]) + 260*std::cos(0.021*s.time + 2.1*f);
+        double ty = (s.coastalMode==1 && f==0 ? -1350 : FlockY[f]) + 260*std::sin(0.021*s.time + 2.1*f);
         double tz = 18;
         double carryX = 0, carryY = 0;
         const bool roost = night || s.sea >= 8;
@@ -174,6 +192,14 @@ inline void birdsTick(World& w, const State& s)
             const double slot = 8*std::sin(0.17*s.time + 1.3*i);
             tx = pointX(s,-24-12*std::cos(0.7*i),slot); ty = pointY(s,-24-12*std::cos(0.7*i),slot); tz = 10 + 4*std::sin(0.3*s.time+i);
             carryX = speedX(s,0,0); carryY = speedY(s,0,0);
+        }
+        // With spare room over a quiet coast, a few birds leave the flock, then rejoin.
+        // No individual route scripts, just an offset to the current moving goal.
+        if (s.coastalMode && !roost && w.fmode[f]==0 && w.fpanic[f]==0 && i%13==0)
+        {
+            const double arc=s.time*.038+2.4*i;
+            const double gap=95*clampTo(1.0-s.sea*.12,0.0,1.0);
+            tx+=gap*std::cos(arc); ty+=gap*std::sin(arc);
         }
         if (w.bmode[i] >= 1)
         {

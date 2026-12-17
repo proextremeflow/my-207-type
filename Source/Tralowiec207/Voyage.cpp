@@ -101,7 +101,15 @@ bool AHarborController::BuildRegion()
             const FBatch& D=Pair.Value;
             const int32 Slot=Geometry->GetNumSections();
             Geometry->CreateMeshSection(Slot,D.P,D.I,D.N,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
-            Geometry->SetMaterial(Slot,Paint(FColor(RGBA[0],RGBA[1],RGBA[2])));
+            const FColor Color(RGBA[0],RGBA[1],RGBA[2]);
+            Geometry->SetMaterial(Slot,Paint(Color));
+            if ((Color.G>Color.R+10 && Color.G>Color.B) ||
+                (Color.R>210 && Color.G>180 && Color.B<170) || (Color.R==145 && Color.G==166))
+            {
+                SeasonalMeshes.Add(Geometry);
+                SeasonalSlots.Add(Slot);
+                SeasonalColors.Add(Color);
+            }
         }
     }
     for (int32 I=0;I<3;++I)
@@ -113,6 +121,7 @@ bool AHarborController::BuildRegion()
     }
     BuildWeather();
     BuildWorld();
+    BuildCoastalScene();
     Tracer=Block({0,0,0},{1,.14,.14},FColor(255,218,85),Terrain.Get());
     Splash=Block({0,0,0},{1,1,1},FColor(223,243,255),Terrain.Get());
     if (auto* Fog=GetWorld()->SpawnActor<AExponentialHeightFog>())
@@ -210,11 +219,13 @@ void AHarborController::PresentWeather()
         // A directional light points away from the sun. UE yaw is clockwise from +X (north).
         Suns[0]->SetWorldRotation(FRotator(-FMath::Max(Degrees,2.0),Azimuth/Harbor::Rad+180.0,0));
         Suns[0]->SetIntensity(4.3f*Day*float(1.-.6*Cloud));
-        Suns[0]->SetLightColor(FLinearColor::LerpUsingHSV(FLinearColor(1.f,.906f,.778f),FLinearColor(1.f,.55f,.3f),Dusk));
+        const FLinearColor Tints[]={FLinearColor(.94f,1.f,.91f),FLinearColor(1.f,.906f,.778f),
+            FLinearColor(1.f,.78f,.55f),FLinearColor(.75f,.86f,1.f)};
+        Suns[0]->SetLightColor(FLinearColor::LerpUsingHSV(Tints[Harbor::seasonOf(Sim)],FLinearColor(1.f,.55f,.3f),Dusk));
     }
     if (Suns.Num()>1 && Suns[1])
     {
-        Suns[1]->SetIntensity(1.85f*(.05f+.95f*Day)*float(1.-.6*Cloud));
+        Suns[1]->SetIntensity(1.85f*(.14f+.86f*Day)*float(1.-.6*Cloud));
         Suns[1]->SetLightColor(FLinearColor::LerpUsingHSV(FLinearColor(.62f,.80f,1.f),FLinearColor(.25f,.32f,.6f),Night));
     }
     if (FogLayer) FogLayer->SetFogInscatteringColor(FLinearColor::LerpUsingHSV(FLinearColor(.45f,.6f,.75f),FLinearColor(.36f,.4f,.43f),float(Cloud))*(.06f+.94f*Day));
@@ -323,10 +334,11 @@ void AHarborController::PresentVoyage()
     Camera207->GetCameraComponent()->SetFieldOfView(bGunner ? 49.f : float(FOV));
     Camera207->SetActorLocationAndRotation(Eye*100,Sight);
     for (int32 I=0;I<Floats.Num();++I)
-        Floats[I]->SetVisibility(Harbor::afloat(Sim,I/3));
+        Floats[I]->SetVisibility(!Sim.coastalMode && Harbor::afloat(Sim,I/3));
     PresentWeather();
     PresentGear();
     PresentWorld();
+    UpdateCoastalScene();
     const double Age=Sim.time-Sim.shotTime;
     Tracer->SetVisibility(Age<.095);
     Splash->SetVisibility(Age<.44);

@@ -25,22 +25,35 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
     };
     // Rain streaks are part of the scene, so they stay in the clean view.
     const int32 Rain=FMath::RoundToInt(180*Harbor::rainOf(S)*(PC.QualityLevel+1)/3.f);
-    if (!PC.bChart && Rain>0)
+    if ((!PC.bChart || PC.bPhoto) && Rain>0)
     {
         const double Slant=FMath::Clamp(FMath::Sin(S.windFrom-S.yaw)*.6,-.6,.6);
         for (int32 I=0;I<Rain;++I)
         {
             const double X=FMath::Fmod(I*97.31+S.time*41*(1+I%3),1360.0)-40;
-            const double Y=FMath::Fmod(I*53.7+S.time*(620+97*(I%5)),760.0)-20;
+            const bool bSnow=Harbor::snowing(S);
+            const double Y=FMath::Fmod(I*53.7+S.time*(bSnow?25+8*(I%5):620+97*(I%5)),760.0)-20;
+            if (bSnow) { Box(X,Y,2,2,Snow); continue; }
             Line(X,Y,X+Slant*18,Y+18,FLinearColor(.79f,.87f,.9f,.33f),1);
         }
     }
+    if (Harbor::seasonOf(S)==2 && (!PC.bChart || PC.bPhoto) &&
+        S.x<-510 && S.x>-2500 && S.y<0 && S.y>-3200)
+    {
+        for (int32 I=0;I<5*(PC.QualityLevel+1);++I)
+        {
+            const double X=FMath::Fmod(I*167.1+S.time*(42.+3.*S.sea),1310.)-15.;
+            const double Y=FMath::Fmod(I*75.2+S.time*(29.+I%4),748.)-14.;
+            Line(X,Y,X+6.*FMath::Sin(3.*S.time+I),Y+3.,FLinearColor(.8f,.34f,.08f,.75f),2.f);
+        }
+    }
+    if (PC.bPhoto) return;
     if (PC.bClean)
     {
         Say(TEXT("© OpenStreetMap contributors  •  ODbL 1.0"),1010,700,Snow,.8f);
         return;
     }
-    const bool bBridge=PC.ViewIndex==2 && !PC.bGunner && !PC.bOperator;
+    const bool bBridge=PC.ViewIndex==2 && !PC.bGunner && !PC.bOperator && !PC.bDeckWalk;
     if (bBridge && !PC.bChart)
     {
         for (float X : {0.f,330.f,950.f,1280.f})
@@ -79,12 +92,14 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
     // Weather, mission and fictional sweep status.
     const TCHAR* Gear[]={TEXT("Na pokładzie"),TEXT("Wystawianie"),TEXT("Wystawiony"),TEXT("Podnoszenie"),TEXT("AWARIA")};
     const TCHAR* Missions[]={TEXT("Rejs swobodny"),TEXT("Wybrzeże"),TEXT("Pogarszająca się pogoda"),TEXT("Trałowanie, spokojnie"),
-                             TEXT("Trałowanie, sztorm"),TEXT("Ćwiczenie łączone"),TEXT("Piaskownica")};
+                             TEXT("Trałowanie, sztorm"),TEXT("Ćwiczenie łączone"),TEXT("Piaskownica"),TEXT("Rozmieszczanie"),TEXT("MAYDAY"),TEXT("Zasłona dymna")};
     Box(12,108,560,S.mission ? 116+26 : 64+26);
     Say(FString::Printf(TEXT("POGODA  %.1f B  •  wiatr %.0f m/s z %03.0f°  •  fala %.1f m  •  widzialność %.1f km%s"),
         S.sea,Harbor::windSpeed(S),FMath::Fmod(S.windFrom/Harbor::Rad+360.,360.),Harbor::waveHeight(S),Harbor::visibility(S)/1000.,
         S.randomWeather ? TEXT("  •  losowa") : TEXT("")),25,118,Snow,.98f);
-    Say(FString::Printf(TEXT("GODZINA  %02d:%02d%s  •  mgła %.0f %%  •  PgUp/PgDn  Home  End  Ins"),int32(S.clock)/60,int32(S.clock)%60,
+    const TCHAR* Seasons[]={TEXT("Wiosna"),TEXT("Lato"),TEXT("Jesień"),TEXT("Zima")};
+    Say(FString::Printf(TEXT("%s  %.0f°C  %02d:%02d%s  •  mgła %.0f %%  •  PgUp/PgDn  Home  End  Ins"),
+        Seasons[Harbor::seasonOf(S)],Harbor::airTemperature(S),int32(S.clock)/60,int32(S.clock)%60,
         S.clockRun ? TEXT(" ▶") : TEXT(""),100*S.fog),25,S.mission ? 222 : 170,Snow,.9f);
     {
         const Harbor::World& W=PC.WorldState;
@@ -95,7 +110,8 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
                 W.contacts>0 ? *FString::Printf(TEXT("   KONTAKT z jednostką cywilną: %.0f"),W.contacts) : TEXT("")),25,S.mission ? 244 : 192,Gold,.9f);
         if (PC.bDeckWalk) Say(TEXT("SPACER PO POKŁADZIE  •  W/S krok  •  A/D obrót  •  Y na wprost  •  7 koniec"),400,560,Snow,.95f);
     }
-    Say(FString::Printf(TEXT("TRAŁ  %s%s"),Gear[FMath::Clamp(S.gear,0,4)],S.gear!=Harbor::GearStowed ?
+    if (S.coastalMode) Say(PC.CampaignHint(),25,144,Gold,1.05f);
+    else Say(FString::Printf(TEXT("TRAŁ  %s%s"),Gear[FMath::Clamp(S.gear,0,4)],S.gear!=Harbor::GearStowed ?
         *FString::Printf(TEXT("  •  %.0f %%  •  napięcie %.0f %%  •  obciążenie %.0f %%"),100*S.gearOut,100*S.tension,100*S.strain) : TEXT("")),
         25,144,S.gear==Harbor::GearFault ? FLinearColor(1,.35f,.3f) : Green,.98f);
     if (S.mission)
@@ -106,18 +122,21 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
         else if (S.mission==5 && S.step==0) Goal=TEXT("Rejon ćwiczeń na Zatoce Pomorskiej");
         else if (S.mission==5 && S.step==2) Goal=FString::Printf(TEXT("Podnieś trał i wróć do portu  •  %.1f Mm"),Harbor::checkpointRange(S,0)/1852.);
         else Goal=FString::Printf(TEXT("Cele: wykryte %d, zaliczone %d z %d"),Harbor::foundCount(S),Harbor::clearedCount(S),S.targets);
-        Say(FString::Printf(TEXT("%s  •  %.0f %%"),Missions[FMath::Clamp(S.mission,0,6)],100*Harbor::missionProgress(S)),25,170,Gold,1.05f);
+        if (PC.CampaignId && (S.mission>=7 || S.gearType>0 || PC.Campaign.zone || PC.Campaign.shoal)) Goal=PC.CampaignHint();
+        Say(PC.CampaignId ? PC.CampaignName(PC.CampaignId) :
+            FString::Printf(TEXT("%s  •  %.0f %%"),Missions[FMath::Clamp(S.mission,0,9)],100*Harbor::missionProgress(S)),25,170,Gold,1.05f);
         Say(Goal,25,196,Snow,.98f);
     }
     Box(12,12,322,90);
     Say(FString::Printf(TEXT("KURS   %05.1f°     %.2f w.     ×%d"),Harbor::heading(S),Harbor::sog(S)/Harbor::Knot,PC.TimeFactor),25,24,Green,1.3f);
-    Say(FString::Printf(TEXT("GPS   %.4f N    %.4f E"),53.93+S.x/111300.,14.28+S.y/65500.),25,60,Snow);
+    Say(TEXT("NG 207   /   MAPA GRY"),25,60,Snow);
     Box(957,12,311,90);
     const TCHAR* Stations[]={TEXT("PORT"),TEXT("POGODA"),TEXT("ZAŁOGA")};
     const TCHAR* Reply[]={TEXT("Przystań w zasięgu mapy gry."),S.wind ? TEXT("Wiatr boczny 4 m/s.") : TEXT("Spokojne warunki."),
                           TEXT("Obsada na stanowiskach.")};
-    Say(FString::Printf(TEXT("UKF    %s    /    SIM"),Stations[PC.Radio]),972,24,Gold,1.2f);
-    Say(PC.RadioUntil>S.time ? Reply[PC.Radio] : TEXT("K   Kanał      I   Wywołanie"),972,61,Snow);
+    Say(FString::Printf(TEXT("UKF    %s    /    SIM"),S.coastalMode?TEXT("VTS"):Stations[PC.Radio]),972,24,Gold,1.2f);
+    if (S.coastalMode && PC.RadioUntil<=S.time) Say(PC.PortText(),972,61,Snow,.89f);
+    else Say(PC.RadioUntil>S.time ? Reply[PC.Radio] : TEXT("K   Kanał      I   Wywołanie"),972,61,Snow);
 
     // Overview and north-up radar share the collision outline. Clip lines in map units.
     if (PC.bChart) Box(298,12,684,520,Sea);
@@ -158,7 +177,13 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
                 }
         }
         for (const auto& Edge : Map.trail) Segment(Edge,Gold,1.4f);
-        for (int I=0;I<3;++I)
+        if (S.coastalMode==2)
+        {
+            const int32 Gate=Harbor::homeGate(S);
+            const double DX=(Harbor::HomeY[Gate]-EY)*Scale,DY=(NX-Harbor::HomeX[Gate])*Scale;
+            if (FMath::Abs(DX)<W && FMath::Abs(DY)<H) Box(CX+DX-4,CY+DY-4,8,8,Green);
+        }
+        for (int I=0;!S.coastalMode && I<3;++I)
         {
             const double X=(Harbor::markerY(I)-EY)*Scale,Y=(NX-Harbor::markerX(I))*Scale;
             if (Harbor::afloat(S,I) && FMath::Abs(X)<W && FMath::Abs(Y)<H) Box(CX+X-2,CY+Y-2,5,5,Gold);
@@ -191,15 +216,33 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
             S.u/Harbor::Knot,Harbor::echo(S,Map),S.r/Harbor::Rad,S.rudder/Harbor::Rad),29,556,Green,1.23f);
     Say(FString::Printf(TEXT("LEWA   %+.0f %%    wał %+.0f %%       PRAWA   %+.0f %%    wał %+.0f %%"),
             100*S.portCmd,100*S.port,100*S.stbdCmd,100*S.stbd),29,588,Snow,1.17f);
+    if (bBridge && !PC.bChart)
+    {
+        // Separate shaft feedback and demand markers on the fictional NG console.
+        for (int32 I=0;I<2;++I)
+        {
+            const float X=I==0 ? 920.f : 1130.f;
+            const float Achieved=float(I==0 ? S.port : S.stbd);
+            const float Demand=float(I==0 ? S.portCmd : S.stbdCmd);
+            Say(I==0 ? TEXT("NG   /   LEWA") : TEXT("NG   /   PRAWA"),X-80,558,Green,.94f);
+            Box(X-80,591,160,6,Grid);
+            Box(X+80*FMath::Min(Achieved,0.f),591,80*FMath::Abs(Achieved),6,Achieved<0 ? Gold : Green);
+            Line(X,587,X,601,Snow);
+            Line(X+80*Demand,585,X+80*Demand,603,Gold,2);
+        }
+    }
     Say(TEXT("W/S  Obie     Q/Z  Lewa     E/C  Prawa     X  Stop     A/D  Ster     V  Widok     Tab  Mapa     B  Radar"),29,625,Snow);
-    Say(PC.bGunner ? TEXT("J/L  Obrót      Spacja / LPM  Strzał      G  Wyjdź      R  Powtórz      P  Pauza      M  Menu") :
+    Say(S.coastalMode ? TEXT("J  Zdjęcie    F  Lornetka    Ins  Pora roku    H  Tempo    L  PL/EN    F9  Zapis    P  Pauza    M  Menu") :
+        PC.bGunner ? TEXT("J/L  Obrót      Spacja / LPM  Strzał      G  Wyjdź      R  Powtórz      P  Pauza      M  Menu") :
         TEXT("G  Działko   N  Trał   8  Operator   -/=  Pogoda   H  Czas   K/I  UKF   U/O  Obrót   F  Zoom   9  Czysty"),29,664,Gold);
     if (PC.bPausedSim || S.phase>=Harbor::Berth)
     {
         Box(335,249,610,S.mission && !PC.bPausedSim ? 230 : 175);
-        Say(PC.bPausedSim ? TEXT("Pauza") : S.phase==Harbor::Complete ? TEXT("Misja wykonana") : S.phase==Harbor::Outside ? TEXT("Granica mapy") :
+        Say(PC.bPausedSim ? TEXT("Pauza") : S.phase==Harbor::Complete ? TEXT("Misja wykonana") : S.phase==Harbor::Timeout ? TEXT("Koniec próby") : S.phase==Harbor::Outside ? TEXT("Granica mapy") :
             TEXT("Kontakt z brzegiem"),365,275,Gold,2);
-        if (S.mission && !PC.bPausedSim)
+        if (PC.CampaignId && !PC.bPausedSim && S.phase==Harbor::Complete)
+            Say(FString::Printf(TEXT("%s  •  %.0f pkt"),*PC.CampaignName(PC.CampaignId),PC.Campaign.score),365,325,Green,1.1f);
+        else if (S.mission && !PC.bPausedSim)
         {
             Say(FString::Printf(TEXT("Czas %.0f s  •  droga %.1f Mm  •  postęp %.0f %%"),S.time,S.dist/1852.,100*Harbor::missionProgress(S)),365,322,Snow,1.05f);
             Say(FString::Printf(TEXT("Cele %d / %d  •  strzały %d  •  awarie trału %d  •  max pogoda %.1f B"),

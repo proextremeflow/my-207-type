@@ -15,6 +15,36 @@ namespace Harbor
 {
 // BEGIN GAME
 constexpr int Missions = 10;
+constexpr int Postcard = 11;
+constexpr int NightReturn = 12;
+// Artistic route in game metres. The same four gates drive guidance, radio and completion.
+constexpr double HomeX[] = {390,-530,-1510,-2250};
+constexpr double HomeY[] = {-250,78,5,-498};
+constexpr int HomeGates = 4;
+inline int homeGate(const State& s) { return s.step<HomeGates ? s.step : HomeGates-1; }
+inline double homeDistance(const State& s)
+{
+    const int i=homeGate(s);
+    return norm2d(HomeX[i]-s.x,HomeY[i]-s.y);
+}
+inline double homeCourse(const State& s)
+{
+    const int i=homeGate(s);
+    const double angle=std::atan2(HomeY[i]-s.y,HomeX[i]-s.x)/Rad;
+    return angle<0 ? angle+360.0 : angle;
+}
+// Text cue index. PL and EN are original game dialogue, never live radio.
+inline int portCue(const State& s, const World& w)
+{
+    if (s.phase==Complete) return 5;
+    if (s.time<14) return 0;
+    if (s.time<28 || visibility(s)<1200 || s.sea>=6) return 1;
+    for (int i=0;i<MaxCivil;++i)
+        if (w.cgive[i]>0 || norm2d(w.cx[i]-s.x,w.cy[i]-s.y)<240) return 2;
+    if (s.coastalMode==2 && s.step>1) return 4;
+    if (s.x<400 && s.x>-2600 && std::abs(s.y)<800) return 3;
+    return 6;
+}
 constexpr int Drops = 6;
 constexpr int Puffs = 128;
 constexpr int ScreenSamples = 20;
@@ -103,6 +133,21 @@ inline void startCampaign(Play& p, State& s, int mission, double level, int coun
     p.campaign = mission;
     p.seed = seed<1 ? 7.0*mission+1.0 : seed;
     p.restores = 0;
+    if (mission==Postcard || mission==NightReturn)
+    {
+        const bool night=mission==NightReturn;
+        embark(s,night ? 7 : 5);
+        s.coastalMode=night ? 2 : 1;
+        s.mission=0; s.targets=0; s.step=0;
+        s.sea=night ? 2.0 : clampTo(level,0.0,10.0);
+        s.seaGoal=s.sea; s.maxSea=s.sea;
+        if (!night) { s.u=0; s.portCmd=0; s.stbdCmd=0; s.port=0; s.stbd=0; }
+        setClock(s,night ? 1380.0 : 930.0);
+        s.clockRun=night ? 1 : 0;
+        p.safeX=s.x; p.safeY=s.y; p.safeYaw=s.yaw; p.checkpointDue=1;
+        return;
+    }
+    if (mission<1 || mission>Missions) return;
     const int model = static_cast<int>(CampaignModel[mission]);
     startMission(s,model<=6 ? model : 6,model<=6 ? 1 : 4,level,count);
     s.gearType = static_cast<int>(CampaignGear[mission]);
@@ -349,7 +394,31 @@ inline void playTick(Play& p, State& s, const Coast& m)
 {
     if (!s.voyage) return;
     const double h = Dt;
+    if (s.coastalMode==1)
+    {
+        // No countdown, penalties or mission failure. Return to the last safe position at rest.
+        if (s.phase==Aground || s.phase==Outside)
+        {
+            s.phase=Sailing; s.x=p.safeX; s.y=p.safeY; s.yaw=p.safeYaw;
+            s.u=0; s.v=0; s.r=0; s.port=0; s.stbd=0; neutral(s);
+        }
+        p.safeAge+=h;
+        if (p.safeAge>=2 && echo(s,m)>5 && edgeDistance(s,m)>60)
+        {
+            p.safeX=s.x; p.safeY=s.y; p.safeYaw=s.yaw; p.safeAge=0;
+        }
+        return;
+    }
     boundaryTick(p,s,m,h);
+    if (s.coastalMode==2)
+    {
+        if (s.phase==Sailing && isNight(s) && homeDistance(s)<150)
+        {
+            s.step+=1;
+            if (s.step==HomeGates) s.phase=Complete;
+        }
+        return;
+    }
     if (s.mission==7) placementTick(p,s,h);
     if (s.mission==8) maydayTick(p,s,h);
     smokeTick(p,s,h);

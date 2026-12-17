@@ -48,8 +48,8 @@ function graphics(){
       if(kind==7.){
         p.xy+=grid.xy;
         vec2 g;
-        float edge=1.-smoothstep(.72,1.,max(abs(pos.x),abs(pos.y))/grid.z);
-        p.z=eta(p.xy,g)*edge;
+        float edge=1.-smoothstep(.68,.89,max(abs(pos.x),abs(pos.y))/grid.z);
+        p.z=eta(p.xy,g)*edge+.01*(1.-edge);
         n=normalize(vec3(-g*edge,1.));
       }
 
@@ -89,6 +89,7 @@ function graphics(){
     uniform float kind,clock,speed,cruise,cloud,fog,foam;
     // sunDir: world north, west, up. light: x daylight 0-1, y dusk glow 0-1, z night 0-1.
     uniform vec3 sunDir,light;
+    uniform float season,exposure;
     float hash(vec2 p){return fract(sin(dot(mod(p,1000.),vec2(71.1,29.7)))*4375.541);}
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -98,8 +99,9 @@ function graphics(){
     void main(){
       float day=light.x,dusk=light.y,night=light.z;
       vec3 sun=normalize(vec3(sunDir.xy,max(sunDir.z,.1)));
-      vec3 ambient=mix(vec3(.045,.06,.11),vec3(1.),day);
+      vec3 ambient=mix(vec3(.105,.15,.25),vec3(1.),day);
       vec3 warm=mix(vec3(1.),vec3(1.18,.82,.62),dusk*(1.-.6*cloud));
+      warm*=season==3.?vec3(.86,.95,1.08):season==2.?vec3(1.09,.94,.8):season==0.?vec3(.97,1.04,.98):vec3(1.);
       vec3 haze=mix(vec3(.75,.84,.86),vec3(.55,.6,.63),cloud)*ambient*warm;
       if(kind==4.){
         vec3 ray=normalize(world);
@@ -116,12 +118,12 @@ function graphics(){
         sky+=.28*(1.-cloud)*step(-.02,sunDir.z)*pow(max(0.,dot(ray,normalize(sunDir))),16.)*warm;
         // Sea fog and poor visibility wash the sky out toward the horizon.
         sky=mix(sky,haze,clamp((sqrt(fog)-1e-4)*600.,0.,1.)*(1.-.55*h));
-        gl_FragColor=vec4(sky,1.);
+        gl_FragColor=vec4(exposure*sky,1.);
         return;
       }
       vec3 e=normalize(eye-world);
       vec3 color;
-      if(kind==2. && grid.z>0. && max(abs(world.x-grid.x),abs(world.y-grid.y))<grid.z-2.)discard;
+      if(kind==2. && grid.z>0. && max(abs(world.x-grid.x),abs(world.y-grid.y))<grid.z*.91)discard;
       if(kind==2. || kind==7.){
         vec2 st=world.xy;
         float t=clock*.49;
@@ -140,6 +142,24 @@ function graphics(){
         color+=vec3(.95,.9,.74)*warm*(1.-.85*cloud)*step(0.,sunDir.z)*pow(max(0.,dot(normal,normalize(e+normalize(sunDir)))),104.);
         color=mix(color,(vec3(.26,.51,.59)+.12*(broad-.5))*ambient*warm,farMix*.62);
         color=mix(color,color*vec3(.62,.7,.74),cloud);
+        // Broken ribbons of warm light across the ripples near the town and the quays.
+        if(night>.01 && cruise==1.){
+          float along=world.y+normal.y*7.;
+          float lane=pow(max(0.,cos(along*.13+.24*sin(along*.37))),10.);
+          float strip=1.-smoothstep(80.,660.,abs(world.x+824.));
+          float dock=1.-smoothstep(50.,510.,abs(world.x+2240.));
+          float extent=smoothstep(-600.,70.,along)*(1.-smoothstep(1640.,2640.,along));
+          color+=night*vec3(1.,.58,.22)*max(strip,dock)*lane*extent*smoothstep(.64,1.35,fine)*.6;
+        }
+        if(night>.01 && cruise==1.){
+          // Angular streaks stretch down from the two main beacons towards the viewer.
+          vec2 ray=normalize(world.xy-eye.xy);
+          vec2 beacon=normalize(vec2(-1547.,-260.)-eye.xy);
+          vec2 mill=normalize(vec2(-413.,176.)-eye.xy);
+          float shimmer=pow(max(0.,dot(ray,beacon)),3500.)*step(mod(clock,5.),4.);
+          shimmer+=pow(max(0.,dot(ray,mill)),2500.)*step(mod(clock,10.),8.5);
+          color+=vec3(.97,.7,.36)*night*shimmer*smoothstep(.82,1.3,fine)*.6;
+        }
         float cap=smoothstep(.9,1.15,.55*broad+.45*noise(st*.045-t*.08)+.22*foam)*smoothstep(.7,1.,fine*.6+.4)*foam;
         color=mix(color,vec3(.84,.88,.88)*ambient,.75*cap*(1.-farMix*.4));
         vec2 v=world.xy-boat.xy;
@@ -159,17 +179,23 @@ function graphics(){
         vec3 normal=normalize(n);
         float d=max(0.,dot(normal,sun));
         color=tint*(vec3(.52,.64,.74)*ambient+.12*normal.z*day+vec3(.55,.45,.32)*warm*d*day);
+        if(kind==1. || kind==5.)color+=night*tint*vec3(.05,.085,.14);
         color+=.085*day*pow(max(0.,dot(normal,normalize(e+sun))),21.);
         color*=.72+.28*smoothstep(0.,1.,world.z);
         color*=1.-.33*cloud;
         if(kind==3.){
           if(tint.g>tint.r+.045){
+            if(season==0.)color*=vec3(1.08,1.32,.93);
+            if(season==2.)color=mix(color,vec3(.77,.37,.09)*ambient,.70+.18*sin(world.x*.19));
+            if(season==3.)color=mix(color,vec3(.78,.87,.94)*ambient,.28+.56*max(0.,normal.z));
             vec2 bark=world.xy+vec2(.55,-.7)*world.z;
             float leaf=noise(bark*1.23);
             float light=noise(bark*.4);
             color*=.49+.44*light+.44*leaf+.21*noise(bark*.093);
             color*=.65+.35*smoothstep(1.,13.,world.z);
             if(world.z>5.&&abs(normal.z)<.92&&leaf<.23&&light<.52)discard;
+          }else if(season==3.&&normal.z>.6&&world.z>1.){
+            color=mix(color,vec3(.85,.91,.98)*ambient,.85);
           }else if(tint.r>.72 && tint.b>.61 && abs(normal.z)<.1 && world.z>3.){
             vec2 grid=vec2(dot(world.xy,vec2(-normal.y,normal.x))*.29,world.z*.29);
             float windowMask=step(.24,fract(grid.x))*step(.4,fract(grid.y));
@@ -187,14 +213,14 @@ function graphics(){
         gl_FragColor=vec4(mix(c,haze,mist*.7),a);return;
       }
       // Emissive lights (kind 8) keep their colour and pierce light fog.
-      if(kind==8.){gl_FragColor=vec4(mix(tint,haze,mist*.45),1.);return;}
-      gl_FragColor=vec4(mix(color,cruise==1.?haze:mix(vec3(.71,.81,.84),vec3(.55,.6,.63),cloud),mist),1.);
+      if(kind==8.){gl_FragColor=vec4(exposure*mix(tint,haze,mist*.45),1.);return;}
+      gl_FragColor=vec4(exposure*mix(color,cruise==1.?haze:mix(vec3(.71,.81,.84),vec3(.55,.6,.63),cloud),mist),1.);
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const a=['pos','nor','col'].map(name=>gl.getAttribLocation(program,name));
-  const uni=Object.fromEntries(['eye','right','up','front','boat','projection','kind','clock','speed','aim','cruise','motion','phase','dirA','dirB','wave','grid','cloud','fog','foam','sunDir','light'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  const uni=Object.fromEntries(['eye','right','up','front','boat','projection','kind','clock','speed','aim','cruise','motion','phase','dirA','dirB','wave','grid','cloud','fog','foam','sunDir','light','season','exposure'].map(name=>[name,gl.getUniformLocation(program,name)]));
   const tri=(arr,p,q,r,tint)=>{
     const normal=unit(cross(sub(q,p),sub(r,p)));
     for(const v of [p,q,r])arr.push(...v,...normal,...tint)
@@ -341,7 +367,7 @@ function graphics(){
   // Seabirds: body and two flapping wings, about 1.3 m span. Folded when resting.
   function birds(arr,s,eye){
     const grey=[.66,.69,.72],white=[.95,.95,.94],tip=[.12,.13,.15];
-    for(let i=0;i<MaxBirds;i++){
+    for(let i=0;i<visibleGulls(s,detailLevel());i++){
       const x=world.bx[i],y=-world.by[i],z=world.bz[i];
       if(Math.hypot(x-eye[0],y-eye[1])>1600)continue;
       const resting=world.bmode[i]>=1,yaw=resting?(i*1.7)%6.283:Math.atan2(world.bvy[i],world.bvx[i]);
@@ -505,12 +531,39 @@ function graphics(){
     const glow=[];
     const night=skyLight(s).light[2]+.6*s.fog;
     civil(lit,glow,s,night);
+    if(Math.hypot(s.x+820,s.y+1600)<2400){
+      const palette=[[1,.32,.18],[.16,.65,.76],[1,.77,.24],[.98,.93,.8]];
+      const count=beachCount(s,detailLevel());
+      for(let i=0;i<count;i++){
+        const y=935+(i*79)%1080,x=-881+((i*37)%28);
+        const col=palette[i%4],walk=7*Math.sin(s.time*.15+i);
+        box(lit,x+1,y+walk,2.88,.5,.5,1.55,col);
+        box(lit,x+1,y+walk,3.8,.34,.34,.4,[.85,.64,.49]);
+        if(seasonOf(s)===1&&i%2===0){
+          box(lit,x,y,3.1,.12,.12,2,white);
+          box(lit,x,y,4.14,2.8,2.8,.25,palette[(i+1)%4]);
+          box(lit,x-3,y,2.75,.15,4,1.3,col);
+          box(lit,x+1,y+2,2.35,1.8,.8,.42,white);
+        }
+      }
+      if(shoreIce(s))for(let i=0;i<34;i++)
+        box(lit,-798+11*Math.sin(i),990+i*30,.12,5+i%6,8+i%9,.26,[.71,.85,.96]);
+    }
+    if(night>.05){
+      for(let i=0;i<52;i++){
+        const col=i%4?[1,.72,.36]:[.6,.89,1];
+        box(glow,-981,900+i*23,8,2,2,2,col);
+        box(glow,-2380-i*5,1060+i*10,8,2,2,2,col);
+      }
+      box(glow,-1060,246,24,2,2,2,[1,.72,.46]);
+    }
     if(typeof launch!=='undefined'&&launch.campaign)campaignScene(lit,flat,glow,s,hull,night);
     birds(lit,s,window.lastCam?window.lastCam.eye:[s.x,-s.y,10]);
     if(night>.05){
       const t=s.time;
-      if(t%5<4)box(glow,-1547,-260,66.5,3,3,2.4,[1,.95,.8]);
-      if(t%10<8.5)box(glow,-413,176,11.5,1.2,1.2,1.2,[1,.96,.86]);
+      const beaconSize=clampTo(Math.hypot(s.x+1547,s.y-260)*.005,3,14);
+      if(t%5<4)box(glow,-1547,-260,66.5,beaconSize,beaconSize,beaconSize,[1,.95,.8]);
+      if(t%10<8.5)box(glow,-413,176,11.5,beaconSize*.4,beaconSize*.4,beaconSize*.4,[1,.96,.86]);
       for(const [x,y,z,col] of [[6,0,11.6,[1,.98,.9]],[7.6,3.4,6.3,[1,.15,.1]],[7.6,-3.4,6.3,[.15,1,.35]],[-18.6,0,3.6,[1,.98,.9]]])
         box(glow,...hull(x,y,z),.45,.45,.45,col);
     }
@@ -540,17 +593,22 @@ function graphics(){
       if(cam===1 && !gun && !deck && pan!==0)eye=[s.x-57*Math.cos(angle)+9*Math.sin(angle),-s.y+57*Math.sin(angle)+9*Math.cos(angle),16+k*s.heave];
       if(!deck||gun)target=[eye[0]+Math.cos(angle),eye[1]-Math.sin(angle),eye[2]+pitch];
     }
+    if(photo){
+      eye=photo.eye;bank=0;
+      target=[eye[0]+Math.cos(photo.yaw),eye[1]-Math.sin(photo.yaw),eye[2]+Math.tan(photo.pitch)];
+    }
     const front=unit(sub(target,eye));
     let right=unit(cross(front,[0,0,1])),up=cross(right,front);
     if(bank){
       const cb=Math.cos(bank),sb=Math.sin(bank);
       right=right.map((v,i)=>v*cb-up[i]*sb);up=cross(right,front);
     }
-    const f=s.voyage?(gun?Math.min(3.9,2.18*ratio):Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
+    const f=photo?1/Math.tan(photo.fov*Rad/2):s.voyage?(gun?Math.min(3.9,2.18*ratio):Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
     window.lastCam={eye,front,up};
     gl.viewport(0,0,w,h);gl.clearColor(.71,.81,.84,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const [name,value] of Object.entries({eye,right,up,front,boat:[s.x,-s.y,-s.yaw]}))gl.uniform3fv(uni[name],value);
     gl.uniform2f(uni.projection,f/ratio,f);
+    gl.uniform1f(uni.season,seasonOf(s));gl.uniform1f(uni.exposure,photo?2**photo.ev:1);
     gl.uniform1f(uni.clock,s.time);gl.uniform1f(uni.speed,s.u);
     gl.uniform1f(uni.cruise,s.voyage?1:0);gl.uniform1f(uni.aim,-s.aim);
     const om=waveOmega(s),d=s.windFrom+Math.PI,turn=2*Math.PI;
@@ -571,7 +629,7 @@ function graphics(){
       for(const cell of terrain){
         if(cell.x===undefined || Math.hypot(cell.x-s.x,cell.y+s.y)<q.far)draw(cell.b,3);
       }
-      for(let i=0;i<3;i++)if(afloat(s,i))draw(localTargets[i],0);
+      for(let i=0;i<3;i++)if(!s.coastalMode&&afloat(s,i))draw(localTargets[i],0);
     }else draw(land,0);
     draw(boat,1);draw(turret,5);draw(ocean,2);
     if(half)draw(seaGrid(),7);

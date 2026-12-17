@@ -1,6 +1,6 @@
 """Generate one offline file. No network, bundler or duplicated JS physics model."""
 from pathlib import Path
-import base64, re
+import base64, re, json, configparser
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'BuildLocal'
 OUT.mkdir(exist_ok=True)
@@ -30,10 +30,15 @@ def source_as_js():
     return source
 
 def build():
+    credits=configparser.ConfigParser(interpolation=None)
+    credits.read(ROOT/'Config/DefaultGame.ini',encoding='utf-8-sig')
+    meta=dict(credits['MY207.Credits'])
+    meta['version']=credits['/Script/EngineSettings.GeneralProjectSettings']['ProjectVersion']
     core=source_as_js()
     (OUT/'model.js').write_text(core,encoding='utf-8')
     template=(ROOT/'Preview/index.html').read_text(encoding='utf-8')
-    for key,src in [('MODEL',core),('SCENE',(ROOT/'Preview/scene.js').read_text(encoding='utf-8')),
+    for key,src in [('MODEL',core),('META',json.dumps(meta).replace('<',r'\u003c')),
+                    ('PHOTO_MODE',(ROOT/'Preview/photo.js').read_text(encoding='utf-8')),('SCENE',(ROOT/'Preview/scene.js').read_text(encoding='utf-8')),
                     ('REGION',(ROOT/'Preview/region.js').read_text(encoding='utf-8')),
                     ('VOYAGE',(ROOT/'Preview/voyage.js').read_text(encoding='utf-8')),
                     ('NAVDATA',base64.b64encode((ROOT/'Content/Data/Swina.nav').read_bytes()).decode()),
