@@ -306,6 +306,7 @@ function launchCampaign(c,saved=null){
   runId=saved?saved.runId:Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   if(saved){
     Object.assign(sim,saved.sim);
+    if(saved.bridge){bridge=newBridge();for(const k in saved.bridge)bridge[k]=Array.isArray(saved.bridge[k])?Float64Array.from(saved.bridge[k]):saved.bridge[k];route=saved.route||[]}
     for(const [dst,src] of [[world,saved.world],[play,saved.play]])for(const k in src)dst[k]=Array.isArray(src[k])?Float64Array.from(src[k]):src[k];
     checkpoint=cloneRun();syncSky();draw();
   }
@@ -409,7 +410,7 @@ function quitGame(){
 // ---------- Saves ----------
 function snapshotSave(){
   const arr=o=>{const r={};for(const k in o)r[k]=o[k] instanceof Float64Array?Array.from(o[k]):o[k];return r};
-  return {v:1,saved:Date.now(),profile:players.current,launch:{...launch},runId,sim:{...sim},world:arr(world),play:arr(play),
+  return {v:1,saved:Date.now(),profile:players.current,launch:{...launch},runId,sim:{...sim},world:arr(world),play:arr(play),bridge:arr(bridge),route,
     title:missions[launch.campaign]?.title||'Rejs'};
 }
 function saveGame(slot){

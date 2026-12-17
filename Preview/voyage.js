@@ -120,7 +120,7 @@ function updateDeck(){
   put('fast','×'+factor+'  ·  H');put('ukf','UKF '+(radio+1));put('scope',zoom===1?'Lornetka':'Zoom ×'+zoom);
   put('deck',gun?'Schowaj 23 mm':'Działko 23 mm');
   put('mapKey',overview?'Wróć':'Mapa');
-  put('view',gun||overview?'Powrót ↻':camera===2?'Sterówka ↻':'Z rufy ↻');
+  put('view',gun||overview?'Powrót ↻':camera===4?'Sterówka ↻':camera===2?'Skrzydło ↻':'Z rufy ↻');
 }
 function onboard(key){
   if(!active||!sim.voyage||paused||sim.phase!==Sailing)return false;
@@ -223,7 +223,8 @@ function glass(s){
   }
   const map=overview||!camera;
   if(!map&&camera){
-    const rain=Math.round(quality().rain*rainOf(s)),slant=clampTo(Math.sin(s.windFrom-s.yaw-(gun?s.aim:pan))*.6,-.6,.6);
+    // Wipers in the bridge view clear most of the streaks.
+    const rain=Math.round(quality().rain*rainOf(s)*(inBridge()&&bridge.wipers>0?.25:1)),slant=clampTo(Math.sin(s.windFrom-s.yaw-(gun?s.aim:pan))*.6,-.6,.6);
     const snow=snowing(s);
     g.strokeStyle='#c9dde6'+(rain>0?'55':'00');g.lineWidth=snow?2:1;g.beginPath();
     for(let i=0;i<rain;i++){
@@ -231,6 +232,7 @@ function glass(s){
       g.moveTo(x,y);g.lineTo(x+slant*(snow?3:18),y+(snow?2:18));
     }
     g.stroke();
+    bridgeOverlay(g);
     if(seasonOf(s)===2&&s.x<-510&&s.x>-2500&&s.y<0&&s.y>-3200){
       for(let j=0;j<quality().spray;j++){
         g.fillStyle=j%2?'#be7d39bf':'#e5ac4ba3';

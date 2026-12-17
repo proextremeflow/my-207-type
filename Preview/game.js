@@ -26,6 +26,9 @@ const bindings=[
   ['Comma',',','Wiatr 15° w lewo (niezależny kierunek)','Pogoda'],['Period','.','Wiatr 15° w prawo (niezależny kierunek)','Pogoda'],
   ['Digit0','0','Pogoda losowa','Pogoda'],
   ['Digit7','7','Spacer po pokładzie: W/S krok, A/D lub U/O obrót, Y patrz na wprost','Kamera'],
+  ['Numpad5','Num 5','Autopilot wł./wył. (kurs bieżący)','Mostek'],['Numpad7','Num 7 / 9','Kurs zadany −1° / +1°','Mostek'],['Numpad1','Num 1 / 3','Kurs zadany −10° / +10°','Mostek'],
+  ['Backquote','`','Syrena','Mostek'],['Semicolon',';','Wycieraczki: wył. / przerywane / ciągłe','Mostek'],['Quote',"'",'Światła nawigacyjne','Mostek'],
+  ['Backslash','\\','Jasność ekranów','Mostek'],['Slash','/','Potwierdź alarmy','Mostek'],
   ['Numpad4','Num 4','Działko: obrót w lewo','Działko'],['Numpad6','Num 6','Działko: obrót w prawo','Działko'],
   ['Numpad8','Num 8','Działko: lufa w górę','Działko'],['Numpad2','Num 2','Działko: lufa w dół','Działko'],['Numpad0','Num 0','Działko: ogień','Działko'],
   ['BracketLeft','[','Trał akustyczny: moc −','Trał'],['BracketRight',']','Trał akustyczny: moc + / trał elektromagnetyczny: impuls','Trał'],
@@ -76,10 +79,10 @@ function control(key,down){
   instruments();
 }
 function setView(index){
-  camera=draw3d?(sim.voyage?(index===2||index===3?index:1):index%4):0;
+  camera=draw3d?(sim.voyage?(index===2||index===3||index===4?index:1):index%4):0;
   el('ocean').hidden=!camera;el('chart').hidden=!!camera;
   el('view').hidden=!draw3d;
-  put('view',sim.voyage&&camera===3?'Operator trału ↻':['Plan • 3D ↻','Z rufy ↻','Skrzydło ↻','Z burty ↻'][camera]);
+  put('view',sim.voyage&&camera===4?'Sterówka ↻':sim.voyage&&camera===3?'Operator trału ↻':['Plan • 3D ↻','Z rufy ↻','Skrzydło ↻','Z burty ↻'][camera]);
   if(sim.voyage)updateDeck();
   draw();
 }
@@ -88,7 +91,7 @@ function swapView(){
   if(sim.voyage){
     controlsOff();pan=0;zoom=1;
     if(gun||overview||operator){gun=false;overview=false;operator=false;setView(1)}
-    else setView(camera===1?2:1);
+    else setView(camera===1?2:camera===2?4:1);
     instruments();
   }else setView(camera+1);
 }
@@ -122,7 +125,7 @@ function start(isDemo=false,preset=0,config=null){
   document.activeElement?.blur();window.scrollTo(0,0);
   carry=0;last=performance.now();lastDraw=-Infinity;
   initVoyage(preset);syncSky();
-  world=newWorld();initWorld(world,sim);
+  world=newWorld();initWorld(world,sim);resetBridge();
   setView(isDemo||preset?1:0);instruments();
   cancelAnimationFrame(frameId);frameId=requestAnimationFrame(advance);
 }
@@ -182,7 +185,7 @@ function advance(t){
   padAxes();deckStep(real);
   while(carry>=Dt && sim.phase<Berth){
     if(demo)demoInput(sim);
-    if(sim.voyage){voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));worldTick(world,sim,coast);if(launch.campaign)campaignStep()}
+    if(sim.voyage){voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));worldTick(world,sim,coast);bridgeTick(bridge,sim,coast);if(launch.campaign)campaignStep()}
     else tick(sim);
     carry-=Dt;
   }
@@ -264,6 +267,7 @@ window.addEventListener('keydown',e=>{
   if(k==='Tab'&&active&&sim.voyage&&!paused)e.preventDefault();
   if(!active&&/^Digit[1-7]$/.test(k))start(false,Number(k.at(-1)));
   else if(!active&&k==='KeyF')start(false,+el('port').value);
+  else if(bridgeKey(k,true))return;
   else if(weatherKey(k))return;
   else if(onboard(k))return;
   else if(k==='KeyT')start(true);
@@ -288,13 +292,17 @@ for(const [id,key] of Object.entries({fast:'KeyH',mapKey:'Tab',deck:'KeyG',scope
   el(id).onclick=()=>onboard(key);
 }
 let drag=null;
+el('scene').addEventListener('contextmenu',e=>{if(inBridge())e.preventDefault()});
 el('scene').addEventListener('pointerdown',e=>{
+  if(sim.voyage&&!paused&&e.target.tagName==='CANVAS'&&bridgePointer(e,'down')){e.target.setPointerCapture(e.pointerId);return}
   if(!sim.voyage||paused||overview||e.target.tagName!=='CANVAS'||e.button!==0)return;
   e.target.setPointerCapture(e.pointerId);
   if(gun)control('Space',true);
   else drag={x:e.clientX,pan,id:e.pointerId};
 });
+el('scene').addEventListener('pointerup',e=>{bridgePointer(e,'up')});
 el('scene').addEventListener('pointermove',e=>{
+  if(bridgePointer(e,'move'))return;
   if(drag?.id===e.pointerId && !paused&&!overview&&!gun)
     pan=clampTo(drag.pan+(drag.x-e.clientX)*3/el('scene').clientWidth/zoom,-Math.PI,Math.PI);
 });
