@@ -88,3 +88,25 @@ Path('BuildLocal/sea.js').write_text(test,encoding='utf-8')
 actual=json.loads(run('node','BuildLocal/sea.js'))
 assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
 print('OK  C++ and JS cruise, echo, shots and splash position agree.')
+
+# 0.3: weather, fictional sweep, training targets and missions in C++, then the same sample in JS.
+run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tests/missions.cpp','-o','BuildLocal/missions')
+out=run('BuildLocal/missions')
+print('\n'.join(l for l in out.splitlines() if l.startswith('OK')))
+expected=list(map(float,re.search('WEATHER (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const s=newState();
+startMission(s,4,0,0,0);
+toggleGear(s);
+for(let i=0;i<120*90;i++){
+    s.helm=i<120*30 ? 0.6 : i<120*50 ? -1 : 0.2;
+    if(i===120*60)setWind(s,30*Rad);
+    if(i===120*70)setWeather(s,8);
+    voyageTick(s,m,i%240<120 ? 1 : -1,i%97===0);
+}
+console.log(JSON.stringify([s.x,s.y,s.yaw,s.roll,s.pitch,s.heave,s.sea,s.windFrom,s.strain,s.gearOut,s.shots,s.dist]));
+"""
+Path('BuildLocal/weather.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/weather.js'))
+assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
+print('OK  C++ and JS weather, wave motion, sweep gear and gunnery agree.')

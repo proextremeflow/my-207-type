@@ -32,6 +32,16 @@ constexpr int Outside = 4;
 constexpr int Timeout = 5;
 constexpr int Parted = 6;
 constexpr int Aground = 7;
+constexpr int Complete = 8;
+// Fictional sweep gear states. Game rules only, see Docs/MinesweepingGameplay.md.
+constexpr int GearStowed = 0;
+constexpr int GearDeploying = 1;
+constexpr int GearStreamed = 2;
+constexpr int GearRecovering = 3;
+constexpr int GearFault = 4;
+constexpr int MaxTargets = 8;
+constexpr double Gravity = 9.81;
+constexpr double Pi = 3.141592653589793;
 
 struct State
 {
@@ -71,6 +81,42 @@ struct State
     int shots = 0;
     int hits = 0;
     int lastHit = 0;
+    // Weather 0-10, inspired by the Beaufort scale. Game approximation, see Docs/WeatherSystem.md.
+    double sea = 0.0;
+    double seaGoal = 0.0;
+    double windFrom = -90.0 * Rad;
+    double windGoal = -90.0 * Rad;
+    int randomWeather = 0;
+    double nextWeather = 90.0;
+    double seed = 20701.0;
+    double heave = 0.0;
+    double pitch = 0.0;
+    double roll = 0.0;
+    double maxSea = 0.0;
+    // Fictional contact sweep and training targets.
+    int gear = GearStowed;
+    double gearOut = 0.0;
+    double strain = 0.0;
+    double tension = 0.0;
+    double maxStrain = 0.0;
+    int faults = 0;
+    int targets = 0;
+    double areaX = 4600.0;
+    double areaY = -2700.0;
+    double areaHalf = 400.0;
+    double areaSeed = 1.0;
+    int found = 0;
+    int cleared = 0;
+    double foundTime = -100.0;
+    double clearTime = -100.0;
+    int trainingShots = 0;
+    // Mission system. 0 keeps the 0.2 free cruise and target range unchanged.
+    int mission = 0;
+    int step = 0;
+    double rampFrom = 0.0;
+    double rampTo = 0.0;
+    double rampTime = 0.0;
+    double dist = 0.0;
 };
 
 inline double clampTo(double n, double lo, double hi)
@@ -147,6 +193,89 @@ inline void neutral(State& s)
     s.portCmd = 0.0;
     s.stbdCmd = 0.0;
 }
+// Weather 0-10. Approximate, game-oriented relations, never a marine forecast.
+// Wind speed follows the empirical Beaufort relation v = 0.836 B^1.5 m/s.
+inline double windSpeed(const State& s) { return 0.836*std::pow(s.sea,1.5); }
+inline double gustFactor(const State& s)
+{
+    return 1.0 + 0.14*std::sin(0.31*s.time) + 0.06*std::sin(1.7*s.time+0.4);
+}
+// Wind blows from windFrom (0 north, 90 deg east). Harbor and voyage share the formula.
+inline double windX(const State& s) { return -windSpeed(s)*gustFactor(s)*std::cos(s.windFrom); }
+inline double windY(const State& s) { return -windSpeed(s)*gustFactor(s)*std::sin(s.windFrom); }
+// Breakwaters, river and lagoon reduce waves. The docking basin is always sheltered.
+inline double shelter(const State& s)
+{
+    if (!s.voyage) return 0.25;
+    if (s.x < -13660.0) return 0.55;
+    if (s.x < -1150.0) return 0.3;
+    if (s.x < 150.0) return 0.6;
+    return 1.0;
+}
+// Probable wave height in metres, close to the usual Beaufort table: 0.09 m at 1, 9 m at 10.
+inline double waveHeight(const State& s) { return 0.09*s.sea*s.sea*shelter(s); }
+inline double wavePeriod(const State& s) { return 3.2 + 0.85*s.sea; }
+inline double waveOmega(const State& s) { return 2.0*Pi/wavePeriod(s); }
+inline double waveNumber(const State& s) { return waveOmega(s)*waveOmega(s)/Gravity; }
+// Two deterministic wave trains travel downwind. The renderers use the same surface.
+inline double waveAt(const State& s, double x, double y)
+{
+    const double d = s.windFrom + Pi;
+    const double w = waveOmega(s);
+    const double k = waveNumber(s);
+    const double a = w*s.time - k*(x*std::cos(d) + y*std::sin(d));
+    const double b = 1.37*w*s.time - 1.8769*k*(x*std::cos(d+0.35) + y*std::sin(d+0.35)) + 1.3;
+    return 0.5*waveHeight(s)*(0.69*std::sin(a) + 0.31*std::sin(b));
+}
+inline double waveBody(const State& s, double a, double b) { return waveAt(s,pointX(s,a,b),pointY(s,a,b)); }
+inline double rainOf(const State& s) { return clampTo((s.sea-5.5)/3.5,0.0,1.0); }
+inline double cloudOf(const State& s) { return clampTo(0.15+0.085*s.sea,0.0,1.0); }
+inline double sprayOf(const State& s) { return clampTo((s.sea-4.0)/5.0,0.0,1.0)*shelter(s); }
+// Metres. 24 km in fair weather, about 2 km at level 10 in rain.
+inline double visibility(const State& s)
+{
+    return 24000.0*std::exp(-0.36*bigger(0.0,s.sea-3.0))*(1.0-0.25*rainOf(s));
+}
+inline void setWeather(State& s, double level)
+{
+    s.seaGoal = clampTo(std::floor(level+0.5),0.0,10.0);
+}
+inline void setWind(State& s, double fromRad)
+{
+    s.windGoal = std::atan2(std::sin(fromRad),std::cos(fromRad));
+}
+// Deterministic Park-Miller generator stored as an exact double. Same in C++ and JS.
+inline double lcg(double n)
+{
+    const double p = n*16807.0;
+    return p - std::floor(p/2147483647.0)*2147483647.0;
+}
+inline double nextRandom(State& s)
+{
+    s.seed = lcg(s.seed);
+    return s.seed/2147483647.0;
+}
+inline void weatherStep(State& s)
+{
+    s.sea = approach(s.sea,s.seaGoal,0.12*Dt);
+    const double turn = std::atan2(std::sin(s.windGoal-s.windFrom),std::cos(s.windGoal-s.windFrom));
+    s.windFrom += clampTo(turn,-4.0*Rad*Dt,4.0*Rad*Dt);
+    s.maxSea = bigger(s.maxSea,s.sea);
+}
+// Display motion with first-order lags. The horizontal integrator stays the only motion model.
+inline void hullMotion(State& s)
+{
+    const double bow = waveBody(s,13.0,0.0);
+    const double aft = waveBody(s,-13.0,0.0);
+    const double port = waveBody(s,0.0,-3.0);
+    const double stbd = waveBody(s,0.0,3.0);
+    const double heaveTo = 0.75*(bow+aft+port+stbd)*0.25;
+    const double pitchTo = clampTo(0.8*std::atan((bow-aft)/26.0),-10.0*Rad,10.0*Rad);
+    const double rollTo = clampTo(2.4*std::atan((port-stbd)/6.0),-22.0*Rad,22.0*Rad);
+    s.heave += (heaveTo-s.heave)*Dt/0.6;
+    s.pitch += (pitchTo-s.pitch)*Dt/0.8;
+    s.roll += (rollTo-s.roll)*Dt/1.2;
+}
 inline double shaft(double n, double request)
 {
     // Cross neutral before engaging reverse. Exponential spool and rate limit.
@@ -168,6 +297,7 @@ inline void tick(State& s)
 {
     if (s.phase >= Berth) return;
     s.time += Dt;
+    weatherStep(s);
     s.port = shaft(s.port,s.portCmd);
     s.stbd = shaft(s.stbd,s.stbdCmd);
     s.rudder = approach(s.rudder,clampTo(s.helm,-1.0,1.0)*32.0*Rad,6.0*Rad*Dt);
@@ -193,10 +323,22 @@ inline void tick(State& s)
         fy += dy;
         mz += dy*a;
     }
-    const double air = -sn*(0.0-speedX(s,0,0)) + c*(s.wind-speedY(s,0,0));
+    const double wx = windX(s);
+    const double wy = windY(s);
+    const double air = -sn*(wx-speedX(s,0,0)) + c*(s.wind+wy-speedY(s,0,0));
     const double windLoad = 0.5*1.225*108.0*signedSq(air);
     fy += windLoad;
     mz += 1.8*windLoad;
+    // Weather loads are zero at level 0. True wind on the frontal area, wave slopes
+    // under the bow and stern, and added resistance. Scaled for play, not certified.
+    fx += 0.5*1.225*38.0*signedSq(c*wx+sn*wy);
+    const double slopeBow = (waveBody(s,13.0,3.0)-waveBody(s,13.0,-3.0))/6.0;
+    const double slopeAft = (waveBody(s,-13.0,3.0)-waveBody(s,-13.0,-3.0))/6.0;
+    const double slopeLong = (waveBody(s,13.0,0.0)-waveBody(s,-13.0,0.0))/26.0;
+    const double grip = 0.06*Mass*Gravity;
+    fx -= 0.5*grip*slopeLong + 30.0*waveHeight(s)*waveHeight(s)*signedSq(s.u);
+    fy -= grip*0.5*(slopeBow+slopeAft);
+    mz -= grip*0.5*(slopeBow-slopeAft)*9.0;
 
     // Support points approximate the actual deck outline, not the bounding box.
     for (int i=0; !s.voyage && i<18; ++i)
@@ -277,6 +419,7 @@ inline void tick(State& s)
     if (s.yaw < -180.0*Rad) s.yaw += 360.0*Rad;
     s.x += Dt*speedX(s,0,0);
     s.y += Dt*speedY(s,0,0);
+    hullMotion(s);
     if (s.voyage) return;
     if (std::abs(s.x)>83.0 || s.y < -65.0) s.phase = Outside;
     if (s.time >= Limit) s.phase = Timeout;
@@ -360,6 +503,28 @@ inline double echo(const State& s, const Coast& m)
     }
     return 1.7+12*(1-std::exp(-d/112))+0.55*std::sin(s.x*.004);
 }
+// Fictional training targets in a generated exercise area. Fixed seeds reproduce a layout.
+inline double unitHash(double seed, int i)
+{
+    return lcg(lcg(lcg(seed + 7919.0*(i+1))))/2147483647.0;
+}
+inline double targetX(const State& s, int i) { return s.areaX + (unitHash(s.areaSeed,2*i)-0.5)*2.0*s.areaHalf; }
+inline double targetY(const State& s, int i) { return s.areaY + (unitHash(s.areaSeed,2*i+1)-0.5)*2.0*s.areaHalf; }
+inline bool isFound(const State& s, int i) { return (s.found & (1<<i)) != 0; }
+inline bool isCleared(const State& s, int i) { return (s.cleared & (1<<i)) != 0; }
+inline int foundCount(const State& s)
+{
+    int n=0;
+    for (int i=0;i<s.targets;++i) if (isFound(s,i)) n+=1;
+    return n;
+}
+inline int clearedCount(const State& s)
+{
+    int n=0;
+    for (int i=0;i<s.targets;++i) if (isCleared(s,i)) n+=1;
+    return n;
+}
+inline double gunSway(const State& s) { return 0.25*s.roll; }
 // Floating arcade targets. Horizontal aim only, no ballistic or damage simulation.
 inline double markerX(int i) { return i==0 ? 3990 : i==1 ? 4020 : 4040; }
 inline double markerY(int i) { return i==0 ? -3400 : i==1 ? -3433 : -3357; }
@@ -373,8 +538,8 @@ inline bool shoot(State& s)
     s.shotTime=s.time;
     s.shots+=1;
     s.lastHit=0;
-    const double dx=std::cos(s.yaw+s.aim);
-    const double dy=std::sin(s.yaw+s.aim);
+    const double dx=std::cos(s.yaw+s.aim+gunSway(s));
+    const double dy=std::sin(s.yaw+s.aim+gunSway(s));
     double reach=205;
     int best=-1;
     for (int i=0;i<3;++i)
@@ -389,19 +554,164 @@ inline bool shoot(State& s)
             reach=along;
         }
     }
+    // Surfaced fictional training targets share the same arcade aim rule.
+    int training=-1;
+    for (int i=0;i<s.targets;++i)
+    {
+        if (!isFound(s,i) || isCleared(s,i)) continue;
+        const double x=targetX(s,i)-mountX(s);
+        const double y=targetY(s,i)-mountY(s);
+        const double along=dx*x+dy*y;
+        if (along>3 && along<reach && std::abs(dy*x-dx*y)<3.0)
+        {
+            training=i;
+            best=-1;
+            reach=along;
+        }
+    }
+    if (s.targets>0) s.trainingShots+=1;
     if (best>=0) { s.hits=s.hits | (1<<best); s.lastHit=1; }
+    if (training>=0) { s.cleared=s.cleared | (1<<training); s.lastHit=2; s.clearTime=s.time; }
     s.flashX=mountX(s)+3*dx;
     s.flashY=mountY(s)+3*dy;
     s.splashX=mountX(s)+reach*dx;
     s.splashY=mountY(s)+reach*dy;
     return true;
 }
-inline void voyageTick(State& s, const Coast& m, int aimStep, bool firing)
+// Abstract contact sweep. Fictional rules, no real procedure, equipment or parameters.
+// Gear streams astern in a band 40-220 m behind the ship and 55 m to each side.
+inline void toggleGear(State& s)
+{
+    if (!s.voyage || s.phase!=Sailing) return;
+    if (s.gear==GearStowed) s.gear=GearDeploying;
+    else s.gear=GearRecovering;
+}
+inline void sweepTick(State& s)
+{
+    const double speed=std::abs(s.u);
+    s.tension = s.gear==GearStowed ? 0.0 : s.gearOut*(std::pow(speed/4.8,2.0)
+              + 0.9*std::abs(s.r)/(3.5*Rad) + 0.035*s.sea*shelter(s));
+    if (s.gear==GearDeploying)
+    {
+        s.gearOut=approach(s.gearOut,1.0,Dt/20.0);
+        if (s.gearOut>=1.0) s.gear=GearStreamed;
+    }
+    if (s.gear==GearRecovering)
+    {
+        s.gearOut=approach(s.gearOut,0.0,Dt/(s.strain>=1.0 ? 30.0 : 15.0));
+        if (s.gearOut<=0.0) { s.gear=GearStowed; s.strain=0.0; }
+    }
+    if (s.gear==GearDeploying || s.gear==GearStreamed)
+    {
+        s.strain = s.tension>1.0 ? s.strain+Dt*0.6*(s.tension-1.0) : bigger(0.0,s.strain-Dt*0.05);
+        if (s.strain>=1.0) { s.strain=1.0; s.gear=GearFault; s.faults+=1; }
+    }
+    s.maxStrain=bigger(s.maxStrain,s.strain);
+    if (s.gear!=GearStreamed || speed<1.0) return;
+    const double c=std::cos(s.yaw);
+    const double sn=std::sin(s.yaw);
+    for (int i=0;i<s.targets;++i)
+    {
+        if (isFound(s,i)) continue;
+        const double dx=targetX(s,i)-s.x;
+        const double dy=targetY(s,i)-s.y;
+        const double along=dx*c+dy*sn;
+        const double side=-dx*sn+dy*c;
+        if (along<-40.0 && along>-220.0 && std::abs(side)<55.0)
+        {
+            s.found=s.found | (1<<i);
+            s.foundTime=s.time;
+        }
+    }
+}
+// Missions 1-5 and sandbox 6. Positions are game waypoints checked by Tests/voyage.cpp.
+inline int checkpointCount(const State& s) { return s.mission==1 ? 4 : s.mission==2 ? 2 : s.mission==5 ? 1 : 0; }
+inline double checkpointX(const State& s, int i)
+{
+    if (s.mission==1) return i==0 ? 1400.0 : i==1 ? 1300.0 : i==2 ? 390.0 : -2250.0;
+    if (s.mission==2) return i==0 ? 390.0 : -870.0;
+    return -530.0;
+}
+inline double checkpointY(const State& s, int i)
+{
+    if (s.mission==1) return i==0 ? 5200.0 : i==1 ? 600.0 : i==2 ? -250.0 : -498.0;
+    if (s.mission==2) return i==0 ? -250.0 : 128.0;
+    return 78.0;
+}
+inline double checkpointRange(const State& s, int i)
+{
+    return norm2d(s.x-checkpointX(s,i),s.y-checkpointY(s,i));
+}
+inline void startMission(State& s, int mission, int preset, double level, int count)
+{
+    embark(s, mission==1 ? 6 : mission==2 ? 7 : mission==3 || mission==4 ? 4 : mission==5 ? 1 : preset);
+    s.mission=mission;
+    s.step=0;
+    if (mission==1) { s.x=1300; s.y=9800; s.yaw=-95*Rad; }
+    if (mission==2) { s.x=2600; s.y=1600; s.yaw=-140*Rad; s.windFrom=-45*Rad; s.windGoal=s.windFrom; }
+    if (mission==3 || mission==4) { s.x=3950; s.y=-2700; s.yaw=0; }
+    if (mission==5) { s.x=-530; s.y=78; s.yaw=-23*Rad; }
+    if (mission>=1 && mission<=5)
+    {
+        s.u=mission==1 || mission==2 ? 3.2 : 2.4;
+        s.portCmd=mission==1 || mission==2 ? 0.6 : 0.4;
+        s.stbdCmd=s.portCmd;
+        s.port=s.portCmd;
+        s.stbd=s.stbdCmd;
+    }
+    const double startSea = mission==1 ? 2.0 : mission==2 ? 2.0 : mission==3 ? 1.0 : mission==4 ? 6.0 : mission==5 ? 3.0 : level;
+    s.sea=clampTo(startSea,0.0,10.0);
+    s.seaGoal=s.sea;
+    s.maxSea=s.sea;
+    if (mission==2) { s.rampFrom=2.0; s.rampTo=8.0; s.rampTime=420.0; }
+    s.targets = mission==3 || mission==5 ? 4 : mission==4 ? 5 : mission==6 ? count : 0;
+    s.targets = s.targets<0 ? 0 : s.targets>MaxTargets ? MaxTargets : s.targets;
+    s.areaSeed = 1000.0*mission + 37.0*s.targets + 11.0*std::floor(s.sea) + 1.0;
+}
+inline double missionProgress(const State& s)
+{
+    if (s.phase==Complete) return 1.0;
+    const double sweep = s.targets>0 ? (foundCount(s)+clearedCount(s))/(2.0*s.targets) : 0.0;
+    if (s.mission==1 || s.mission==2) return 1.0*s.step/checkpointCount(s);
+    if (s.mission==5) return (s.step>=1 ? 0.2 : 0.0) + 0.6*sweep;
+    return sweep;
+}
+inline void missionTick(State& s)
+{
+    if (!s.mission || s.phase!=Sailing) return;
+    if (s.rampTime>0.0) s.seaGoal=s.rampFrom+(s.rampTo-s.rampFrom)*clampTo(s.time/s.rampTime,0.0,1.0);
+    if (s.mission==1 || s.mission==2)
+    {
+        if (checkpointRange(s,s.step)<180.0) s.step+=1;
+        if (s.step>=checkpointCount(s)) s.phase=Complete;
+        return;
+    }
+    const bool done = s.targets>0 && clearedCount(s)==s.targets;
+    if (s.mission==5)
+    {
+        if (s.step==0 && norm2d(s.x-s.areaX,s.y-s.areaY)<s.areaHalf+50.0) s.step=1;
+        if (s.step==1 && done) s.step=2;
+        if (s.step==2 && s.gear==GearStowed && checkpointRange(s,0)<180.0) s.phase=Complete;
+        return;
+    }
+    if (done) s.phase=Complete;
+}
+inline void weatherShift(State& s)
+{
+    setWeather(s,s.seaGoal+6.0*nextRandom(s)-3.0);
+    setWind(s,s.windGoal+(nextRandom(s)-0.5)*80.0*Rad);
+    s.nextWeather=s.time+75.0+60.0*nextRandom(s);
+}
+inline void voyageTick(State& s, const Coast& m, double aimStep, bool firing)
 {
     if (s.phase!=Sailing) return;
+    if (s.randomWeather && !s.rampTime && s.time>=s.nextWeather) weatherShift(s);
     s.aim=clampTo(s.aim+aimStep*Dt*24*Rad,-65*Rad,65*Rad);
     if (firing) shoot(s);
     tick(s);
+    s.dist+=Dt*sog(s);
+    sweepTick(s);
+    missionTick(s);
     s.coastStep=(s.coastStep+1)%6;
     if (s.coastStep==0) contact(s,m);
 }
