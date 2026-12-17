@@ -1,0 +1,27 @@
+# Unreal Engine
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.user
+*.VC.db
+*.code-workspace
+*.xcodeproj
+*.xcworkspace
+*.opensdf
+*.pdb
+*.log
+
+# Local build and reference files
+BuildLocal/
+References/Local/
+*.blend[0-9]*
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
