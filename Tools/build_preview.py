@@ -12,10 +12,10 @@ def source_as_js():
                   lambda m: 'function newState() {return {'+re.sub(
                       r'(?:double|int) (\w+) = ([^;]+);',r'\1:\2,',m[1])+'};}',source,flags=re.S)
     source=re.sub(r'inline \w+ (\w+)\(([^)]*)\)',
-                  lambda m: 'function '+m[1]+'('+re.sub(r'(?:const State&|State&|double|bool|int) ','',m[2])+')',source)
+                  lambda m: 'function '+m[1]+'('+re.sub(r'(?:const State&|State&|const Coast&|double|bool|int) ','',m[2])+')',source)
     source=re.sub(r'const (double|int|bool) ', 'const ',source)
     source=re.sub(r'\b(double|int|bool) ', 'let ',source)
-    source=source.replace('std::','Math.')
+    source=source.replace('std::','Math.').replace('const Shore& ', 'const ')
     assert 'State&' not in source and 'constexpr' not in source
     return source
 

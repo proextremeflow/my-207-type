@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include "Coast.h"
 
 // Deterministic horizontal dynamics, independent of Unreal. SI units.
 // +x along the quay, +y towards it. Body axes forward / starboard, yaw clockwise.
@@ -30,6 +31,7 @@ constexpr int Impact = 3;
 constexpr int Outside = 4;
 constexpr int Timeout = 5;
 constexpr int Parted = 6;
+constexpr int Aground = 7;
 
 struct State
 {
@@ -58,6 +60,17 @@ struct State
     double held = 0.0;
     double score = 0.0;
     int phase = Sailing;
+    int voyage = 0;
+    int coastStep = 0;
+    double aim = 0;
+    double shotTime = -1;
+    double flashX = 0;
+    double flashY = 0;
+    double splashX = 0;
+    double splashY = 0;
+    int shots = 0;
+    int hits = 0;
+    int lastHit = 0;
 };
 
 inline double clampTo(double n, double lo, double hi)
@@ -117,7 +130,7 @@ inline int gate(const State& s)
 }
 inline void sendLines(State& s)
 {
-    if (s.phase != Sailing || gate(s) != 0) return;
+    if (s.voyage || s.phase != Sailing || gate(s) != 0) return;
     s.phase = Securing;
     s.bowRest = lineLength(s,true);
     s.sternRest = lineLength(s,false);
@@ -167,6 +180,11 @@ inline void tick(State& s)
               - 0.35*std::abs(yr)*std::sin(std::abs(s.rudder))*(s.u > 0.0 ? 1.0 : -1.0);
     double fy = yr - 11400.0*s.v;
     double mz = (tp-ts)*1.62 - 16.9*yr - 1550000.0*s.r;
+    // Forward-flow damping at the aft appendages. A local lateral force and
+    // its moment dissipate energy even when the helm is centered.
+    const double fin = -10600.0*bigger(0.0,std::abs(s.u)-1.30)*(s.v-15*s.r);
+    fy += fin;
+    mz -= 15*fin;
     // Cross-flow strips include angular velocity at each station.
     for (int i=0; i<12; ++i)
     {
@@ -181,7 +199,7 @@ inline void tick(State& s)
     mz += 1.8*windLoad;
 
     // Support points approximate the actual deck outline, not the bounding box.
-    for (int i=0; i<18; ++i)
+    for (int i=0; !s.voyage && i<18; ++i)
     {
         const int j = i % 9;
         const double a = j==0 ? -19.235 : j==1 ? -17.0 : j==2 ? SternX : j==3 ? -7.0 :
@@ -259,6 +277,7 @@ inline void tick(State& s)
     if (s.yaw < -180.0*Rad) s.yaw += 360.0*Rad;
     s.x += Dt*speedX(s,0,0);
     s.y += Dt*speedY(s,0,0);
+    if (s.voyage) return;
     if (std::abs(s.x)>83.0 || s.y < -65.0) s.phase = Outside;
     if (s.time >= Limit) s.phase = Timeout;
 }
@@ -270,6 +289,121 @@ inline void demoInput(State& s)
     s.portCmd = s.time >= 20.0 && s.time < 26.0 ? -0.6 : 0.0;
     s.stbdCmd = s.portCmd;
     if (s.time >= 26.0) sendLines(s);
+}
+// Voyage mode uses +x north / +y east with the same body axes and integrator.
+// The positions are scenario starts in an approximate game map, never a pilot book.
+inline void embark(State& s, int mode)
+{
+    s.voyage = mode;
+    s.x = -295; s.y = -31; s.yaw = 156*Rad;
+    if (mode==2) { s.x=-2270; s.y=-525; s.yaw=-120*Rad; }
+    if (mode==3) { s.x=-11250; s.y=2010; s.yaw=141.5*Rad; }
+    if (mode==4) { s.x=3900; s.y=-3400; s.yaw=0; }
+    if (mode==5) { s.x=-455; s.y=-1460; s.yaw=160*Rad; }
+    if (mode==6) { s.x=805; s.y=10770; s.yaw=-171*Rad; }
+    if (mode==7) { s.x=960; s.y=-265; s.yaw=178*Rad; }
+    s.u = mode==4 ? 0 : 3.2;
+    s.portCmd = mode==4 ? 0 : 0.6;
+    s.stbdCmd = s.portCmd;
+    s.port = s.portCmd;
+    s.stbd = s.stbdCmd;
+}
+inline double heading(const State& s)
+{
+    return s.yaw/Rad + (s.yaw<0 ? 360 : 0);
+}
+inline bool inArea(const Coast& m, double x, double y)
+{
+    return x>m.south && x<m.north && y>m.west && y<m.east;
+}
+inline bool wet(const Coast& m, double x, double y)
+{
+    if (!inArea(m,x,y)) return false;
+    bool water=true;
+    const int k=m.band(x);
+    for (int i=0;i<m.count(k);++i)
+    {
+        const Shore& a=m.edge(k,i);
+        if ((a.x>x)!=(a.toX>x) && y<a.y+(x-a.x)*(a.toY-a.y)/(a.toX-a.x)) water=!water;
+    }
+    return water;
+}
+inline void contact(State& s, const Coast& m)
+{
+    if (s.phase!=Sailing) return;
+    for (int i=0;i<14;++i)
+    {
+        const int j=i%7;
+        const double a=(j-3)*Length/6;
+        const double b=(i<7 ? 1 : -1)*(j==6 ? .05 : j==5 || j==0 ? 2.65 : Beam*.5);
+        const double x=pointX(s,a,b);
+        const double y=pointY(s,a,b);
+        if (!inArea(m,x,y)) { s.phase=Outside; return; }
+        if (!wet(m,x,y)) { s.phase=Aground; return; }
+    }
+}
+// Fictional sounder reading from shoreline proximity. No bathymetry in the dataset.
+inline double echo(const State& s, const Coast& m)
+{
+    double d=500;
+    for (int k=m.band(s.x)-4;k<=m.band(s.x)+4;++k)
+    {
+        for (int i=0;i<m.count(k);++i)
+        {
+            const Shore& a=m.edge(k,i);
+            const double dx=a.toX-a.x;
+            const double dy=a.toY-a.y;
+            const double t=clampTo(((s.x-a.x)*dx+(s.y-a.y)*dy)/bigger(.01,dx*dx+dy*dy),0,1);
+            const double r=norm2d(s.x-a.x-t*dx,s.y-a.y-t*dy);
+            if (r<d) d=r;
+        }
+    }
+    return 1.7+12*(1-std::exp(-d/112))+0.55*std::sin(s.x*.004);
+}
+// Floating arcade targets. Horizontal aim only, no ballistic or damage simulation.
+inline double markerX(int i) { return i==0 ? 3990 : i==1 ? 4020 : 4040; }
+inline double markerY(int i) { return i==0 ? -3400 : i==1 ? -3433 : -3357; }
+inline bool afloat(const State& s, int i) { return (s.hits & (1<<i))==0; }
+inline int hitCount(const State& s) { return (s.hits&1)+((s.hits>>1)&1)+((s.hits>>2)&1); }
+inline double mountX(const State& s) { return pointX(s,11.52,0); }
+inline double mountY(const State& s) { return pointY(s,11.52,0); }
+inline bool shoot(State& s)
+{
+    if (!s.voyage || s.phase!=Sailing || s.time<s.shotTime+.19) return false;
+    s.shotTime=s.time;
+    s.shots+=1;
+    s.lastHit=0;
+    const double dx=std::cos(s.yaw+s.aim);
+    const double dy=std::sin(s.yaw+s.aim);
+    double reach=205;
+    int best=-1;
+    for (int i=0;i<3;++i)
+    {
+        if (!afloat(s,i)) continue;
+        const double x=markerX(i)-mountX(s);
+        const double y=markerY(i)-mountY(s);
+        const double along=dx*x+dy*y;
+        if (along>3 && along<reach && std::abs(dy*x-dx*y)<3.5)
+        {
+            best=i;
+            reach=along;
+        }
+    }
+    if (best>=0) { s.hits=s.hits | (1<<best); s.lastHit=1; }
+    s.flashX=mountX(s)+3*dx;
+    s.flashY=mountY(s)+3*dy;
+    s.splashX=mountX(s)+reach*dx;
+    s.splashY=mountY(s)+reach*dy;
+    return true;
+}
+inline void voyageTick(State& s, const Coast& m, int aimStep, bool firing)
+{
+    if (s.phase!=Sailing) return;
+    s.aim=clampTo(s.aim+aimStep*Dt*24*Rad,-65*Rad,65*Rad);
+    if (firing) shoot(s);
+    tick(s);
+    s.coastStep=(s.coastStep+1)%6;
+    if (s.coastStep==0) contact(s,m);
 }
 // END MODEL
 }

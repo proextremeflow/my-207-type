@@ -64,3 +64,9 @@ Wszystkie liczby z ostatniej tabeli to hipotezy do strojenia. Również opory, w
 | demo | Pokaz z menu, spokojny basen | Sukces po ok. 43,38 s, ocena 88/100 |
 
 Najpierw warto dopasować swobodny wybieg i czas zatrzymania, następnie różnicę w działaniu maszyn, później odpowiedź steru i dryf. Dla każdej próby należy zachować warunki początkowe i jeden odrębny przebieg do niezależnego porównania. Dane referencyjne powinny być publiczne lub dopuszczone do wykorzystania. Bez pomiarów poprawny test regresji świadczy tylko o powtarzalności kodu.
+
+## Rejs w wersji 0.2
+
+Na Świnie zostaje ten sam integrator. Znikają limit 180 s i ściana basenu. Oś X wskazuje północ. Granice i kontakt z brzegiem są opisane w [opisie akwenu](Swina.md). Przyspieszenie czasu wykonuje więcej kroków bez zwiększania kroku fizyki.
+
+Podczas próby swobodnego przejścia przez kanał małe błędy zmiennoprzecinkowe w ruchu poprzecznym rosły do samoczynnego skrętu. Model dostał siłę tłumiącą przepływ poprzeczny 15 m za środkiem kadłuba. Przyjęto w SI F = −10600 · max(0, |u| − 1,30) · (v − 15r) oraz moment −15F. Jest to hipoteza gry dla większych prędkości. Ten składnik odbiera energię proporcjonalnie do kwadratu lokalnego ruchu bocznego. W teście prostego odcinka od startu 3 okręt utrzymuje kurs przez ponad 13 minut i wychodzi na zalew. Wszystkie próbki sześciu dotychczasowych prób CSV po zmianie pozostały identyczne.

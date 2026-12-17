@@ -6,3 +6,5 @@
 *.jpg binary
 *.uasset binary
 *.umap binary
+*.map3 binary
+*.nav binary
