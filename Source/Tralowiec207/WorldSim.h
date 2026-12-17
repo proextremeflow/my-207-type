@@ -164,12 +164,16 @@ inline void birdsTick(World& w, const State& s)
         double tx = FlockX[f] + 260*std::cos(0.021*s.time + 2.1*f);
         double ty = FlockY[f] + 260*std::sin(0.021*s.time + 2.1*f);
         double tz = 18;
+        double carryX = 0, carryY = 0;
         const bool roost = night || s.sea >= 8;
         const double ship = norm2d(w.fcx[f]-s.x,w.fcy[f]-s.y);
         if (roost) { tx = RoostX[f]; ty = RoostY[f]; tz = 2; }
         else if (moving>0 && (s.gearOut>0.05 || std::abs(s.u)<4.5) && ship<1500 && w.fpanic[f]==0)
         {
-            tx = pointX(s,-45,0); ty = pointY(s,-45,0); tz = 11 + 4*std::sin(0.3*s.time+i);
+            // Over the wake just astern, each bird with its own slot so the flock hangs around the stern.
+            const double slot = 8*std::sin(0.17*s.time + 1.3*i);
+            tx = pointX(s,-24-12*std::cos(0.7*i),slot); ty = pointY(s,-24-12*std::cos(0.7*i),slot); tz = 10 + 4*std::sin(0.3*s.time+i);
+            carryX = speedX(s,0,0); carryY = speedY(s,0,0);
         }
         if (w.bmode[i] >= 1)
         {
@@ -210,7 +214,12 @@ inline void birdsTick(World& w, const State& s)
         if (n > 0) { fx += 0.35*(ax/n-w.bvx[i]) + 0.04*mx/n; fy += 0.35*(ay/n-w.bvy[i]) + 0.04*my/n; fz += 0.04*mz/n; }
         const double gxv = tx-w.bx[i], gyv = ty-w.by[i];
         const double gd = bigger(norm2d(gxv,gyv),1.0);
-        fx += 1.6*gxv/gd; fy += 1.6*gyv/gd;
+        // Seek with arrival: steer toward a desired velocity that slows near the goal and matches
+        // the ship when following it. Gulls cannot hover, so they circle the goal at minimum speed.
+        const double want = bigger(0.0,gd-10)*0.18 < 12 ? bigger(0.0,gd-10)*0.18 : 12;
+        const double calm = 1.0 - w.fpanic[f];
+        fx += 0.9*calm*(carryX + want*gxv/gd - w.bvx[i]);
+        fy += 0.9*calm*(carryY + want*gyv/gd - w.bvy[i]);
         fz += 0.25*(tz-w.bz[i]) - 0.6*w.bvz[i];
         // Panic: away from the ship and up.
         if (w.fpanic[f] > 0)
@@ -283,7 +292,9 @@ inline void civilTick(World& w, const State& s, const Coast& m)
         const double px = s.x-w.cx[k], py = s.y-w.cy[k];
         const double range = norm2d(px,py);
         const double bearing = wrapPi(std::atan2(py,px)-w.cyaw[k]);
-        const double give = range < 320 && std::abs(bearing) < 70*Rad ? 1.0 : 0.0;
+        // Hysteresis: start giving way inside 320 m and 70 deg, stop beyond 480 m or 110 deg.
+        const double give = w.cgive[k] > 0 ? (range < 480 && std::abs(bearing) < 110*Rad ? 1.0 : 0.0)
+                                           : (range < 320 && std::abs(bearing) < 70*Rad ? 1.0 : 0.0);
         if (give > 0 && w.cgive[k]==0) w.warnings += 1;
         w.cgive[k] = give;
         if (give > 0) { want = w.cyaw[k] + 35*Rad; speed *= 0.5; }

@@ -169,7 +169,8 @@ function voyagePanel(s){
   el('gear').className=s.gear===GearFault?'warn':s.tension>1?'gold':'';
   el('strain').style.width=Math.round(100*s.strain)+'%';
   el('strainTrack').hidden=s.gear===GearStowed;
-  put('left',s.targets?'Pozostało '+(s.targets-clearedCount(s))+' z '+s.targets:'');
+  const giving=[...world.cgive].some(v=>v>0);
+  put('left',(s.targets?'Pozostało '+(s.targets-clearedCount(s))+' z '+s.targets:'')+(giving?(s.targets?'  •  ':'')+'Jednostka cywilna ustępuje drogi':'')+(world.contacts?'  •  KONTAKT z jednostką cywilną: '+world.contacts:''));
   ambience(s);cues(s);spatial(s);
 }
 function glass(s){
@@ -391,6 +392,36 @@ function spatial(s){
       const g=audio.createGain(),p=space.panner(8,1),f=audio.createBiquadFilter(),src=audio.createBufferSource();
       src.buffer=ambient.buffer;f.type='lowpass';f.frequency.value=1400;src.connect(f);f.connect(g);g.connect(p);
       at(p,11.5,0,4);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);src.start(t,Math.random());src.stop(t+.4);
+    }
+  }
+  // Gull calls from the nearest flying bird, and horn signals from the civilian vessel that sounded.
+  const eye=window.lastCam?.eye;
+  if(muted&&eye&&s.time>(space.callAt||0)){
+    space.callAt=s.time+2.5+5*((s.time*5.13)%1);
+    let best=-1,bd=220;
+    for(let i=0;i<MaxBirds;i++){const d=Math.hypot(world.bx[i]-eye[0],-world.by[i]-eye[1],world.bz[i]-eye[2]);if(d<bd){bd=d;best=i}}
+    if(best>=0){
+      const o=audio.createOscillator(),g=audio.createGain(),f=audio.createBiquadFilter(),p=space.panner(10,1.2);
+      const hz=1500+500*((best*0.37)%1),calls=1+(best%3);
+      o.type='sawtooth';f.type='bandpass';f.frequency.value=hz;f.Q.value=3;
+      p.positionX.value=world.bx[best];p.positionY.value=-world.by[best];p.positionZ.value=world.bz[best];
+      o.connect(f);f.connect(g);g.connect(p);g.gain.setValueAtTime(0,t);
+      for(let c=0;c<calls;c++){const t0=t+c*.32;o.frequency.setValueAtTime(hz*1.25,t0);o.frequency.exponentialRampToValueAtTime(hz*.62,t0+.26);g.gain.setValueAtTime(.05,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+.28)}
+      o.start(t);o.stop(t+calls*.32+.1);
+    }
+  }
+  if(world.horns!==space.horns){
+    const fresh=world.horns>(space.horns||0);space.horns=world.horns;
+    let k=0;for(let j=1;j<MaxCivil;j++)if(world.chorn[j]>world.chorn[k])k=j;
+    if(fresh&&muted){
+      const fog=visibility(s)<1000,blasts=fog?1:5,len=fog?(k===0?5:2):.6;
+      const p=space.panner(40,.8);p.positionX.value=world.cx[k];p.positionY.value=-world.cy[k];p.positionZ.value=12;
+      for(const hz of k===0?[98,147]:[180,270]){
+        const o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.value=hz;
+        const f=audio.createBiquadFilter();f.type='lowpass';f.frequency.value=900;o.connect(f);f.connect(g);g.connect(p);g.gain.setValueAtTime(0,t);
+        for(let b=0;b<blasts;b++){const t0=t+b*(len+.5);g.gain.linearRampToValueAtTime(.09,t0+.05);g.gain.setValueAtTime(.09,t0+len);g.gain.linearRampToValueAtTime(0,t0+len+.08)}
+        o.start(t);o.stop(t+blasts*(len+.5)+.2);
+      }
     }
   }
   // Structural creak when the hull rolls quickly, placed amidships.

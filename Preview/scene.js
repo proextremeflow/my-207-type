@@ -217,6 +217,69 @@ function graphics(){
       tri(arr,p[a],p[b],p[c],col);tri(arr,p[a],p[c],p[d],col)
     }
   }
+  // Box turned by a game yaw (clockwise from north) in renderer axes (north, west, up).
+  function obox(arr,x,y,z,l,w,h,yaw,col){
+    const fx=Math.cos(yaw),fy=-Math.sin(yaw),sx=-Math.sin(yaw),sy=-Math.cos(yaw),p=[];
+    for(let i=0;i<8;i++){const a=(i&1?1:-1)*l/2,b=(i&2?1:-1)*w/2;p.push([x+fx*a+sx*b,y+fy*a+sy*b,z+(i&4?1:-1)*h/2])}
+    for(const [a,b,c,d] of [[0,2,3,1],[4,5,7,6],[1,3,7,5],[2,0,4,6],[3,2,6,7],[0,1,5,4]]){
+      tri(arr,p[a],p[b],p[c],col);tri(arr,p[a],p[c],p[d],col)
+    }
+  }
+  // Civilian craft: simple procedural silhouettes, no real ship plans.
+  const civilLook=[
+    {hull:[.93,.94,.95],band:[.16,.3,.55],top:[.97,.97,.96],w:24,h:9,deck:[.62,.66,18]},
+    {hull:[.2,.42,.34],band:[.95,.82,.25],top:[.92,.92,.88],w:13,h:3,deck:[.5,.8,4]},
+    {hull:[.96,.96,.97],band:[.2,.25,.32],top:[.94,.94,.94],w:3.6,h:1.4,deck:[.35,.45,1.6],mast:13},
+    {hull:[.18,.32,.55],band:[.85,.2,.15],top:[.9,.9,.86],w:5.6,h:2.4,deck:[.3,.25,3]},
+    {hull:[.95,.95,.96],band:[.75,.15,.15],top:[.96,.96,.96],w:8,h:2.6,deck:[.6,.7,3.4]},
+    {hull:[.9,.9,.88],band:[.1,.35,.6],top:[.94,.94,.94],w:3.2,h:1.2,deck:[.35,.45,1.4],mast:11}];
+  function civil(arr,glow,s,night){
+    for(let k=0;k<MaxCivil;k++){
+      const L=CivilLength[k],look=civilLook[k],yaw=world.cyaw[k],x=world.cx[k],y=-world.cy[k],z=waveAt(s,world.cx[k],world.cy[k]);
+      if(Math.hypot(x-s.x,y+s.y)>9000)continue;
+      const fx=Math.cos(yaw),fy=-Math.sin(yaw),sx=-Math.sin(yaw),sy=-Math.cos(yaw);
+      obox(arr,x,y,z+look.h*.35,L,look.w,look.h,yaw,look.hull);
+      obox(arr,x+fx*L*.47,y+fy*L*.47,z+look.h*.45,L*.08,look.w*.55,look.h*.9,yaw,look.hull);
+      obox(arr,x,y,z+look.h*.62,L*1.002,look.w*1.004,look.h*.12,yaw,look.band);
+      const [len,wid,ht]=look.deck,ax=x-fx*L*.08,ay=y-fy*L*.08;
+      obox(arr,ax,ay,z+look.h*.85+ht/2,L*len,look.w*wid,ht,yaw,look.top);
+      if(look.mast){
+        obox(arr,x+fx*L*.08,y+fy*L*.08,z+look.h+look.mast/2,.18,.18,look.mast,yaw,[.8,.8,.82]);
+        const sail=world.cu[k]>.5&&s.sea>.5;
+        if(sail){const b=[x+fx*L*.08,y+fy*L*.08,z+look.h+.8],t=[b[0],b[1],b[2]+look.mast*.9],c=[x-fx*L*.38,y-fy*L*.38,z+look.h+.9];tri(arr,b,t,c,[.97,.97,.95]);tri(arr,b,c,t,[.97,.97,.95])}
+      }
+      if(night>.05){
+        // Lights keep a minimum apparent size so they read at a distance, like a bloom.
+        const top=z+look.h+(look.mast||look.deck[2]+2),g=Math.max(1,Math.hypot(x-s.x,y+s.y)/150),q=.5*g;
+        box(glow,x+fx*L*.2,y+fy*L*.2,top,q,q,q,[1,.98,.9]);
+        box(glow,x+sx*look.w*.52,y+sy*look.w*.52,z+look.h,q,q,q,[.15,1,.35]);
+        box(glow,x-sx*look.w*.52,y-sy*look.w*.52,z+look.h,q,q,q,[1,.15,.1]);
+        box(glow,x-fx*L*.5,y-fy*L*.5,z+look.h,q,q,q,[1,.98,.9]);
+        if(k===0)for(let j=-3;j<=3;j++)box(glow,x+fx*j*L*.1+sx*look.w*.51,y+fy*j*L*.1+sy*look.w*.51,z+look.h+3,.6,.2,.6,[1,.85,.55]);
+      }
+    }
+  }
+  // Seabirds: body and two flapping wings, about 1.3 m span. Folded when resting.
+  function birds(arr,s,eye){
+    const grey=[.66,.69,.72],white=[.95,.95,.94],tip=[.12,.13,.15];
+    for(let i=0;i<MaxBirds;i++){
+      const x=world.bx[i],y=-world.by[i],z=world.bz[i];
+      if(Math.hypot(x-eye[0],y-eye[1])>1600)continue;
+      const resting=world.bmode[i]>=1,yaw=resting?(i*1.7)%6.283:Math.atan2(world.bvy[i],world.bvx[i]);
+      const fx=Math.cos(yaw),fy=-Math.sin(yaw),sx=-Math.sin(yaw),sy=-Math.cos(yaw);
+      // Keep at least about two pixels of wing at a distance (cheap impostor scaling).
+      const g=Math.max(1,Math.hypot(x-eye[0],y-eye[1],z-eye[2])/90);
+      obox(arr,x,y,z+(resting?.12:0),.55*g,.16*g,.16*g,yaw,white);
+      const span=(resting?.22:.68)*g,lift=resting?.05:Math.sin(world.bflap[i])*.42;
+      for(const side of [1,-1]){
+        const root1=[x+fx*.14,y+fy*.14,z],root2=[x-fx*.12,y-fy*.12,z];
+        const elbow=[x+sx*side*span*.55+fx*.05,y+sy*side*span*.55+fy*.05,z+lift*.55];
+        const end=[x+sx*side*span-fx*.12,y+sy*side*span-fy*.12,z+lift];
+        tri(arr,root1,elbow,root2,grey);tri(arr,root1,root2,elbow,grey);
+        tri(arr,elbow,end,root2,tip);tri(arr,elbow,root2,end,tip);
+      }
+    }
+  }
   function cable(arr,p,q,r,color){
     let axis=unit(sub(q,p)),u=unit(cross(axis,Math.abs(axis[2])<.9?[0,0,1]:[0,1,0])),v=cross(axis,u);
     function edge(start,k){return start.map((x,i)=>x+r*(Math.cos(k)*u[i]+Math.sin(k)*v[i]))}
@@ -362,6 +425,8 @@ function graphics(){
     // (occulting every 10 s), plus the ship's own running lights. Decorative, not a light list.
     const glow=[];
     const night=skyLight(s).light[2]+.6*s.fog;
+    civil(lit,glow,s,night);
+    birds(lit,s,window.lastCam?window.lastCam.eye:[s.x,-s.y,10]);
     if(night>.05){
       const t=s.time;
       if(t%5<4)box(glow,-1547,-260,66.5,3,3,2.4,[1,.95,.8]);

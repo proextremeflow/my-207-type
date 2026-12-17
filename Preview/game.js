@@ -1,4 +1,4 @@
-let sim=newState(), active=false, demo=false, windy=false, paused=false, camera=0, carry=0, last=0;
+let world=newWorld(), sim=newState(), active=false, demo=false, windy=false, paused=false, camera=0, carry=0, last=0;
 let clean=false, launch={mission:0,preset:0,level:0,count:0,random:0,seed:0};
 // Settings survive reloads. Storage can be missing in some embedded viewers.
 const settings=(()=>{let v={};try{v=JSON.parse(localStorage.getItem('p207.settings')||'{}')}catch{}return v})();
@@ -110,6 +110,7 @@ function start(isDemo=false,preset=0,config=null){
   document.activeElement?.blur();window.scrollTo(0,0);
   carry=0;last=performance.now();lastDraw=-Infinity;
   initVoyage(preset);syncSky();
+  world=newWorld();initWorld(world,sim);
   setView(isDemo||preset?1:0);instruments();
   cancelAnimationFrame(frameId);frameId=requestAnimationFrame(advance);
 }
@@ -166,7 +167,7 @@ function advance(t){
   padAxes();deckStep(real);
   while(carry>=Dt && sim.phase<Berth){
     if(demo)demoInput(sim);
-    if(sim.voyage)voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));
+    if(sim.voyage){voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));worldTick(world,sim,coast)}
     else tick(sim);
     carry-=Dt;
   }
@@ -186,7 +187,7 @@ function report(s){
   return 'Czas  '+formatClock(s.time)+'   •   Droga  '+num(s.dist/1852,1)+' Mm\n'+
     (s.targets?'Cele wykryte  '+foundCount(s)+' / '+s.targets+'   •   zaliczone  '+clearedCount(s)+'\nStrzały  '+shots+'   •   celność  '+acc+'%\n':'')+
     (s.faults||s.maxStrain>0?'Awarie trału  '+s.faults+'   •   max obciążenie  '+Math.round(100*s.maxStrain)+'%\n':'')+
-    'Najsilniejsza pogoda  '+num(s.maxSea,1)+' B\nPostęp  '+Math.round(100*missionProgress(s))+'%';
+    'Najsilniejsza pogoda  '+num(s.maxSea,1)+' B\n'+(s.voyage?'Ruch cywilny: ustąpienia '+world.warnings+'   •   sygnały '+world.horns+'   •   kontakty '+world.contacts+'\nPtaki spłoszone  '+world.flushed+'\n':'')+'Postęp  '+Math.round(100*missionProgress(s))+'%';
 }
 function finish(){
   controlsOff();hush();
