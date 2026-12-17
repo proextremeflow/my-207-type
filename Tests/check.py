@@ -224,6 +224,29 @@ actual=json.loads(run('node','BuildLocal/shipmind.js'))
 assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
 print('OK  C++ and JS Singularity ship adapter agree.')
 
+# First-person walk: doors, stairs, walls and panels of the fictional interior.
+run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/walk.cpp','-o','BuildLocal/walk')
+out=run('BuildLocal/walk')
+print(out.strip().split('\n')[0])
+expected=list(map(float,re.search('WALK (.*)',out).group(1).split()))
+test=core+"""
+function goTo(w,x,y,sec){w.yaw=Math.atan2(-(y-w.y),x-w.x);let t=0;while(t<sec&&Math.hypot(x-w.x,y-w.y)>0.05){walkStep(w,1,0,0,1/60);t+=1/60;}return Math.hypot(x-w.x,y-w.y);}
+function wait(w,sec){for(let t=0;t<sec;t+=1/60)walkStep(w,0,0,0,1/60);}
+const w=newWalk();initWalk(w,-12,0,DeckFloor,0);
+goTo(w,-6,0,10);toggleDoor(w,doorNear(w));wait(w,1);goTo(w,-5,0,10);goTo(w,-7.4,0,5);goTo(w,-5,0,5);toggleDoor(w,0);wait(w,1);
+goTo(w,-4.2,1.6,5);goTo(w,-4.2,0,5);toggleDoor(w,1);wait(w,1);goTo(w,-4.2,1.6,5);goTo(w,-4.2,0,5);
+goTo(w,3.0,0,20);w.yaw=0;for(let i=0;i<200;++i)walkStep(w,1,0,0,1/60);
+goTo(w,7.6,0,10);goTo(w,12,0,5);goTo(w,5.0,0,10);goTo(w,1.0,0,10);toggleDoor(w,2);wait(w,1);
+goTo(w,1.0,-1.5,5);goTo(w,2.6,-1.5,5);goTo(w,-0.95,-1.5,10);goTo(w,-4.5,-1.5,10);goTo(w,-9,0,10);goTo(w,-4.5,-1.5,10);goTo(w,0.5,-1.5,10);
+const o=newWalk();initWalk(o,-12,-3,DeckFloor,0);for(let i=0;i<60*25;++i)walkStep(o,1,0,0,1/60);
+const e=newWalk();initWalk(e,-12,0,DeckFloor,-1.5707963267948966);for(let i=0;i<60*10;++i)walkStep(e,1,0,0,1/60);
+console.log(JSON.stringify([w.x,w.y,w.z,o.x,o.y,e.y]));
+"""
+Path('BuildLocal/walk.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/walk.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-9*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS ship walk agree.')
+
 # Coastal modes. Re-run the night passage from the same helm commands in generated JS.
 run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/coastal.cpp','-o','BuildLocal/coastal')
 out=run('BuildLocal/coastal')
