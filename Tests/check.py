@@ -161,6 +161,23 @@ actual=json.loads(run('node','BuildLocal/campaign.js'))
 assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
 print('OK  C++ and JS campaign layer agree.')
 
+# Integrated bridge: controls, sensors, devices and alarms from the one ship state.
+run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tests/bridge.cpp','-o','BuildLocal/bridge')
+out=run('BuildLocal/bridge')
+print(out.strip())
+expected=list(map(float,re.search('BRIDGE (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const s=newState();embark(s,4);setWeather(s,3);s.sea=s.seaGoal;s.maxSea=s.sea;
+const b=newBridge();initBridge(b,s);
+s.yaw=-20*Rad;s.portCmd=0.8;s.stbdCmd=0.4;setCourseTo(b,30*Rad);b.autopilot=1;b.wipers=1;
+for(let k=0;k<120*120;k++){voyageTick(s,m,0,false);bridgeTick(b,s,m);}
+console.log(JSON.stringify([headingDeg(s.yaw),sog(s),headingDeg(cog(s)),latitude(s),longitude(s),apparentAngle(s),b.fuel,b.tempPort,b.wheel,b.leverStbd,b.wiperAngle,b.alarms]));
+"""
+Path('BuildLocal/bridge.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/bridge.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS integrated bridge agree.')
+
 # Coastal modes. Re-run the night passage from the same helm commands in generated JS.
 run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/coastal.cpp','-o','BuildLocal/coastal')
 out=run('BuildLocal/coastal')
