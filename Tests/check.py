@@ -178,6 +178,29 @@ actual=json.loads(run('node','BuildLocal/bridge.js'))
 assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
 print('OK  C++ and JS integrated bridge agree.')
 
+# Singularity core: Resonance, Ghost, bus and seed, generic and game-independent.
+run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/singularity.cpp','-o','BuildLocal/singularity')
+out=run('BuildLocal/singularity')
+print(out.strip())
+expected=list(map(float,re.search('SINGULARITY (.*)',out).group(1).split()))
+test=core+"""
+const g=newSingularity();initCore(g,2027);
+defineKind(g,0,300,200,0.01);setProfile(g,0,Discovery,1);setProfile(g,0,Uncertainty,.6);setSignature(g,0,2,1);
+defineKind(g,1,300,0,0.005);setProfile(g,1,Chaos,1);setProfile(g,1,Survival,.4);setSignature(g,1,3,1);
+defineKind(g,2,300,0,0.002);setProfile(g,2,Survival,1);setSignature(g,2,4,-1);
+g.need[0]=g.need[1]=g.need[2]=1;
+for(let t=0;t<3000*120;++t){
+  observe(g,2,5+20*g.severity[0]+sgRandom(g));observe(g,3,g.severity[1]*40);observe(g,4,30-20*g.severity[2]);
+  coreTick(g,1/120);
+  if(g.seen[1]>0&&g.time-g.seen[1]>60)resolve(g,1);
+}
+console.log(JSON.stringify([g.seed,g.starts,g.resolvedCount,g.fadedCount,g.busCount,g.intent[Chaos],g.intent[Stabilisation],g.suspect[0],g.z[2],dependency(g,2,4)]));
+"""
+Path('BuildLocal/singularity.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/singularity.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS Singularity core agree.')
+
 # Coastal modes. Re-run the night passage from the same helm commands in generated JS.
 run('g++','-std=c++17','-Wall','-Wextra','-Wshadow','-Werror','-pedantic','-O2','Tests/coastal.cpp','-o','BuildLocal/coastal')
 out=run('BuildLocal/coastal')
