@@ -1,3 +1,10 @@
+// Sun direction in renderer axes (north, west, up) and light levels from the game clock.
+function skyLight(s){
+  const elev=sunElevation(s.clock,s.day),az=sunAzimuth(s.clock,s.day),c=Math.cos(elev);
+  const ramp=(a,b,x)=>{const t=clampTo((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+  const deg=elev/Rad,day=ramp(-7,6,deg),dusk=Math.max(0,1-Math.abs(deg-1)/9),night=1-ramp(-12,-3,deg);
+  return {dir:[Math.cos(az)*c,-Math.sin(az)*c,Math.sin(elev)],light:[day,dusk,night],deg};
+}
 // The same little-endian P207 stream is consumed by HarborGame.cpp.
 // World for WebGL is right-handed, so y and heading are negated on display.
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -80,6 +87,8 @@ function graphics(){
     varying float dist;
     uniform vec3 eye,boat,grid;
     uniform float kind,clock,speed,cruise,cloud,fog,foam;
+    // sunDir: world north, west, up. light: x daylight 0-1, y dusk glow 0-1, z night 0-1.
+    uniform vec3 sunDir,light;
     float hash(vec2 p){return fract(sin(dot(mod(p,1000.),vec2(71.1,29.7)))*4375.541);}
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -87,16 +96,26 @@ function graphics(){
                  mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);
     }
     void main(){
-      vec3 sun=normalize(vec3(.58,.52,.71));
-      vec3 haze=mix(vec3(.75,.84,.86),vec3(.55,.6,.63),cloud);
+      float day=light.x,dusk=light.y,night=light.z;
+      vec3 sun=normalize(vec3(sunDir.xy,max(sunDir.z,.1)));
+      vec3 ambient=mix(vec3(.045,.06,.11),vec3(1.),day);
+      vec3 warm=mix(vec3(1.),vec3(1.18,.82,.62),dusk*(1.-.6*cloud));
+      vec3 haze=mix(vec3(.75,.84,.86),vec3(.55,.6,.63),cloud)*ambient*warm;
       if(kind==4.){
         vec3 ray=normalize(world);
         float h=max(.0,ray.z);
-        vec3 sky=mix(haze,mix(vec3(.21,.5,.75),vec3(.36,.41,.46),cloud),1.-exp(-h*4.8));
+        vec3 sky=mix(haze,mix(vec3(.21,.5,.75),vec3(.36,.41,.46),cloud)*ambient,1.-exp(-h*4.8));
+        // Sunrise and sunset band toward the sun, stars on clear nights.
+        float toward=max(0.,dot(normalize(ray.xy+1e-4),normalize(sunDir.xy+1e-4)));
+        sky+=dusk*(1.-.7*cloud)*vec3(.95,.42,.16)*pow(toward,3.)*exp(-h*7.);
+        vec2 cell=floor(ray.xy/(h+.3)*420.);
+        sky+=night*(1.-cloud)*step(.9975,hash(cell))*smoothstep(.04,.3,h)*vec3(.85,.9,1.);
         vec2 st=ray.xy/(h+.025)*vec2(.65,1.3)+clock*.001;
         float vapor=.57*noise(st)+.27*noise(st*1.98)+.16*noise(st*4.3);
-        sky=mix(sky,mix(vec3(.98,.96,.91),vec3(.42,.46,.5),cloud),(.72+.25*cloud)*smoothstep(.48-.45*cloud,.73-.3*cloud,vapor)*smoothstep(.0,.17,h));
-        sky+=.28*(1.-cloud)*pow(max(0.,dot(ray,sun)),16.);
+        sky=mix(sky,mix(vec3(.98,.96,.91)*warm,vec3(.42,.46,.5),cloud)*ambient,(.72+.25*cloud)*smoothstep(.48-.45*cloud,.73-.3*cloud,vapor)*smoothstep(.0,.17,h));
+        sky+=.28*(1.-cloud)*step(-.02,sunDir.z)*pow(max(0.,dot(ray,normalize(sunDir))),16.)*warm;
+        // Sea fog and poor visibility wash the sky out toward the horizon.
+        sky=mix(sky,haze,clamp((sqrt(fog)-1e-4)*600.,0.,1.)*(1.-.55*h));
         gl_FragColor=vec4(sky,1.);
         return;
       }
@@ -113,12 +132,16 @@ function graphics(){
         vec3 normal=normalize(vec3(.04*sin(st.x*2.+t)*(1.-farMix)+.14*(wave-.84)*(1.+.5*foam),.31*(wave-.89)*(1.+.5*foam),1.));
         if(kind==7.)normal=normalize(normal+vec3(n.xy*2.2,0.));
         float fres=pow(clamp(1.-dot(e,normal),0.,1.),3.);
-        color=mix(vec3(.036,.235,.31),vec3(.39,.65,.71),.19*wave+.73*fres);
-        color+=vec3(.95,.9,.74)*pow(max(0.,dot(normal,normalize(e+sun))),104.);
-        color=mix(color,vec3(.26,.51,.59)+.12*(broad-.5),farMix*.62);
+        // Water colour follows the weather: green-grey in a storm, blue on calm days.
+        vec3 deep=mix(vec3(.036,.235,.31),vec3(.07,.19,.2),foam);
+        vec3 sheen=mix(vec3(.39,.65,.71),vec3(.46,.55,.56),cloud);
+        color=mix(deep,sheen,.19*wave+.73*fres)*ambient;
+        // Sun glitter on the water, aligned with the real sun position and weakened by cloud.
+        color+=vec3(.95,.9,.74)*warm*(1.-.85*cloud)*step(0.,sunDir.z)*pow(max(0.,dot(normal,normalize(e+normalize(sunDir)))),104.);
+        color=mix(color,(vec3(.26,.51,.59)+.12*(broad-.5))*ambient*warm,farMix*.62);
         color=mix(color,color*vec3(.62,.7,.74),cloud);
         float cap=smoothstep(.9,1.15,.55*broad+.45*noise(st*.045-t*.08)+.22*foam)*smoothstep(.7,1.,fine*.6+.4)*foam;
-        color=mix(color,vec3(.84,.88,.88),.75*cap*(1.-farMix*.4));
+        color=mix(color,vec3(.84,.88,.88)*ambient,.75*cap*(1.-farMix*.4));
         vec2 v=world.xy-boat.xy;
         float c=cos(boat.z),s=sin(boat.z);
         v=mat2(c,-s,s,c)*v;
@@ -127,12 +150,16 @@ function graphics(){
         if(cruise==0.)color*=.68+.32*smoothstep(0.,3.4,world.y);
         float wake=1.-smoothstep(.36,1.,abs(abs(v.y)-2.4+.12*(v.x+19.)));
         wake*=smoothstep(-40.,-18.,v.x)*(1.-smoothstep(-19.,-15.,v.x));
-        color+=vec3(.50,.6,.58)*wake*min(1.,abs(speed)*.6)*smoothstep(.6,1.42,wave);
+        color+=vec3(.50,.6,.58)*ambient*wake*min(1.,abs(speed)*.6)*smoothstep(.6,1.42,wave);
+        // Turbulent white water right behind the stern and along the bow wave.
+        float churn=smoothstep(-34.,-19.,v.x)*(1.-smoothstep(-19.,-17.,v.x))*(1.-smoothstep(2.,5.5,abs(v.y)));
+        float bowWave=(1.-smoothstep(.3,1.4,abs(abs(v.y)-3.1-.32*(16.-v.x))))*smoothstep(-6.,4.,v.x)*(1.-smoothstep(16.,19.,v.x));
+        color=mix(color,vec3(.82,.87,.86)*ambient,clamp((churn*.8+bowWave*.55)*min(1.,abs(speed)/3.)*(.55+.45*fine),0.,.85));
       }else{
         vec3 normal=normalize(n);
         float d=max(0.,dot(normal,sun));
-        color=tint*(vec3(.52,.64,.74)+.12*normal.z+vec3(.55,.45,.32)*d);
-        color+=.085*pow(max(0.,dot(normal,normalize(e+sun))),21.);
+        color=tint*(vec3(.52,.64,.74)*ambient+.12*normal.z*day+vec3(.55,.45,.32)*warm*d*day);
+        color+=.085*day*pow(max(0.,dot(normal,normalize(e+sun))),21.);
         color*=.72+.28*smoothstep(0.,1.,world.z);
         color*=1.-.33*cloud;
         if(kind==3.){
@@ -146,19 +173,22 @@ function graphics(){
           }else if(tint.r>.72 && tint.b>.61 && abs(normal.z)<.1 && world.z>3.){
             vec2 grid=vec2(dot(world.xy,vec2(-normal.y,normal.x))*.29,world.z*.29);
             float windowMask=step(.24,fract(grid.x))*step(.4,fract(grid.y));
-            color=mix(color,vec3(.18,.31,.38)+.17*hash(floor(grid)),windowMask*.78*(1.-smoothstep(600.,1800.,dist)));
+            float lamp=night*step(.55,hash(floor(grid)+7.));
+            color=mix(color,mix((vec3(.18,.31,.38)+.17*hash(floor(grid)))*ambient,vec3(1.,.78,.44),lamp),windowMask*.78*(1.-smoothstep(600.,1800.,dist)+lamp));
           }
         }
-        if(kind==6.)color=tint;
+        if(kind==6.)color=tint*(.25+.75*ambient);
       }
       float mist=1.-exp(-(cruise==1.?fog:.000017)*dist*dist);
+      // Emissive lights (kind 8) keep their colour and pierce light fog.
+      if(kind==8.){gl_FragColor=vec4(mix(tint,haze,mist*.45),1.);return;}
       gl_FragColor=vec4(mix(color,cruise==1.?haze:mix(vec3(.71,.81,.84),vec3(.55,.6,.63),cloud),mist),1.);
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const a=['pos','nor','col'].map(name=>gl.getAttribLocation(program,name));
-  const uni=Object.fromEntries(['eye','right','up','front','boat','projection','kind','clock','speed','aim','cruise','motion','phase','dirA','dirB','wave','grid','cloud','fog','foam'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  const uni=Object.fromEntries(['eye','right','up','front','boat','projection','kind','clock','speed','aim','cruise','motion','phase','dirA','dirB','wave','grid','cloud','fog','foam','sunDir','light'].map(name=>[name,gl.getUniformLocation(program,name)]));
   const tri=(arr,p,q,r,tint)=>{
     const normal=unit(cross(sub(q,p),sub(r,p)));
     for(const v of [p,q,r])arr.push(...v,...normal,...tint)
@@ -250,7 +280,7 @@ function graphics(){
     return {b,n:data.length/9};
   }
   const boat=buffer(loadShip()),turret=buffer(rotating),land=buffer(pier),ocean=buffer(water),rope=buffer([]);
-  const fxLit=buffer([]),fxFlat=buffer([]);
+  const fxLit=buffer([]),fxFlat=buffer([]),fxGlow=buffer([]);
   // Local wave grid that follows the ship. Resolution depends on the quality preset.
   let sea=null,seaKey='';
   function seaGrid(){
@@ -328,7 +358,18 @@ function graphics(){
       const f=(s.time*.9+j*.37)%1,side=j%2?1:-1;
       box(flat,...hull(15-6*f,side*(2.6+6*f),2.5+5*f-7*f*f),.5,.5,.5,white);
     }
-    upload(fxLit,lit,0);upload(fxFlat,flat,6);
+    // Civil navigation lights at night: Świnoujście lighthouse (4 s on, 1 s off) and Stawa Młyny
+    // (occulting every 10 s), plus the ship's own running lights. Decorative, not a light list.
+    const glow=[];
+    const night=skyLight(s).light[2]+.6*s.fog;
+    if(night>.05){
+      const t=s.time;
+      if(t%5<4)box(glow,-1547,-260,66.5,3,3,2.4,[1,.95,.8]);
+      if(t%10<8.5)box(glow,-413,176,11.5,1.2,1.2,1.2,[1,.96,.86]);
+      for(const [x,y,z,col] of [[6,0,11.6,[1,.98,.9]],[7.6,3.4,6.3,[1,.15,.1]],[7.6,-3.4,6.3,[.15,1,.35]],[-18.6,0,3.6,[1,.98,.9]]])
+        box(glow,...hull(x,y,z),.45,.45,.45,col);
+    }
+    upload(fxLit,lit,0);upload(fxFlat,flat,6);upload(fxGlow,glow,8);
   }
   return function render(s,cam){
     const [w,h]=fit(cv),ratio=w/h;
@@ -348,8 +389,10 @@ function graphics(){
       pitch+=k*(s.pitch*Math.cos(rel)-s.roll*Math.sin(rel));
       bank=k*(s.roll*Math.cos(rel)+s.pitch*Math.sin(rel));
       eye=gun?hull(11.52,0,5.3):cam===2?hull(8.55,0,5.63):operator?hull(-13,0,9.5):local(-57,9,16+k*s.heave);
-      if(cam===1 && !gun && pan!==0)eye=[s.x-57*Math.cos(angle)+9*Math.sin(angle),-s.y+57*Math.sin(angle)+9*Math.cos(angle),16+k*s.heave];
-      target=[eye[0]+Math.cos(angle),eye[1]-Math.sin(angle),eye[2]+pitch];
+      if(deck&&!gun){eye=hull(deck.x,deck.y,DeckEye);const a=s.yaw+deck.yaw;pitch=deck.pitch+s.pitch*Math.cos(deck.yaw)-s.roll*Math.sin(deck.yaw);bank=s.roll*Math.cos(deck.yaw)+s.pitch*Math.sin(deck.yaw);
+        target=[eye[0]+Math.cos(a),eye[1]-Math.sin(a),eye[2]+pitch];}
+      if(cam===1 && !gun && !deck && pan!==0)eye=[s.x-57*Math.cos(angle)+9*Math.sin(angle),-s.y+57*Math.sin(angle)+9*Math.cos(angle),16+k*s.heave];
+      if(!deck||gun)target=[eye[0]+Math.cos(angle),eye[1]-Math.sin(angle),eye[2]+pitch];
     }
     const front=unit(sub(target,eye));
     let right=unit(cross(front,[0,0,1])),up=cross(right,front);
@@ -358,6 +401,7 @@ function graphics(){
       right=right.map((v,i)=>v*cb-up[i]*sb);up=cross(right,front);
     }
     const f=s.voyage?(gun?Math.min(3.9,2.18*ratio):Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
+    window.lastCam={eye,front,up};
     gl.viewport(0,0,w,h);gl.clearColor(.71,.81,.84,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const [name,value] of Object.entries({eye,right,up,front,boat:[s.x,-s.y,-s.yaw]}))gl.uniform3fv(uni[name],value);
     gl.uniform2f(uni.projection,f/ratio,f);
@@ -373,6 +417,8 @@ function graphics(){
     gl.uniform1f(uni.cloud,clampTo((cloudOf(s)-.15)/.85,0,1));
     gl.uniform1f(uni.fog,Math.max(1.05e-7,3/visibility(s)**2));
     gl.uniform1f(uni.foam,clampTo((s.sea-2.5)/6,0,1)*shelter(s));
+    const sky=skyLight(s);
+    gl.uniform3fv(uni.sunDir,sky.dir);gl.uniform3fv(uni.light,sky.light);
     if(s.voyage){
       if(!terrain)terrain=meshRegion(rawRegion,tri,buffer);
       draw(clouds,4);

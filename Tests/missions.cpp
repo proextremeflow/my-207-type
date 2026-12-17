@@ -390,6 +390,35 @@ int main()
         for (int k=0;k<120*30;++k) { demoInput(h); tick(h); }
         CHECK(h.roll==0 && h.pitch==0 && h.heave==0 && h.sea==0);
     }
+    // 0.4: sea fog and solar position.
+    {
+        State s;
+        embark(s,4);
+        const double clear=visibility(s);
+        setFog(s,1.5);
+        CHECK(s.fog==1 && visibility(s)<0.02*clear && visibility(s)>0.01*clear);
+        setFog(s,0);
+        CHECK(visibility(s)==clear);
+        // Midsummer noon about 59.5 deg, midwinter about 12.6 deg (90 - 53.92 +/- 23.44).
+        double summer=-1, winter=-1;
+        for (double t=0;t<1440;t+=1) { summer=bigger(summer,sunElevation(t,172)); winter=bigger(winter,sunElevation(t,355)); }
+        CHECK(std::abs(summer/Rad-59.5)<0.6 && std::abs(winter/Rad-12.7)<0.6);
+        // Sunrise and sunset by the game clock, checked against expected local times.
+        auto cross=[](double day,bool rise){ for (double t=rise?0:1439;rise?t<1440:t>=0;t+=rise?1:-1) if (sunElevation(t,day)>-0.833*Rad) return t; return -1.0; };
+        CHECK(cross(172,true)>3*60+50 && cross(172,true)<4*60+40);
+        CHECK(cross(172,false)>21*60 && cross(172,false)<21*60+50);
+        CHECK(cross(355,true)>7*60+50 && cross(355,true)<8*60+40);
+        CHECK(cross(355,false)>15*60+20 && cross(355,false)<16*60+10);
+        // Morning sun in the east, evening in the west.
+        CHECK(sunAzimuth(7*60,172)>45*Rad && sunAzimuth(7*60,172)<135*Rad);
+        CHECK(sunAzimuth(19*60,172)>225*Rad && sunAzimuth(19*60,172)<315*Rad);
+        s.clockRun=1;
+        setClock(s,1439.9);
+        for (int k=0;k<120*12;++k) voyageTick(s,m,0,false);
+        CHECK(s.clock>0.05 && s.clock<0.2);
+        std::cout << "OK  sea fog, solar elevation " << summer/Rad << " / " << winter/Rad << " deg, sunrise "
+                  << cross(172,true)/60 << " h and sunset " << cross(172,false)/60 << " h at midsummer, clock wraps\n";
+    }
     std::cout << "OK  " << checks << " checks\n";
 
     // Parity sample for the browser build: mission 4 with gear and gunnery.
@@ -401,10 +430,12 @@ int main()
         s.helm=i<120*30 ? 0.6 : i<120*50 ? -1 : 0.2;
         if (i==120*60) setWind(s,30*Rad);
         if (i==120*70) setWeather(s,8);
+        if (i==120*80) setFog(s,0.35);
         voyageTick(s,m,i%240<120 ? 1 : -1,i%97==0);
     }
     std::cout.precision(17);
     std::cout << "WEATHER " << s.x << " " << s.y << " " << s.yaw << " " << s.roll << " " << s.pitch << " "
               << s.heave << " " << s.sea << " " << s.windFrom << " " << s.strain << " " << s.gearOut << " "
-              << s.shots << " " << s.dist << "\n";
+              << s.shots << " " << s.dist << " " << sunElevation(1000.5,40) << " " << sunAzimuth(333.3,250)
+              << " " << sunElevation(1234,355) << " " << visibility(s) << "\n";
 }

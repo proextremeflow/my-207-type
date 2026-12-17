@@ -163,6 +163,7 @@ h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
 .panel h2{font-size:28px;margin:6px 0 14px}.panel label{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:8px 0;font-size:14px}
 .panel select,.panel input[type=number]{font:600 14px Arial;color:var(--fg);background:#102a37;border:1px solid #477282;border-radius:8px;height:38px;padding:0 8px}
 .panel input[type=range]{flex:1;max-width:260px}
+#keysTable,#padMapTable{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font:12px var(--mono);margin:8px 0 12px}#keysTable button,#padMapTable button{min-height:26px;padding:2px 8px;font:600 12px var(--mono)}#keysTable button.wait,#padMapTable button.wait{outline:2px solid var(--gold,#e8b84a)}
 #keysText{white-space:pre;font:12px/1.5 var(--mono);color:#d6e6ec;overflow:auto}
 .bars{height:8px;background:#28434d;border-radius:4px;position:relative;margin:4px 0}.bars i{position:absolute;top:0;bottom:0;left:0;background:var(--gold);width:50%}.bars i+i{background:var(--mint);opacity:.75}
 #home #more{background:transparent;border:0;color:var(--mint);font-size:14px;padding:0;margin:6px 0 0;height:auto;min-height:30px}
@@ -226,6 +227,9 @@ body.clean #cleanCredit{display:block}
 <label><span><input type="checkbox" id="windOwn"> Niezależny kierunek wiatru</span><b id="windValue"></b></label>
 <input id="skyWind" type="range" min="0" max="355" step="5" value="270" aria-label="Kierunek, z którego wieje wiatr">
 <label><span><input type="checkbox" id="skyRandom"> Pogoda losowa</span></label>
+<label>Godzina <b id="clockValue"></b></label><input id="skyClock" type="range" min="0" max="1439" step="1" value="930" aria-label="Pora dnia od 00:00 do 23:59">
+<label><span><input type="checkbox" id="clockRun"> Czas płynie (1:1)</span><span><input type="checkbox" id="winter"> Zima</span></label>
+<label>Mgła morska <b id="fogValue"></b></label><input id="skyFog" type="range" min="0" max="100" step="5" value="0" aria-label="Gęstość mgły morskiej w procentach">
 <small class="label">Przybliżenie do gry, nie prognoza morska</small>
 </div>
 <div id="cleanCredit">© OpenStreetMap contributors · ODbL 1.0 · OpenFreeMap © OpenMapTiles</div>
@@ -260,7 +264,10 @@ body.clean #cleanCredit{display:block}
 <div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:14px"><button id="launch" class="primary">Rozpocznij misję &nbsp; →</button><button id="keysOpen">Sterowanie</button><button id="padOpen">Gamepad</button><button id="missionsClose">Zamknij</button></div>
 </div></div>
 <div id="keysPanel" class="panel" hidden><div role="dialog" aria-modal="true" aria-labelledby="keysTitle">
-<h2 id="keysTitle">Sterowanie</h2><div id="keysText"></div>
+<h2 id="keysTitle">Sterowanie</h2>
+<div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:6px"><select id="profileSel" aria-label="Profil sterowania"></select><input id="profileName" maxlength="24" placeholder="Nazwa profilu" aria-label="Nazwa nowego profilu"><button id="profileSave">Zapisz profil</button><button id="profileLoad">Wczytaj</button><button id="profileDrop">Usuń</button><button id="keysReset">Domyślne</button></div>
+<p class="small" id="remapHint">Kliknij klawisz w tabeli, potem naciśnij nowy. Zajęty klawisz zamienia się miejscami.</p>
+<div id="keysTable"></div><div id="keysText"></div>
 <div class="row" style="margin-top:12px"><button id="keysClose" class="primary">Zamknij</button></div></div></div>
 <div id="padPanel" class="panel" hidden><div role="dialog" aria-modal="true" aria-labelledby="padTitle">
 <h2 id="padTitle">Kalibracja gamepada</h2><p id="padState"></p>
@@ -272,6 +279,8 @@ body.clean #cleanCredit{display:block}
 <label>Martwa strefa <b id="lookDead"></b><input id="lookDeadIn" type="range" min="0" max=".4" step=".01"></label>
 <label>Czułość <b id="lookGain"></b><input id="lookGainIn" type="range" min=".5" max="2" step=".05"></label>
 <label><span><input type="checkbox" id="lookInvert"> Odwróć oś rozglądania</span></label>
+<b class="small">Przypisanie osi i przycisków</b><div id="padMapTable"></div>
+<p class="small" id="padMapHint">Kliknij pozycję, potem wychyl oś lub naciśnij przycisk na urządzeniu (joystick, HOTAS, gamepad).</p>
 <p class="small">Złoty pasek to surowe wychylenie, zielony to wartość po kalibracji.</p>
 <div class="row"><button id="padClose" class="primary">Zamknij</button></div></div></div>
 <div id="overlay" hidden><div id="dialog" role="dialog" aria-modal="true" aria-labelledby="outcome">

@@ -25,6 +25,7 @@ const bindings=[
   ['Minus','−','Pogoda o stopień słabiej','Pogoda'],['Equal','=','Pogoda o stopień silniej','Pogoda'],
   ['Comma',',','Wiatr 15° w lewo (niezależny kierunek)','Pogoda'],['Period','.','Wiatr 15° w prawo (niezależny kierunek)','Pogoda'],
   ['Digit0','0','Pogoda losowa','Pogoda'],
+  ['Digit7','7','Spacer po pokładzie: W/S krok, A/D lub U/O obrót, Y patrz na wprost','Kamera'],
   ['KeyP','P','Pauza','Gra'],['KeyR','R','Powtórz scenę lub misję','Gra'],['KeyM','M','Menu','Gra'],
   ['KeyT','T','Pokaz cumowania','Gra'],['Enter','Enter','W menu własna próba cumowania','Gra']
 ];
@@ -48,6 +49,7 @@ function controlsOff(){
 function control(key,down){
   if(key==='ArrowLeft')key=sim.voyage&&gun?'KeyJ':'KeyA';
   if(key==='ArrowRight')key=sim.voyage&&gun?'KeyL':'KeyD';
+  if(sim.voyage&&deck&&active&&!paused&&deckKeys.includes(key)){if(down)held.add(key);else held.delete(key);return}
   const arrow=key==='KeyA'||key==='KeyD';
   if(!active||paused||demo||sim.phase!==Sailing)return;
   if(sim.voyage&&gun&&!overview&&['KeyJ','KeyL','Space'].includes(key)){
@@ -159,8 +161,9 @@ function instruments(){
 }
 function advance(t){
   if(!active||paused)return;
-  carry+=factor*Math.max(0,Math.min(.25,(t-last)/1000));last=t;
-  padAxes();
+  const real=Math.max(0,Math.min(.25,(t-last)/1000));
+  carry+=factor*real;last=t;
+  padAxes();deckStep(real);
   while(carry>=Dt && sim.phase<Berth){
     if(demo)demoInput(sim);
     if(sim.voyage)voyageTick(sim,coast,clampTo(Number(held.has('KeyL'))-Number(held.has('KeyJ'))+(gun?pad.look:0),-1,1),held.has('Space')||(gun&&pad.fire));
@@ -234,7 +237,9 @@ for(const b of document.querySelectorAll('[data-key]')){
 }
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
-  const k=e.code;
+  if(e.isTrusted&&captureKey(e))return;
+  const k=e.isTrusted?translate(e.code):e.code;
+  if(k===null)return;
   if(e.target.tagName==='SELECT')return;
   if(e.target.tagName==='BUTTON' && (k==='Enter'||(k==='Space'&&(!active||paused))) )return;
   if(['Space','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
@@ -253,7 +258,7 @@ window.addEventListener('keydown',e=>{
   else if(k==='KeyV'&&active)swapView();
   else control(k,true);
 });
-window.addEventListener('keyup',e=>control(e.code,false));
+window.addEventListener('keyup',e=>{const k=e.isTrusted?translate(e.code):e.code;if(k!==null)control(k,false)});
 window.addEventListener('blur',controlsOff);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!paused&&sim.phase<Berth)pause()});
 window.addEventListener('resize',()=>{if(active)draw()});
@@ -299,7 +304,15 @@ function syncSky(){
   el('skyWind').value=Math.round(((sim.windGoal/Rad)%360+360)%360);
   el('skyWind').disabled=!el('windOwn').checked;put('windValue',el('skyWind').value+'°  '+fromName(sim.windGoal));
   el('skyRandom').checked=!!sim.randomWeather;
+  el('skyClock').value=Math.floor(sim.clock);el('clockRun').checked=!!sim.clockRun;el('winter').checked=sim.day>300;
+  put('clockValue',clockText(sim.clock)+'  słońce '+num(sunElevation(sim.clock,sim.day)/Rad,0)+'°');
+  el('skyFog').value=Math.round(sim.fog*100);put('fogValue',Math.round(sim.fog*100)+' %');
 }
+function clockText(m){const t=Math.floor(m);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
+el('skyClock').oninput=()=>{setClock(sim,+el('skyClock').value);syncSky();draw()};
+el('clockRun').onchange=()=>{sim.clockRun=el('clockRun').checked?1:0;syncSky()};
+el('winter').onchange=()=>{sim.day=el('winter').checked?355:196;syncSky();draw()};
+el('skyFog').oninput=()=>{setFog(sim,+el('skyFog').value/100);syncSky();instruments();draw()};
 el('skySea').oninput=()=>{if(!sim.rampTime)setWeather(sim,+el('skySea').value);syncSky()};
 el('skyWind').oninput=()=>{setWind(sim,+el('skyWind').value*Rad);syncSky()};
 el('windOwn').onchange=syncSky;
@@ -334,7 +347,7 @@ syncMenu();
 // Controls screen generated from the binding table.
 function showKeys(){
   const groups={};
-  for(const [,label,action,group] of bindings)(groups[group]??=[]).push(label.padEnd(14,' ')+action);
+  for(const [code,label,action,group] of bindings)(groups[group]??=[]).push((physical(code)===code?label:keyLabel(physical(code))+' *').padEnd(14,' ')+action);
   let text='';
   for(const [g,rows] of Object.entries(groups))text+=g.toUpperCase()+'\n'+rows.join('\n')+'\n\n';
   text+='GAMEPAD\n'+padButtons.map(([b,a])=>b.padEnd(20,' ')+a).join('\n');
@@ -360,8 +373,8 @@ function padAxes(){
   const g=readPad();pad.connected=!!g;
   if(!g)return;
   pad.live=[0,1,2,3].map(i=>g.axes[i]||0);
-  pad.helm=shapeAxis(pad.live[0],padCal.rudder);pad.look=shapeAxis(pad.live[2],padCal.look);
-  pad.fire=!!g.buttons[0]?.pressed;
+  pad.helm=shapeAxis(g.axes[padMap.rudder]||0,padCal.rudder);pad.look=shapeAxis(g.axes[padMap.look]||0,padCal.look);
+  pad.fire=!!g.buttons[padMap.fire]?.pressed;
   if(active&&!paused&&!demo&&sim.phase===Sailing){
     if(pad.helm!==0||pad.wasHelm){sim.helm=held.has('KeyA')||held.has('KeyD')?sim.helm:pad.helm;pad.wasHelm=pad.helm!==0}
     if(sim.voyage&&!gun&&!overview&&pad.look)pan=clampTo(pan+pad.look*.03,-Math.PI,Math.PI);
@@ -370,7 +383,9 @@ function padAxes(){
 function padButtonsTick(){
   const g=readPad();
   if(!g){pad.prev=[];return}
-  const down=i=>!!g.buttons[i]?.pressed, edge=i=>down(i)&&!pad.prev[i];
+  if(padCapture(g))return;
+  const B=i=>padMap[padActions[i]]??i;
+  const down=i=>!!g.buttons[B(i)]?.pressed, edge=i=>down(i)&&!pad.prev[B(i)];
   const send=code=>window.dispatchEvent(new KeyboardEvent('keydown',{code}));
   if(!active){if(edge(9)||edge(0))start(false,0,missionConfig())}
   else if(paused){if(edge(9)||edge(1))pause();else if(edge(3)){restart()}}
@@ -378,7 +393,7 @@ function padButtonsTick(){
     if(edge(9))pause();
     if(sim.phase>=Berth){if(edge(3)||edge(0))restart()}
     else{
-      const lb=down(4),rb=down(5),lt=(g.buttons[6]?.value||0)>.5,rt=(g.buttons[7]?.value||0)>.5;
+      const lb=down(4),rb=down(5),lt=(g.buttons[B(6)]?.value||0)>.5,rt=(g.buttons[B(7)]?.value||0)>.5;
       for(const [i,step] of [[12,1],[13,-1]])if(edge(i)){order(sim,rb&&!lb?0:step,lb&&!rb?0:step);instruments()}
       if(edge(1))neutral(sim);
       if(edge(2))send('KeyN');
@@ -398,7 +413,7 @@ setInterval(padButtonsTick,50);
 function calView(){
   const g=readPad();
   put('padState',g?'Połączono: '+(g.id||'gamepad').slice(0,48):'Brak gamepada. Podłącz i naciśnij dowolny przycisk.');
-  const raw=g?[g.axes[0]||0,g.axes[2]||0]:[0,0];
+  const raw=g?[g.axes[padMap.rudder]||0,g.axes[padMap.look]||0]:[0,0];
   [['rudder',raw[0]],['look',raw[1]]].forEach(([k,v])=>{
     el(k+'Raw').style.width=Math.round(50+50*v)+'%';el(k+'Out').style.width=Math.round(50+50*shapeAxis(v,padCal[k]))+'%';
     put(k+'Dead',num(padCal[k].dead,2));put(k+'Gain',num(padCal[k].gain,2));
@@ -417,3 +432,98 @@ el('padOpen').onclick=()=>{
 el('padClose').onclick=()=>{el('padPanel').hidden=true};
 el('more').onclick=()=>{el('missionsPanel').hidden=false;syncMenu();el('launch').focus()};
 el('missionsClose').onclick=()=>{el('missionsPanel').hidden=true};
+
+// Remapping. Keyboard: settings.keys maps an action (its default key code) to the physical key.
+// Gamepad and joystick: settings.padMap maps the two analog axes and every button action.
+// Named profiles keep both maps together in settings.profiles.
+const defaultPad={rudder:0,look:2,fire:0,stop:1,gear:2,gun:3,cam:14,view:15,ahead:12,astern:13,mapKey:8,pause:9,zoom:10,front:11,engL:4,engR:5,wxDown:6,wxUp:7};
+const padActions={0:'fire',1:'stop',2:'gear',3:'gun',4:'engL',5:'engR',6:'wxDown',7:'wxUp',8:'mapKey',9:'pause',10:'zoom',11:'front',12:'ahead',13:'astern',14:'cam',15:'view'};
+const padNames={rudder:'Oś: ster',look:'Oś: rozglądanie / działko',fire:'Ogień / cumy',stop:'Stop maszyn',gear:'Trał',gun:'Działko',cam:'Kamera operatora / pogoda −',view:'Widok / pogoda +',
+  ahead:'Maszyny naprzód',astern:'Maszyny wstecz',mapKey:'Mapa',pause:'Pauza',zoom:'Lornetka',front:'Widok na wprost',engL:'Tylko lewa (przytrzymaj)',engR:'Tylko prawa (przytrzymaj)',wxDown:'Modyfikator pogody',wxUp:'Modyfikator wiatru'};
+const keymap=Object.assign({},settings.keys||{});
+const padMap=Object.assign({},defaultPad,settings.padMap||{});
+let waitKey=null,waitPad=null,padRest=null;
+const fixed=new Set(['Escape','Tab','Enter','KeyM','KeyP']);
+function physical(action){return keymap[action]||action}
+function translate(code){
+  for(const [action,key] of Object.entries(keymap))if(key===code)return action;
+  if(keymap[code]&&keymap[code]!==code)return null;
+  return code;
+}
+function remapKey(action,code){
+  if(fixed.has(action))return false;
+  const old=physical(action),other=translate(code);
+  if(other===action)return true;
+  if(other&&fixed.has(other))return false;
+  keymap[action]=code;
+  if(other)keymap[other]=old;
+  for(const [a,k] of Object.entries(keymap))if(a===k)delete keymap[a];
+  settings.keys={...keymap};save();return true;
+}
+function captureKey(e){
+  if(!waitKey)return false;
+  e.preventDefault();
+  if(e.code!=='Escape')remapKey(waitKey,e.code);
+  waitKey=null;showKeys();keyTable();return true;
+}
+const keyLabel=code=>code.replace(/^Key/,'').replace(/^Digit/,'').replace('Arrow','↔ ').replace('Space','Spacja').replace('Minus','−').replace('Equal','=').replace('Comma',',').replace('Period','.');
+function keyTable(){
+  const box=el('keysTable');box.textContent='';
+  for(const [code,,action] of bindings){
+    const b=document.createElement('button');b.textContent=keyLabel(physical(code));b.dataset.action=code;
+    b.disabled=fixed.has(code);b.className=waitKey===code?'wait':'';
+    b.onclick=()=>{waitKey=code;keyTable()};
+    const t=document.createElement('span');t.textContent=action;box.append(b,t);
+  }
+}
+function padCapture(g){
+  if(!waitPad)return false;
+  const axis=waitPad==='rudder'||waitPad==='look';
+  if(axis){
+    padRest??=g.axes.slice();
+    const i=g.axes.findIndex((v,j)=>Math.abs(v-(padRest[j]||0))>.6);
+    if(i>=0){padMap[waitPad]=i;waitPad=null;padRest=null}
+  }else{
+    const i=g.buttons.findIndex((b,j)=>b.pressed&&!pad.prev[j]);
+    if(i>=0){
+      const clash=Object.keys(padMap).find(a=>a!==waitPad&&a!=='rudder'&&a!=='look'&&padMap[a]===i);
+      if(clash)padMap[clash]=padMap[waitPad];
+      padMap[waitPad]=i;waitPad=null;
+    }
+  }
+  pad.prev=g.buttons.map(b=>b.pressed);
+  if(!waitPad){settings.padMap={...padMap};save();padTable()}
+  return true;
+}
+function padTable(){
+  const box=el('padMapTable');box.textContent='';
+  for(const [action,name] of Object.entries(padNames)){
+    const b=document.createElement('button'),axis=action==='rudder'||action==='look';
+    b.textContent=(axis?'oś ':'przycisk ')+padMap[action];b.dataset.pad=action;b.className=waitPad===action?'wait':'';
+    b.onclick=()=>{waitPad=action;padRest=null;padTable()};
+    const t=document.createElement('span');t.textContent=name;box.append(b,t);
+  }
+}
+function profiles(){return settings.profiles||{}}
+function profileList(){
+  const sel=el('profileSel');sel.textContent='';
+  for(const name of ['Domyślny',...Object.keys(profiles())]){const o=document.createElement('option');o.value=o.textContent=name;sel.append(o)}
+  if(settings.profile&&profiles()[settings.profile])sel.value=settings.profile;
+}
+function applyProfile(p){
+  for(const k of Object.keys(keymap))delete keymap[k];
+  Object.assign(keymap,p?.keys||{});
+  Object.assign(padMap,defaultPad,p?.pad||{});
+  if(p?.cal)Object.assign(padCal,JSON.parse(JSON.stringify(p.cal)));
+  settings.keys={...keymap};settings.padMap={...padMap};settings.pad=padCal;save();keyTable();padTable();
+}
+el('profileSave').onclick=()=>{
+  const name=el('profileName').value.trim();if(!name||name==='Domyślny')return;
+  settings.profiles={...profiles(),[name]:{keys:{...keymap},pad:{...padMap},cal:JSON.parse(JSON.stringify(padCal))}};
+  settings.profile=name;save();profileList();
+};
+el('profileLoad').onclick=()=>{const name=el('profileSel').value;settings.profile=name;applyProfile(profiles()[name]);};
+el('profileDrop').onclick=()=>{const name=el('profileSel').value;if(name==='Domyślny')return;const p={...profiles()};delete p[name];settings.profiles=p;if(settings.profile===name)settings.profile='';save();profileList()};
+el('keysReset').onclick=()=>{settings.profile='';applyProfile(null);profileList()};
+el('keysOpen').addEventListener('click',()=>{keyTable();profileList()});
+el('padOpen').addEventListener('click',padTable);

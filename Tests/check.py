@@ -102,11 +102,12 @@ for(let i=0;i<120*90;i++){
     s.helm=i<120*30 ? 0.6 : i<120*50 ? -1 : 0.2;
     if(i===120*60)setWind(s,30*Rad);
     if(i===120*70)setWeather(s,8);
+    if(i===120*80)setFog(s,0.35);
     voyageTick(s,m,i%240<120 ? 1 : -1,i%97===0);
 }
-console.log(JSON.stringify([s.x,s.y,s.yaw,s.roll,s.pitch,s.heave,s.sea,s.windFrom,s.strain,s.gearOut,s.shots,s.dist]));
+console.log(JSON.stringify([s.x,s.y,s.yaw,s.roll,s.pitch,s.heave,s.sea,s.windFrom,s.strain,s.gearOut,s.shots,s.dist,sunElevation(1000.5,40),sunAzimuth(333.3,250),sunElevation(1234,355),visibility(s)]));
 """
 Path('BuildLocal/weather.js').write_text(test,encoding='utf-8')
 actual=json.loads(run('node','BuildLocal/weather.js'))
 assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
-print('OK  C++ and JS weather, wave motion, sweep gear and gunnery agree.')
+print('OK  C++ and JS weather, sea fog, sun position, wave motion, sweep gear and gunnery agree.')

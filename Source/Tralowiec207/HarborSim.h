@@ -93,6 +93,12 @@ struct State
     double pitch = 0.0;
     double roll = 0.0;
     double maxSea = 0.0;
+    // Sea fog 0-1, independent of the wind. Visual and visibility only, no forces.
+    double fog = 0.0;
+    // Local clock in minutes (0-1439) and day of the year. Presentation only.
+    double clock = 930.0;
+    double day = 196.0;
+    int clockRun = 0;
     // Fictional contact sweep and training targets.
     int gear = GearStowed;
     double gearOut = 0.0;
@@ -234,7 +240,38 @@ inline double sprayOf(const State& s) { return clampTo((s.sea-4.0)/5.0,0.0,1.0)*
 // Metres. 24 km in fair weather, about 2 km at level 10 in rain.
 inline double visibility(const State& s)
 {
-    return 24000.0*std::exp(-0.36*bigger(0.0,s.sea-3.0))*(1.0-0.25*rainOf(s));
+    return 24000.0*std::exp(-0.36*bigger(0.0,s.sea-3.0))*(1.0-0.25*rainOf(s))*std::exp(-4.2*s.fog);
+}
+inline void setFog(State& s, double amount) { s.fog = clampTo(amount,0.0,1.0); }
+// Approximate solar position for Swinoujscie (53.92 N, 14.28 E), local civil time
+// with summer time between days 87 and 300. Accurate to about a degree for the game.
+inline double solarHourAngle(double minutes, double day)
+{
+    const double b = 2.0*Pi*(day-81.0)/364.0;
+    const double eot = 9.87*std::sin(2.0*b) - 7.53*std::cos(b) - 1.5*std::sin(b);
+    const double zone = day>=87.0 && day<300.0 ? 2.0 : 1.0;
+    const double solar = minutes + 4.0*(14.28-15.0*zone) + eot;
+    return (solar/4.0-180.0)*Rad;
+}
+inline double declination(double day) { return -23.44*Rad*std::cos(2.0*Pi*(day+10.0)/365.0); }
+inline double sunElevation(double minutes, double day)
+{
+    const double lat = 53.92*Rad;
+    const double d = declination(day);
+    const double h = solarHourAngle(minutes,day);
+    return std::asin(std::sin(lat)*std::sin(d) + std::cos(lat)*std::cos(d)*std::cos(h));
+}
+// Degrees clockwise from north, like a compass bearing, in radians.
+inline double sunAzimuth(double minutes, double day)
+{
+    const double lat = 53.92*Rad;
+    const double d = declination(day);
+    const double h = solarHourAngle(minutes,day);
+    return std::atan2(std::sin(h), std::cos(h)*std::sin(lat) - std::tan(d)*std::cos(lat)) + Pi;
+}
+inline void setClock(State& s, double minutes)
+{
+    s.clock = minutes - std::floor(minutes/1440.0)*1440.0;
 }
 inline void setWeather(State& s, double level)
 {
@@ -257,6 +294,7 @@ inline double nextRandom(State& s)
 }
 inline void weatherStep(State& s)
 {
+    if (s.clockRun) setClock(s,s.clock+Dt/60.0);
     s.sea = approach(s.sea,s.seaGoal,0.12*Dt);
     const double turn = std::atan2(std::sin(s.windGoal-s.windFrom),std::cos(s.windGoal-s.windFrom));
     s.windFrom += clampTo(turn,-4.0*Rad*Dt,4.0*Rad*Dt);

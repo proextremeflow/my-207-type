@@ -1,5 +1,10 @@
 let gun=false, overview=false, factor=1, zoom=1, pan=0, radio=0, until=-1, radius=750;
 let audio, heard=0, coastPath, ambient=null, operator=false;
+// Free camera walking on deck: position in ship axes (x forward, y to port), head yaw and pitch.
+let deck=null;
+const DeckEye=4.35;
+const deckKeys=['KeyW','KeyS','KeyA','KeyD','KeyU','KeyO'];
+
 let heardFound=-100, heardClear=-100, heardGear=0, heardFault=0;
 const compass=['N','NE','E','SE','S','SW','W','NW'];
 const fromName=a=>compass[Math.round(((a/Rad)%360+360)%360/45)%8];
@@ -17,7 +22,7 @@ function objective(s){
 function weatherLine(s){
   return 'POGODA '+num(s.sea,1)+(Math.abs(s.seaGoal-s.sea)>.05?' → '+num(s.seaGoal,0):'')+' B  •  wiatr '+fromName(s.windFrom)+' '+num(windSpeed(s),0)+' m/s  •  fala '+num(waveHeight(s),1)+' m  •  widzialność '+num(visibility(s)/1000,1)+' km'+(s.randomWeather?'  •  losowa':'');
 }
-function hush(){if(ambient)for(const g of [ambient.wind,ambient.rain])g.gain.value=0}
+function hush(){if(ambient)for(const g of [ambient.wind,ambient.rain])g.gain.value=0;if(space)for(const v of [...space.engines,...space.wash,space.winch,space.port])v.g.gain.value=0}
 function ambience(s){
   if(!audio)return;
   if(!ambient){
@@ -26,7 +31,7 @@ function ambience(s){
     const src=audio.createBufferSource();src.buffer=buf;src.loop=true;
     const low=audio.createBiquadFilter();low.type='lowpass';low.frequency.value=420;
     const band=audio.createBiquadFilter();band.type='bandpass';band.frequency.value=2600;band.Q.value=.6;
-    ambient={wind:audio.createGain(),rain:audio.createGain(),low};
+    ambient={wind:audio.createGain(),rain:audio.createGain(),low,buffer:buf};
     ambient.wind.gain.value=ambient.rain.gain.value=0;
     src.connect(low);low.connect(ambient.wind);ambient.wind.connect(audio.destination);
     src.connect(band);band.connect(ambient.rain);ambient.rain.connect(audio.destination);
@@ -77,7 +82,7 @@ function tone(hz,duration,volume=.05,wave='sine'){
   a.connect(v);v.connect(audio.destination);a.start(t);a.stop(t+duration);
 }
 function initVoyage(preset){
-  gun=preset===4&&!sim.mission;overview=operator=false;factor=zoom=1;radio=pan=heard=0;until=-1;radius=750;
+  gun=preset===4&&!sim.mission;overview=operator=false;deck=null;factor=zoom=1;radio=pan=heard=0;until=-1;radius=750;
   heardFound=heardClear=-100;heardGear=heardFault=0;
   if(preset){
     if(!sim.mission)embark(sim,preset);
@@ -107,17 +112,18 @@ function onboard(key){
   if(!active||!sim.voyage||paused||sim.phase!==Sailing)return false;
   switch(key){
   case 'KeyG':
-    controlsOff();gun=!gun;overview=operator=false;pan=0;zoom=factor=1;break;
+    controlsOff();gun=!gun;overview=operator=false;deck=null;pan=0;zoom=factor=1;break;
   case 'KeyN':toggleGear(sim);break;
-  case 'Digit8':if(!draw3d)return false;gun=overview=false;operator=!operator;pan=0;zoom=1;setView(operator?3:1);break;
+  case 'Digit8':if(!draw3d)return false;gun=overview=false;deck=null;operator=!operator;pan=0;zoom=1;setView(operator?3:1);break;
   case 'Tab':controlsOff();overview=!overview;break;
   case 'KeyH':if(!gun)factor=factor===1?5:factor===5?20:1;break;
   case 'KeyB':radius=radius===750?2000:radius===2000?300:750;break;
   case 'KeyF':if(!gun&&!overview)zoom=zoom===1?2:zoom===2?4:1;break;
   case 'KeyK':radio=(radio+1)%3;until=-1;tone(650,.13);break;
   case 'KeyI':until=sim.time+factor*8;tone(890,.25);tone(458,.28,.03);break;
-  case 'KeyY':pan=0;zoom=1;break;
-  case 'KeyU':case 'KeyO':if(!gun)pan=clampTo(pan+(key==='KeyU'?-1:1)*30*Rad,-Math.PI,Math.PI);break;
+  case 'KeyY':pan=0;zoom=1;if(deck){deck.yaw=0;deck.pitch=-.05}break;
+  case 'Digit7':if(!draw3d)return false;controlsOff();deck=deck?null:{x:-4,y:0,yaw:0,pitch:-.05};gun=overview=operator=false;pan=0;zoom=1;if(deck)setView(1);break;
+  case 'KeyU':case 'KeyO':if(deck)return false;if(!gun)pan=clampTo(pan+(key==='KeyU'?-1:1)*30*Rad,-Math.PI,Math.PI);break;
   default:return false;
   }
   updateDeck();instruments();draw();return true;
@@ -164,7 +170,7 @@ function voyagePanel(s){
   el('strain').style.width=Math.round(100*s.strain)+'%';
   el('strainTrack').hidden=s.gear===GearStowed;
   put('left',s.targets?'Pozostało '+(s.targets-clearedCount(s))+' z '+s.targets:'');
-  ambience(s);cues(s);
+  ambience(s);cues(s);spatial(s);
 }
 function glass(s){
   const canvas=el('glass'),[pw,ph]=fit(canvas),g=canvas.getContext('2d');
@@ -317,4 +323,98 @@ function glass(s){
   plot(cx,cy,2*r,2*r,s.x,s.y,r/radius,true);
   text('N',cx,cy-r+13,11,mint);
   rect(cx-28,cy+r-18,56,17,ink);text(radius+' m',cx,cy+r-6,10,mint);
+}
+
+// Spatial sound, all generated in the browser from noise and oscillators: no recorded samples.
+// Sources sit on the ship (engines, bow wash, stern winch, gun, hull creak) and on the shore
+// (harbour rumble). Positions use renderer axes: north, west, up. The listener follows the camera.
+let space=null,heardShot=-1,lastRoll=0,creakAt=0;
+const Harbour=[-1650,180,4];
+function spatial(s){
+  if(!audio||!ambient||!s.voyage)return;
+  if(!space){
+    const noise=audio.createBufferSource();noise.buffer=ambient.buffer;noise.loop=true;noise.start();
+    const panner=(ref,roll)=>{const p=audio.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=ref;p.rolloffFactor=roll;p.connect(audio.destination);return p};
+    const voice=(ref,roll)=>{const g=audio.createGain();g.gain.value=0;const p=panner(ref,roll);g.connect(p);return {g,p}};
+    space={noise,panner,engines:[],wash:[]};
+    for(const side of [1,-1]){
+      const v=voice(6,1),hum=audio.createOscillator(),buzz=audio.createOscillator(),low=audio.createBiquadFilter();
+      hum.type='sawtooth';buzz.type='square';low.type='lowpass';low.frequency.value=320;
+      const mix=audio.createGain();mix.gain.value=.3;buzz.connect(mix);mix.connect(low);hum.connect(low);low.connect(v.g);
+      hum.start();buzz.start();space.engines.push({...v,hum,buzz,low,side});
+    }
+    for(const side of [1,-1]){
+      const v=voice(8,1),band=audio.createBiquadFilter();band.type='bandpass';band.frequency.value=700;band.Q.value=.7;
+      noise.connect(band);band.connect(v.g);space.wash.push({...v,band,side});
+    }
+    const winch=voice(5,1.2),whine=audio.createOscillator();whine.type='square';whine.frequency.value=92;
+    const soft=audio.createBiquadFilter();soft.type='lowpass';soft.frequency.value=900;whine.connect(soft);soft.connect(winch.g);whine.start();
+    space.winch={...winch,whine};
+    const port=voice(300,.6),rumble=audio.createBiquadFilter();rumble.type='lowpass';rumble.frequency.value=140;
+    noise.connect(rumble);rumble.connect(port.g);port.p.positionX.value=Harbour[0];port.p.positionY.value=Harbour[1];port.p.positionZ.value=Harbour[2];
+    space.port=port;
+  }
+  const t=audio.currentTime,c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+  const at=(p,x,y,z)=>{p.positionX.setTargetAtTime(s.x+c*x-sn*y,t,.05);p.positionY.setTargetAtTime(-s.y-sn*x-c*y,t,.05);p.positionZ.setTargetAtTime(z+s.heave,t,.05)};
+  const cam=window.lastCam;
+  if(cam){
+    const L=audio.listener;
+    if(L.positionX){
+      L.positionX.setTargetAtTime(cam.eye[0],t,.03);L.positionY.setTargetAtTime(cam.eye[1],t,.03);L.positionZ.setTargetAtTime(cam.eye[2],t,.03);
+      L.forwardX.setTargetAtTime(cam.front[0],t,.03);L.forwardY.setTargetAtTime(cam.front[1],t,.03);L.forwardZ.setTargetAtTime(cam.front[2],t,.03);
+      L.upX.setTargetAtTime(cam.up[0],t,.03);L.upY.setTargetAtTime(cam.up[1],t,.03);L.upZ.setTargetAtTime(cam.up[2],t,.03);
+    }
+  }
+  const muted=paused||!active?0:1;
+  for(const e of space.engines){
+    const n=Math.abs(e.side>0?s.port:s.stbd);
+    at(e.p,-12,1.6*e.side,1);
+    e.hum.frequency.setTargetAtTime(28+62*n,t,.3);e.buzz.frequency.setTargetAtTime(56+124*n,t,.3);
+    e.low.frequency.setTargetAtTime(220+500*n,t,.3);
+    e.g.gain.setTargetAtTime(muted*(.02+.06*n),t,.25);
+  }
+  const speed=Math.min(1,Math.abs(s.u)/6),sea=s.sea/10;
+  for(const w of space.wash){
+    at(w.p,13,3.4*w.side,0);
+    w.band.frequency.setTargetAtTime(450+700*speed+300*sea,t,.4);
+    w.g.gain.setTargetAtTime(muted*(.004+.05*speed+.07*sea*sea*shelter(s)),t,.35);
+  }
+  at(space.winch.p,-17,0,2.5);
+  const winching=s.gear===GearDeploying||s.gear===GearRecovering;
+  space.winch.g.gain.setTargetAtTime(muted*(winching?.03:0),t,.2);
+  space.winch.whine.frequency.setTargetAtTime(winching?84+10*Math.sin(s.time*3):84,t,.2);
+  const near=Math.hypot(s.x-Harbour[0],-s.y-Harbour[1]);
+  space.port.g.gain.setTargetAtTime(muted*.6*(near<6000?1:0),t,1);
+  if(s.shotTime!==heardShot){
+    heardShot=s.shotTime;
+    if(s.shotTime>0&&muted){
+      const g=audio.createGain(),p=space.panner(8,1),f=audio.createBiquadFilter(),src=audio.createBufferSource();
+      src.buffer=ambient.buffer;f.type='lowpass';f.frequency.value=1400;src.connect(f);f.connect(g);g.connect(p);
+      at(p,11.5,0,4);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);src.start(t,Math.random());src.stop(t+.4);
+    }
+  }
+  // Structural creak when the hull rolls quickly, placed amidships.
+  const rate=Math.abs(s.roll-lastRoll)/Math.max(1e-3,1/60);lastRoll=s.roll;
+  if(muted&&rate>.06&&s.time>creakAt){
+    creakAt=s.time+1.5+2*((s.time*7.31)%1);
+    const o=audio.createOscillator(),g=audio.createGain(),p=space.panner(4,1.4);
+    o.type='sawtooth';o.frequency.setValueAtTime(70+40*((s.time*3.7)%1),t);o.frequency.linearRampToValueAtTime(52,t+.6);
+    const f=audio.createBiquadFilter();f.type='bandpass';f.frequency.value=380;f.Q.value=6;
+    o.connect(f);f.connect(g);g.connect(p);at(p,-2,0,4);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05*Math.min(1,rate*4),t+.08);g.gain.exponentialRampToValueAtTime(.001,t+.7);
+    o.start(t);o.stop(t+.75);
+  }
+}
+
+// Walk the deck. The walkable area is a simplified outline of the main deck and the
+// superstructure roof is out of bounds. The camera rides the hull motion.
+function deckBounds(x){return x>14?Math.max(.6,3.1-(x-14)*.45):x<-19?0:3.1}
+function deckStep(seconds){
+  if(!deck)return;
+  const walk=(held.has('KeyW')?1:0)-(held.has('KeyS')?1:0),turn=(held.has('KeyD')?1:0)-(held.has('KeyA')?1:0)+(held.has('KeyO')?1:0)-(held.has('KeyU')?1:0);
+  deck.yaw=((deck.yaw+(turn*1.6+pad.look*1.8)*seconds+3*Math.PI)%(2*Math.PI))-Math.PI;
+  const step=walk*1.4*seconds+pad.helm*0;
+  deck.x=clampTo(deck.x+Math.cos(deck.yaw)*step,-19,17);
+  const half=deckBounds(deck.x);
+  deck.y=clampTo(deck.y-Math.sin(deck.yaw)*step,-half,half);
 }
