@@ -62,6 +62,8 @@ Write the result next to each line in `Docs/TestReport-0.4.md`: OK, fault (with 
 - [ ] Cameras: V stern/bridge, G gun, 8 operator, Tab chart, F binoculars, 9 clean HUD
 - [ ] Weather −/= 0–10, `,` `.` wind, 0 random; HUD shows the same values as the browser
 - [ ] Time of day: PgUp/PgDn ±30 min, Home clock running, Ins summer/winter, End fog 0–100 %; the sun moves, night is dark, lighthouse and Stawa Młyny lights at night and in fog
+- [ ] 0.5 world: gulls follow a slow ship and scatter after a shot; civilian craft move, give way and show lights at night
+- [ ] 0.5 deck walk on 7
 - [ ] Collisions with the coast and breakwaters end the run as in the browser
 - [ ] Docking in the basin, lines, berth result
 - [ ] Fictional sweep: N deploy and recover, tension, fault and recovery, targets found and cleared with the gun
@@ -71,4 +73,4 @@ Write the result next to each line in `Docs/TestReport-0.4.md`: OK, fault (with 
 
 ## Not in UE yet
 
-The browser preview has three 0.4 features that the UE layer does not: procedural spatial sound, key/axis/button remapping with named profiles, and the free deck camera. UE keeps the 0.3 gamepad calibration. Porting them needs a working editor to test, so they were not written blind. The plan is in `Docs/TestReport-0.4.md`.
+The browser preview has two features that the UE layer does not: procedural spatial sound (engines, wash, gulls, horns) and key/axis/button remapping with named profiles. The deck camera was ported in 0.5. UE keeps the 0.3 gamepad calibration. Porting them needs a working editor to test, so they were not written blind. The plan is in `Docs/TestReport-0.4.md`.

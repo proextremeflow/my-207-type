@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5] – unreleased (branch feature/weather-and-minesweeping)
+
+The native Windows build, `MY207.exe` and real frame-rate measurements are **still not done**: no Windows machine with Unreal Engine has been connected to the work. See Docs/TestReport-0.5.md.
+
+### Added
+
+- **Systemic world** (Docs/WorldSystems.md), shared by UE and the browser:
+  - 48 procedural seabirds in 3 flocks: boids, seek with arrival, following a working ship, resting on calm water, flushed by the ship, scattered by gunfire, night and gale roosts, wind drift and wing beats;
+  - 6 civilian vessels on water-checked routes, reacting to weather, time of day and fog: speed limits, a long blast in fog, giving way to starboard with hysteresis, five short blasts, night lights, contact count.
+- Browser: rendering of birds and civilian craft (lights and birds keep a readable size at a distance), procedural gull calls and horn signals in 3D, a HUD notice, and civilian traffic and flushed birds in the after-action report.
+- UE: the same world (instanced birds, box craft with mast lights), the deck walk on 7, HUD notices.
+- Generator: fixed-size double arrays in `struct World`, `constexpr` double tables, `static_cast<int>`.
+- Tests: `Tests/world.cpp` (12 901 checks: routes, the world never changes the ship, flocking, following and scatter, flush, roost, gale, fog, give way, determinism, cost), C++/JS parity, a browser group.
+
+### Fixed
+
+- Identifiers `near` and `floor` that would clash with Windows header macros and globals under MSVC. Shadowed names in `PerfRun.cpp` and `VoyageHUD.cpp` that UE builds treat as errors. Found with `g++ -Wshadow` against stub headers.
+
+### Unchanged
+
+- Docking demo 43.38 s / 88/100, `trials.csv`, all mission results.
+
 ## [0.4] – unreleased (branch feature/weather-and-minesweeping)
 
 Native Unreal build, Shipping package and frame-rate measurement are **prepared but not run**: the work was done without Windows or Unreal Engine. See Docs/NativeBuild.md and Docs/TestReport-0.4.md.

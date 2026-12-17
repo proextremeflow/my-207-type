@@ -1,4 +1,4 @@
-# Controls (0.4)
+# Controls (0.5)
 
 The keyboard layout of 0.2 is unchanged. The new keys use positions that were free. In the browser one table (`bindings` in `Preview/game.js`) drives the controls screen. `Tests/browser.py` checks that every key in that table appears once. Unreal shows the same layout on its controls page (`C` in the menu).
 
@@ -25,7 +25,7 @@ The keyboard layout of 0.2 is unchanged. The new keys use positions that were fr
 | **− / =** | Weather one level weaker / stronger | 0.3 |
 | **, / .** | Wind 15° anticlockwise / clockwise (independent wind direction) | 0.3 |
 | **0** | Random weather on / off | 0.3 |
-| **7** | Deck walk (browser): W / S step, A / D or U / O turn, Y look ahead; engines stay on Q / Z / E / C | 0.4 |
+| **7** | Deck walk: W / S step, A / D or U / O turn, Y look ahead; engines stay on Q / Z / E / C (browser 0.4, UE 0.5) | 0.4 |
 | **PgUp / PgDn** | UE: time of day ±30 min (browser: slider in the weather panel) | 0.4 |
 | **Home / Ins / End** | UE: clock running, summer / winter, sea fog in 25 % steps | 0.4 |
 

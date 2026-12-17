@@ -32,6 +32,17 @@ Alternatywnie skrypt PowerShell przyjmuje ścieżkę silnika oraz przełączniki
 
 **Stan 0.3.** Model C++, zgodność C++ z JavaScriptem i wersja w Chromium przechodzą wszystkie testy. Wyniki 0.2 (pokaz 43,38 s i 88 pkt, rejs, `trials.csv`) pozostały bez zmian. Projekt UE nadal czeka na pierwszą kompilację i próbę Play na stanowisku z silnikiem. Kod 0.3 dla UE nie był jeszcze kompilowany. [Raport testów 0.3](Docs/TestReport-0.3.md), [instrukcja na pierwszą sesję z Codexem](Docs/Start-Codex.md).
 
+## Wersja 0.5: żywy świat wokół okrętu
+
+**Stan 0.5.** Model C++ i wersja przeglądarkowa przechodzą wszystkie testy, wyniki 0.2–0.4 bez zmian. **`MY207.exe`, gra bez edytora i pomiary FPS nadal nie istnieją**: do tej pracy nie był podłączony komputer z Windows i UE 5.6. Kod UE nie był kompilowany. [Raport 0.5 z listą błędów i ograniczeń](Docs/TestReport-0.5.md), [jak odblokować build](Docs/NativeBuild.md).
+
+![Mewy nad kilwaterem, prom ustępuje drogi w ujściu Świny, wersja przeglądarkowa](Docs/Mewy.jpg)
+
+- **Ptaki morskie**: 48 mew w trzech stadach. Lecą za pracującym okrętem, siadają na spokojnej wodzie, zrywają się, gdy okręt podejdzie, rozpraszają się po strzale, nocą i w sztormie odlatują na brzeg.
+- **Ruch cywilny**: prom pasażerski, prom miejski przez Świnę, dwa jachty, kuter, statek wycieczkowy do Międzyzdrojów. Reagują na pogodę, porę dnia i mgłę, ustępują drogi w prawo i dają sygnały dźwiękowe.
+- Wszystko to jest wspólne dla UE i przeglądarki i nie zmienia fizyki ani wyników misji. Opis: [WorldSystems.md](Docs/WorldSystems.md).
+- W UE: spacer po pokładzie (7), ptaki i statki cywilne ze światłami.
+
 ## Wersja 0.4: pora dnia, mgła, dźwięk, sterowanie i build natywny
 
 **Stan 0.4.** Model C++ i wersja przeglądarkowa przechodzą wszystkie testy, wyniki 0.2 i 0.3 bez zmian. **Kompilacja UE, paczka Shipping `MY207.exe` i pomiar 60 FPS w 1440p nie zostały wykonane**: prace prowadzono bez Windowsa i bez Unreal Engine. Procedura jednym skryptem: [NativeBuild.md](Docs/NativeBuild.md), `Tools\Native-Check.ps1`. [Raport testów 0.4](Docs/TestReport-0.4.md), [instalacja paczki](Docs/Install-Windows.md).
