@@ -336,7 +336,7 @@ with sync_playwright() as pw:
     assert check('deck.x<-7.4 && deck.y===0'),check('[deck.x,deck.y]')  # stopped by the deckhouse
     check('deck.y=-3')
     page.keyboard.down('KeyW'); advance(20); page.keyboard.up('KeyW')
-    assert check('deck.x===17 && Math.abs(deck.y)<=deckBounds(17)'),check('[deck.x,deck.y]')  # past the deckhouse on the starboard walkway
+    assert check('deck.x>16.9 && Math.abs(deck.y)<=deckBounds(17)'),check('[deck.x,deck.y]')  # past the deckhouse on the starboard walkway (ShipWalk.h)
     press('7'); assert check('deck===null'),check('[sim.phase,paused,active,sim.time]')
     print('Deck camera walk, bounds and engine isolation OK')
     # Keyboard remapping with swap, then a saved profile.

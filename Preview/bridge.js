@@ -96,6 +96,10 @@ function drawRadar(p){
   for(const [x,y] of coastSegments()){if(Math.abs(x-s.x)<radarRange&&Math.abs(y-s.y)<radarRange){const [u,v]=toScreen(x,y);g.fillRect(u-1,v-1,2.5,2.5)}}
   g.fillStyle=p.hi;
   for(let i=0;i<MaxCivil;i++){if(Math.hypot(world.cx[i]-s.x,world.cy[i]-s.y)<radarRange){const [u,v]=toScreen(world.cx[i],world.cy[i]);g.beginPath();g.arc(u,v,3+CivilLength[i]/40,0,2*Math.PI);g.fill()}}
+  // Fictional fault (ShipMind.h): clutter echoes that move each sweep and match no vessel.
+  if(typeof life!=='undefined'&&life.clutter>.05){const n=Math.round(14*life.clutter),k=Math.floor(s.time/2.5);
+    for(let i=0;i<n;i++){const a=((k*7919+i*104729)%3600)/3600*2*Math.PI,d=radarRange*(.15+.8*(((k*31+i*7)%97)/97));
+      const [u,v]=toScreen(s.x+d*Math.cos(a),s.y+d*Math.sin(a));g.fillRect(u-2,v-2,4,4)}}
   const sweep=((s.time*2*Math.PI/2.5)%(2*Math.PI));
   for(let j=0;j<24;j++){g.strokeStyle=`rgba(118,240,210,${(1-j/24)*.35*bridge.brightness})`;if(bridge.night)g.strokeStyle=`rgba(255,106,74,${(1-j/24)*.35*bridge.brightness})`;
     const a=sweep-j*.03-Math.PI/2;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);g.stroke()}
