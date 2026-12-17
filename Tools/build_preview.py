@@ -24,11 +24,15 @@ def build():
     (OUT/'model.js').write_text(core,encoding='utf-8')
     template=(ROOT/'Preview/index.html').read_text(encoding='utf-8')
     for key,src in [('MODEL',core),('SCENE',(ROOT/'Preview/scene.js').read_text(encoding='utf-8')),
+                    ('REGION',(ROOT/'Preview/region.js').read_text(encoding='utf-8')),
+                    ('VOYAGE',(ROOT/'Preview/voyage.js').read_text(encoding='utf-8')),
+                    ('NAVDATA',base64.b64encode((ROOT/'Content/Data/Swina.nav').read_bytes()).decode()),
+                    ('TERRAIN',base64.b64encode((ROOT/'Content/Data/Swina.map3').read_bytes()).decode()),
                     ('GAME',(ROOT/'Preview/game.js').read_text(encoding='utf-8')),
                     ('MESH',base64.b64encode((ROOT/'Content/Data/Gardno.ship').read_bytes()).decode()),
                     ('PHOTO',base64.b64encode((ROOT/'Docs/Gardno.jpg').read_bytes()).decode())]:
         assert '@@'+key+'@@' in template
         template=template.replace('@@'+key+'@@',src)
-    (OUT/'Manewr207.html').write_text(template,encoding='utf-8')
-    print('BuildLocal/Manewr207.html')
+    (OUT/'Swina207.html').write_text(template,encoding='utf-8')
+    print('BuildLocal/Swina207.html')
 if __name__=='__main__': build()

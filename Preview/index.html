@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Manewr portowy • Projekt 207P</title>
+<title>Świna • Projekt 207P</title>
 <style>
 *{box-sizing:border-box} :root{--photo:url('data:image/jpeg;base64,@@PHOTO@@');color-scheme:dark;--base:#07171f;--panel:#0c2430;--muted:#a9c1cd;--fg:#f0f7f7;--mint:#76f0d2;--gold:#ffbf65;--hair:#ffffff26;--mono:ui-monospace,Consolas,monospace}
 body{margin:0;height:100dvh;background:var(--base);color:var(--fg);font:16px/1.35 Arial,sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -31,7 +31,7 @@ p{color:#d1e0e6;margin:0 0 1.5em;max-width:38ch;line-height:1.55}
 #intro #conditions{background:transparent;border:0;color:#ccdae1;font-size:14px;padding:0;margin:13px 0 0;height:auto}
 #conditions:before{content:'';border-radius:50%;display:inline-block;width:8px;height:8px;background:var(--mint);margin-right:10px}
 #conditions[aria-pressed=true]:before{background:var(--gold)}
-footer{color:#bfced5;font:12px var(--mono)}
+footer a{color:inherit}footer{color:#bfced5;font:12px var(--mono)}
 #game{height:100dvh;min-height:350px;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
 #top{display:flex;justify-content:space-between;align-items:center;padding:11px 18px;gap:12px;background:#081923;border-bottom:1px solid var(--hair)}
 #top .row{gap:7px}#top button{font-size:13px;padding:0 13px}
@@ -100,21 +100,80 @@ h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
 #top{padding:4px 10px}#top .brand{display:none}.label,#controls .small{font-size:9px}#readings span{font-size:13px;margin-top:3px}
 #controls{padding:4px 10px;gap:8px}.pair{margin-top:3px}button{min-height:36px}#guide{padding:4px 10px}#guide strong{font-size:13px}#hint{font-size:11px}#status{font-size:10px}#scene .row>*{padding:5px 10px}#dialog{padding:18px}h2{margin-bottom:11px}
 }
+#intro{max-width:480px}
+#intro h1{font-size:clamp(48px,6.1vw,96px);margin:.23em 0;white-space:nowrap}
+#port{font:600 16px Arial;color:var(--fg);background:#102a37;border:1px solid #477282;border-radius:8px;flex:1;min-width:0;padding:0 12px;height:52px}
+#intro .trip{margin:8px 0 14px;flex-wrap:nowrap;max-width:410px}
+#intro .drills{gap:7px;flex-wrap:nowrap}
+#intro .drills button{padding:0 17px;font-size:15px;height:45px}
+#intro #conditions{margin-top:5px}
+#glass{pointer-events:none}
+#scene{touch-action:none}
+#nav{position:absolute;bottom:9px;display:flex;gap:6px;justify-content:center;left:0;right:0;pointer-events:none}
+#nav button{min-height:36px;padding:0 11px;background:#051721e8;box-shadow:0 1px 3px #00152142}
+#nav button.lit{background:#184c4e;border-color:var(--mint);color:var(--mint)}
+#nav button:disabled{opacity:.55}
+#guide #fire{display:flex;gap:5px}
+#fire button{min-width:50px;touch-action:none}
+#trigger{background:#ae4523;color:white}
+#credit{position:absolute;bottom:53px;right:9px;color:#c7e6ea;font:11px/1.3 Arial;background:#07171fde;padding:3px 6px;border-radius:4px}
+#credit a{color:inherit}
+#scene #status{min-width:157px}
+#dialog{max-height:calc(100dvh - 28px);overflow-y:auto}
+#dialog p{line-height:1.42;font-size:15px}
+@media(max-width:850px){
+#nav{gap:3px;bottom:5px}#nav button{font-size:11px;padding:0 8px;min-height:32px}
+#credit{font-size:10px;bottom:40px}
+}
+@media(max-width:610px){
+#intro h1{font-size:clamp(39px,12vw,62px)}
+#intro .trip{margin:5px 0 9px;gap:6px}
+#port{font-size:14px;height:47px;padding:0 4px}
+#intro .drills button{padding:0 4px;font-size:13px;flex:1;height:42px}
+#nav{display:grid;grid-template-columns:repeat(4,1fr);left:6px;right:6px}
+#nav button{padding:0 3px;min-height:33px;font-size:11px}#nav #deck{grid-column:span 2}
+#credit{bottom:76px;font-size:9px;right:3px}
+#guide #fire{gap:3px}#fire button{padding:0 6px;min-width:39px}
+#guide.aiming #hint{display:none}
+#guide.aiming strong{font-size:12px}
+#scene #status{min-width:0}
+}
+@media(max-height:700px) and (orientation:portrait){
+#home header{margin-bottom:min(48vw,30vh)}
+#home:before{width:102%;top:33px}
+#port{height:43px}#home footer{display:none}
+#guide.aiming strong{font-size:11px}
+}
+@media(max-height:500px) and (orientation:landscape){
+#intro h1{font-size:39px}#port{height:38px;font-size:14px}
+#intro .trip{margin:3px 0 7px;max-width:358px}
+#intro .drills button{font-size:13px;min-height:32px;height:34px}
+#home p{margin-bottom:5px}
+#nav button{min-height:29px;font-size:11px}
+}
 </style>
 </head>
 <body>
 <section id="home">
 <header>
 <div class="brand"><svg class="badge" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 29 4 19l16-6 16 6-3 10m-13-16v17M11 16V9h18v7M16 9V4h8v5M3 33q4 4 9 0t8 0 8 0 9 0"/></svg>PROJEKT 207P</div>
-<span class="small">ORP GARDNO &nbsp; / &nbsp; 631<br>SYMULACJA 3D &nbsp; · &nbsp; 0.1</span></header>
+<span class="small">ORP GARDNO &nbsp; / &nbsp; 631<br>SYMULACJA 3D &nbsp; · &nbsp; 0.2</span></header>
 <main id="intro">
-<div class="small gold">Ćwiczenie 01 &nbsp; / &nbsp; Prawa burta</div>
-<h1>Manewr<br>portowy</h1>
-<p>Ustaw okręt wzdłuż nabrzeża, wytrać prędkość i podaj obie cumy. Na cały manewr są trzy minuty.</p>
-<div class="row"><button id="play" class="primary">Rozpocznij manewr &nbsp; →</button><button id="show">▷ &nbsp; Pokaz</button></div>
-<button id="conditions" aria-pressed="false">Spokojny basen &nbsp; ⇄</button>
+<div class="small gold">ZATOKA POMORSKA &nbsp; / &nbsp; ŚWINOUJŚCIE</div>
+<h1>Rejs Świną</h1>
+<p>Od Stawy Młyny przez port i Kanał Piastowski do Zalewu Szczecińskiego.</p>
+<label class="small" for="port">Miejsce startu</label>
+<div class="row trip">
+<select id="port">
+<option value="1">1 &nbsp; Stawa Młyny</option><option value="2">2 &nbsp; Port miejski</option>
+<option value="3">3 &nbsp; Kanał Piastowski</option><option value="4">4 &nbsp; Tarcze na morzu</option>
+<option value="5">5 &nbsp; Plaża w Świnoujściu</option><option value="6">6 &nbsp; Międzyzdroje</option><option value="7">7 &nbsp; Zatoka Pomorska</option>
+</select>
+<button id="sail" class="primary">W rejs &nbsp; →</button></div>
+<div class="row drills"><button id="play">Cumowanie</button><button id="show">▷ &nbsp; Pokaz</button><button id="range">2 × 23 mm</button></div>
+<button id="conditions" aria-pressed="false">Spokojna woda &nbsp; ⇄</button>
 </main>
-<footer><span>38,47 m &nbsp; / &nbsp; 199 t &nbsp; / &nbsp; 2 śruby</span><span>Model poglądowy &nbsp; · &nbsp; Gra offline</span></footer>
+<footer><span>38,47 m &nbsp; / &nbsp; 199 t &nbsp; / &nbsp; 2 śruby</span><span><a href="https://github.com/proextremeflow/my-207-type/blob/main/Docs/Swina.md" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a> &nbsp; · &nbsp; Gra offline</span></footer>
 </section>
 <section id="game" hidden>
 <header id="top">
@@ -129,16 +188,22 @@ h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
 <div class="row"><button id="hold">Ⅱ Pauza</button><button id="back">Menu</button></div>
 </header>
 <div id="scene">
-<canvas id="ocean"></canvas><canvas id="chart"></canvas>
+<canvas id="ocean"></canvas><canvas id="chart"></canvas><canvas id="glass" hidden></canvas>
+<div id="nav" hidden>
+<button id="mapKey">Mapa <kbd>Tab</kbd></button><button id="scope">Lornetka <kbd>F</kbd></button>
+<button id="rangeKey">Radar <kbd>B</kbd></button><button id="fast">×1 <kbd>H</kbd></button>
+<button id="ukf">UKF <kbd>K</kbd></button><button id="call">Wywołaj <kbd>I</kbd></button>
+<button id="deck">Działko <kbd>G</kbd></button></div>
+<div id="credit" hidden>OpenFreeMap © OpenMapTiles Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/proextremeflow/my-207-type/blob/main/Docs/Swina.md" target="_blank" rel="noopener">ODbL 1.0</a></div>
 <div class="row"><div id="status"><span id="mode" class="mint"></span> &nbsp; <span id="clock"></span><small id="rate"></small></div>
 <button id="view">Widok &nbsp; ↻</button></div>
 </div>
-<div id="guide"><div><strong id="step"></strong><span id="hint"></span></div><button id="rope" class="primary">Podaj cumy</button></div>
+<div id="guide"><div><strong id="step"></strong><span id="hint"></span></div><div id="fire" hidden><button data-key="KeyJ" aria-label="Obrót w lewo">◀ <kbd>J</kbd></button><button id="trigger" data-key="Space">Ogień</button><button data-key="KeyL" aria-label="Obrót w prawo">▶ <kbd>L</kbd></button></div><button id="rope" class="primary">Podaj cumy</button></div>
 <div id="controls">
-<div><span class="small">Lewa <b id="lc" class="mint"></b></span><div class="pair"><button data-key="KeyA" aria-label="Lewa mniej">− <kbd>A</kbd></button><button data-key="KeyQ" aria-label="Lewa więcej">+ <kbd>Q</kbd></button></div></div>
+<div><span class="small">Lewa <b id="lc" class="mint"></b></span><div class="pair"><button data-key="KeyZ" aria-label="Lewa mniej">− <kbd>Z</kbd></button><button data-key="KeyQ" aria-label="Lewa więcej">+ <kbd>Q</kbd></button></div></div>
 <div><span class="small">Obie</span><div class="pair"><button data-key="KeyS" aria-label="Obie mniej">− <kbd>S</kbd></button><button data-key="KeyW" aria-label="Obie więcej">+ <kbd>W</kbd></button></div></div>
-<div><span class="small">Prawa <b id="rc" class="mint"></b></span><div class="pair"><button data-key="KeyD" aria-label="Prawa mniej">− <kbd>D</kbd></button><button data-key="KeyE" aria-label="Prawa więcej">+ <kbd>E</kbd></button></div></div>
-<div><span class="small">Ster <b class="mint" id="rud"></b></span><div class="pair"><button data-key="ArrowLeft" aria-label="Ster w lewo">←</button><button data-key="ArrowRight" aria-label="Ster w prawo">→</button></div></div>
+<div><span class="small">Prawa <b id="rc" class="mint"></b></span><div class="pair"><button data-key="KeyC" aria-label="Prawa mniej">− <kbd>C</kbd></button><button data-key="KeyE" aria-label="Prawa więcej">+ <kbd>E</kbd></button></div></div>
+<div><span class="small">Ster <b class="mint" id="rud"></b></span><div class="pair"><button data-key="KeyA" aria-label="Ster w lewo">← <kbd>A</kbd></button><button data-key="KeyD" aria-label="Ster w prawo">→ <kbd>D</kbd></button></div></div>
 <div class="stop"><span class="small">Maszyny</span><button data-key="KeyX">Stop <kbd>X</kbd></button></div>
 </div>
 </section>
@@ -152,7 +217,10 @@ h1{font-size:clamp(44px,7.25dvh,74px);margin:10px 0 15px}
 @@MODEL@@
 const rawMesh='@@MESH@@';
 const el=id=>document.getElementById(id);
+@@REGION@@
+const coast=loadCoast('@@NAVDATA@@'),rawRegion='@@TERRAIN@@';
 @@SCENE@@
+@@VOYAGE@@
 @@GAME@@
 </script>
 </body></html>

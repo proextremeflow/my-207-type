@@ -39,7 +39,7 @@ console.log(JSON.stringify([s.time,s.x,s.y,s.yaw,s.score]));
 Path('BuildLocal/parity.js').write_text(test,encoding='utf-8')
 actual=json.loads(run('node','BuildLocal/parity.js'))
 assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
-html=Path('BuildLocal/Manewr207.html').read_text(encoding='utf-8')
+html=Path('BuildLocal/Swina207.html').read_text(encoding='utf-8')
 assert '@@' not in html
 Path('BuildLocal/preview.js').write_text(html.split('<script>')[1].split('</script>')[0],encoding='utf-8')
 run('node','--check','BuildLocal/preview.js')
@@ -52,3 +52,39 @@ assert {r['scenario'] for r in rows}=={'coast','brake','split','turn','wind','de
 assert rows[-1]['phase']=='2'
 Path('BuildLocal/trials.csv').write_text(trials,encoding='utf-8')
 print('OK  six synthetic trials · BuildLocal/trials.csv')
+
+# Region stream and cruise regression. Use the same binary data as both renderers.
+import base64
+geo=Path('Content/Data/Swina.map3').read_bytes()
+magic,groups=struct.unpack_from('<4sI',geo)
+assert magic==b'SWA2' and 0<groups<=128
+offset=8
+triangles=0
+for _ in range(groups):
+    r,g,b,tier,n,ni=struct.unpack_from('<4BII',geo,offset)
+    assert tier in (0,1) and 0<n<65536 and ni%3==0 and 0<ni<500000
+    offset+=12+6*n
+    assert max(struct.unpack_from(f'<{ni}H',geo,offset))<n
+    offset+=2*ni
+    triangles+=ni//3
+assert offset==len(geo)
+print(triangles,'triangles in',groups,'region groups')
+run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tests/voyage.cpp','-o','BuildLocal/voyage')
+out=run('BuildLocal/voyage')
+print(out)
+expected=list(map(float,re.search('VOYAGE (.*)',out).group(1).split()))
+nav=base64.b64encode(Path('Content/Data/Swina.nav').read_bytes()).decode()
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const s=newState();
+embark(s,2);
+for(let i=0;i<1200;i++){
+    s.helm=i<430 ? 1 : 0;
+    voyageTick(s,m,-1,i<180);
+}
+console.log(JSON.stringify([s.x,s.y,s.yaw,echo(s,m),s.shots,s.splashY]));
+for(const p of m.trail)if(!wet(m,...p))throw Error('trail');
+"""
+Path('BuildLocal/sea.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/sea.js'))
+assert len(actual)==len(expected) and max(abs(a-b) for a,b in zip(actual,expected))<1e-7,(actual,expected)
+print('OK  C++ and JS cruise, echo, shots and splash position agree.')

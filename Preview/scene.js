@@ -23,12 +23,24 @@ function graphics(){
     attribute vec3 pos,nor,col;
     uniform vec3 eye,right,up,front,boat;
     uniform vec2 projection;
-    uniform float kind;
+    uniform float kind,aim,cruise;
     varying vec3 tint,world,n;
     varying float dist;
     void main(){
       vec3 p=pos; n=nor; tint=col;
-      if(kind==1.){
+      if(kind==4.){
+        world=front+right*pos.x/projection.x+up*pos.y/projection.y;
+        gl_Position=vec4(pos.xy,.999998,1.);
+        dist=10000.;
+        return;
+      }
+      if(kind==5.){
+        float c=cos(aim),s=sin(aim);
+        mat2 r=mat2(c,s,-s,c);
+        p.xy=r*(p.xy-vec2(11.52,0.))+vec2(11.52,0.);
+        n.xy=r*n.xy;
+      }
+      if(kind==1. || kind==5.){
         float c=cos(boat.z),s=sin(boat.z);
         mat2 r=mat2(c,s,-s,c);
         p.xy=r*p.xy+boat.xy;
@@ -37,14 +49,14 @@ function graphics(){
       world=p;
       vec3 d=p-eye;
       dist=dot(d,front);
-      gl_Position=vec4(vec2(dot(d,right),dot(d,up))*projection,dist*1.00022-.24,dist);
+      gl_Position=vec4(vec2(dot(d,right),dot(d,up))*projection,cruise==1.?dist*1.000063-.64:dist*1.00022-.24,dist);
     }`);
   shader(gl.FRAGMENT_SHADER,`
     precision highp float;
     varying vec3 world,n,tint;
     varying float dist;
     uniform vec3 eye,boat;
-    uniform float kind,clock,speed;
+    uniform float kind,clock,speed,cruise;
     float hash(vec2 p){return fract(sin(dot(mod(p,1000.),vec2(71.1,29.7)))*4375.541);}
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -53,22 +65,38 @@ function graphics(){
     }
     void main(){
       vec3 sun=normalize(vec3(.58,.52,.71));
+      vec3 haze=vec3(.75,.84,.86);
+      if(kind==4.){
+        vec3 ray=normalize(world);
+        float h=max(.0,ray.z);
+        vec3 sky=mix(haze,vec3(.21,.5,.75),1.-exp(-h*4.8));
+        vec2 st=ray.xy/(h+.025)*vec2(.65,1.3)+clock*.001;
+        float vapor=.57*noise(st)+.27*noise(st*1.98)+.16*noise(st*4.3);
+        sky=mix(sky,vec3(.98,.96,.91),.72*smoothstep(.48,.73,vapor)*smoothstep(.0,.17,h));
+        sky+=.28*pow(max(0.,dot(ray,sun)),16.);
+        gl_FragColor=vec4(sky,1.);
+        return;
+      }
       vec3 e=normalize(eye-world);
       vec3 color;
       if(kind==2.){
         vec2 st=world.xy;
         float t=clock*.49;
-        float wave=noise(st*vec2(.73,3.8)+t)+.51*noise(st.yx*vec2(6.6,1.85)-t)+.28*noise(st*vec2(3.1,20.)+t);
-        vec3 normal=normalize(vec3(.04*sin(st.x*2.+t)+.14*(wave-.84),.31*(wave-.89),1.));
-        float fres=pow(max(0.,1.-dot(e,normal)),3.);
+        float farMix=smoothstep(45.,380.,dist);
+        float fine=noise(st*vec2(.73,3.8)+t)+.51*noise(st.yx*vec2(6.6,1.85)-t)+.28*noise(st*vec2(3.1,20.)+t);
+        float broad=noise(st*vec2(.036,.103)+t*.13);
+        float wave=mix(fine,.78+.23*broad,farMix);
+        vec3 normal=normalize(vec3(.04*sin(st.x*2.+t)*(1.-farMix)+.14*(wave-.84),.31*(wave-.89),1.));
+        float fres=pow(clamp(1.-dot(e,normal),0.,1.),3.);
         color=mix(vec3(.036,.235,.31),vec3(.39,.65,.71),.19*wave+.73*fres);
         color+=vec3(.95,.9,.74)*pow(max(0.,dot(normal,normalize(e+sun))),104.);
+        color=mix(color,vec3(.26,.51,.59)+.12*(broad-.5),farMix*.62);
         vec2 v=world.xy-boat.xy;
         float c=cos(boat.z),s=sin(boat.z);
         v=mat2(c,-s,s,c)*v;
         float shadow=1.-smoothstep(.72,1.18,length((v+vec2(1.7,1.62))/vec2(22.,6.)));
         color*=1.-.52*shadow;
-        color*=.68+.32*smoothstep(0.,3.4,world.y);
+        if(cruise==0.)color*=.68+.32*smoothstep(0.,3.4,world.y);
         float wake=1.-smoothstep(.36,1.,abs(abs(v.y)-2.4+.12*(v.x+19.)));
         wake*=smoothstep(-40.,-18.,v.x)*(1.-smoothstep(-19.,-15.,v.x));
         color+=vec3(.50,.6,.58)*wake*min(1.,abs(speed)*.6)*smoothstep(.6,1.42,wave);
@@ -78,19 +106,35 @@ function graphics(){
         color=tint*(vec3(.52,.64,.74)+.12*normal.z+vec3(.55,.45,.32)*d);
         color+=.085*pow(max(0.,dot(normal,normalize(e+sun))),21.);
         color*=.72+.28*smoothstep(0.,1.,world.z);
+        if(kind==3.){
+          if(tint.g>tint.r+.045){
+            vec2 bark=world.xy+vec2(.55,-.7)*world.z;
+            float leaf=noise(bark*1.23);
+            float light=noise(bark*.4);
+            color*=.49+.44*light+.44*leaf+.21*noise(bark*.093);
+            color*=.65+.35*smoothstep(1.,13.,world.z);
+            if(world.z>5.&&abs(normal.z)<.92&&leaf<.23&&light<.52)discard;
+          }else if(tint.r>.72 && tint.b>.61 && abs(normal.z)<.1 && world.z>3.){
+            vec2 grid=vec2(dot(world.xy,vec2(-normal.y,normal.x))*.29,world.z*.29);
+            float windowMask=step(.24,fract(grid.x))*step(.4,fract(grid.y));
+            color=mix(color,vec3(.18,.31,.38)+.17*hash(floor(grid)),windowMask*.78*(1.-smoothstep(600.,1800.,dist)));
+          }
+        }
+        if(kind==6.)color=tint;
       }
-      float mist=1.-exp(-.000017*dist*dist);
-      gl_FragColor=vec4(mix(color,vec3(.71,.81,.84),mist),1.);
+      float mist=1.-exp(-(cruise==1.?.000000105:.000017)*dist*dist);
+      gl_FragColor=vec4(mix(color,cruise==1.?haze:vec3(.71,.81,.84),mist),1.);
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const a=['pos','nor','col'].map(name=>gl.getAttribLocation(program,name));
-  const uni=Object.fromEntries(['eye','right','up','front','boat','projection','kind','clock','speed'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  const uni=Object.fromEntries(['eye','right','up','front','boat','projection','kind','clock','speed','aim','cruise'].map(name=>[name,gl.getUniformLocation(program,name)]));
   const tri=(arr,p,q,r,tint)=>{
     const normal=unit(cross(sub(q,p),sub(r,p)));
     for(const v of [p,q,r])arr.push(...v,...normal,...tint)
   };
+  const rotating=[];
   function loadShip(){
     const buf=Uint8Array.from(atob(rawMesh),ch=>ch.charCodeAt(0));
     const data=new DataView(buf.buffer);
@@ -99,7 +143,11 @@ function graphics(){
     const point=()=>{let p=[0,2,4].map(o=>data.getInt16(at+o,true)*.001);at+=6;return p};
     for(let i=0;i<data.getUint32(4,true);i++){
       const rgb=[0,1,2].map(j=>buf[at+j]/255),n=data.getUint32(at+4,true);at+=8;
-      for(let j=0;j<n;j++)tri(arr,point(),point(),point(),rgb);
+      for(let j=0;j<n;j++){
+        const pts=[point(),point(),point()];
+        const moving=pts.every(([x,y,z])=>x>10.3&&x<14.7&&Math.abs(y)<1.1&&z>=2.35);
+        tri(moving?rotating:arr,...pts,rgb);
+      }
     }
     return arr;
   }
@@ -119,7 +167,8 @@ function graphics(){
     }
   }
   const pier=[],water=[],sunny=[1,.72,.24],rubber=[.10,.15,.18],chalk=[.89,.91,.86],grey=[.43,.5,.53];
-  box(water,0,0,-.8,1300,1300,1.6,[0,0,0]);
+  tri(water,[-38000,-38000,0],[38000,-38000,0],[38000,38000,0],[0,0,0]);
+  tri(water,[-38000,-38000,0],[38000,38000,0],[-38000,38000,0],[0,0,0]);
   const solid=(...args)=>box(pier,...args);
   solid(0,-16.3,.57,235,32,1.46,grey);
   solid(0,-.16,.52,235,.32,1.08,rubber);
@@ -171,7 +220,18 @@ function graphics(){
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
     return {b,n:data.length/9};
   }
-  const boat=buffer(loadShip()),land=buffer(pier),ocean=buffer(water),rope=buffer([]);
+  const boat=buffer(loadShip()),turret=buffer(rotating),land=buffer(pier),ocean=buffer(water),rope=buffer([]);
+  const sky=[];
+  tri(sky,[-1,-1,0],[3,-1,0],[-1,3,0],chalk);
+  const clouds=buffer(sky), localTargets=[];
+  let terrain=null;
+  for(let i=0;i<3;i++){
+    const dest=[],x=markerX(i),y=-markerY(i);
+    box(dest,x,y,.61,4,8,1.5,rubber);
+    box(dest,x,y,3.8,1,7,5,[.99,.28,.05]);
+    box(dest,x,y,3.8,1.1,3.4,3.4,chalk);box(dest,x,y,3.8,1.2,1.7,1.7,[1,.27,.03]);
+    localTargets.push(buffer(dest));
+  }
   function draw(obj,kind){
     gl.bindBuffer(gl.ARRAY_BUFFER,obj.b);
     a.forEach((place,i)=>{gl.enableVertexAttribArray(place);gl.vertexAttribPointer(place,3,gl.FLOAT,false,36,i*12)});
@@ -182,15 +242,45 @@ function graphics(){
     const [w,h]=fit(cv),ratio=w/h;
     const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
     const local=(x,y,z)=>[s.x+c*x+sn*y,-s.y-sn*x+c*y,z];
-    const eye=cam===1?local(-46,14,23):cam===2?local(7.7,-3.14,5.82):[s.x+28,-s.y+42,19.5];
-    const target=cam===1?local(0,-2.3,1.78):cam===2?local(24,-6.6,1.45):[s.x,-s.y,4];
+    let eye=cam===1?local(-46,14,23):cam===2?local(7.7,-3.14,5.82):[s.x+28,-s.y+42,19.5];
+    let target=cam===1?local(0,-2.3,1.78):cam===2?local(24,-6.6,1.45):[s.x,-s.y,4];
+    if(s.voyage){
+      const angle=s.yaw+(gun?s.aim:pan),pitch=gun?-.014:(cam===2?-.07:-.165)/zoom;
+      eye=gun?local(11.52,0,5.3):cam===2?local(8.55,0,5.63):local(-57,9,16);
+      if(cam===1 && !gun && pan!==0)eye=[s.x-57*Math.cos(angle)+9*Math.sin(angle),-s.y+57*Math.sin(angle)+9*Math.cos(angle),16];
+      target=[eye[0]+Math.cos(angle),eye[1]-Math.sin(angle),eye[2]+pitch];
+    }
     const front=unit(sub(target,eye)), right=unit(cross(front,[0,0,1])),up=cross(right,front);
-    const f=cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
+    const f=s.voyage?(gun?Math.min(3.9,2.18*ratio):Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
     gl.viewport(0,0,w,h);gl.clearColor(.71,.81,.84,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const [name,value] of Object.entries({eye,right,up,front,boat:[s.x,-s.y,-s.yaw]}))gl.uniform3fv(uni[name],value);
     gl.uniform2f(uni.projection,f/ratio,f);
     gl.uniform1f(uni.clock,s.time);gl.uniform1f(uni.speed,s.u);
-    draw(ocean,2);draw(land,0);draw(boat,1);
+    gl.uniform1f(uni.cruise,s.voyage?1:0);gl.uniform1f(uni.aim,-s.aim);
+    if(s.voyage){
+      if(!terrain)terrain=meshRegion(rawRegion,tri,buffer);
+      draw(clouds,4);
+      for(const cell of terrain){
+        if(cell.x===undefined || Math.hypot(cell.x-s.x,cell.y+s.y)<4800)draw(cell.b,3);
+      }
+      for(let i=0;i<3;i++)if(afloat(s,i))draw(localTargets[i],0);
+    }else draw(land,0);
+    draw(boat,1);draw(turret,5);draw(ocean,2);
+    if(s.voyage && s.time-s.shotTime<.44){
+      const age=s.time-s.shotTime,arr=[];
+      const a=[s.flashX,-s.flashY,3.94],b=[s.splashX,-s.splashY,s.lastHit?3.8:0];
+      if(age<.095){
+        cable(arr,a,b,.09,[1,.82,.39]);
+        box(arr,...a,.95,.75,.73,[1,.68,.22]);
+      }
+      for(let i=0;i<16;++i){
+        const t=i*2.39,d=(i%5+1)*age*2;
+        const pos=[b[0]+Math.sin(t)*d,b[1]+Math.cos(t)*d,b[2]+age*(i%7+5)*4-63*age*age];
+        box(arr,...pos,.52,.52,.82,s.lastHit?sunny:chalk);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER,rope.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.DYNAMIC_DRAW);
+      rope.n=arr.length/9;draw(rope,6);
+    }
     if(s.hauling>0 && s.phase!==Parted){
       const arr=[];
       cable(arr,local(BowX,-BowY,2.45),[Bollard,-PierY,1.81],.064,[1,.85,.58]);
