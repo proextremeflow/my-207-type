@@ -241,6 +241,9 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     Carry=0;
     ViewIndex=Preset ? 1 : 0;
     if (Preset) Harbor::embark(Sim,Preset);
+    WorldState=Harbor::World{};
+    Harbor::initWorld(WorldState,Sim);
+    bDeckWalk=false;
     if (!bDemo) { Sim.sea=MenuWeather; Sim.seaGoal=Sim.sea; Sim.maxSea=Sim.sea; }
     LaunchMission=0;
     LaunchPreset=Preset;
@@ -264,6 +267,8 @@ void AHarborController::StartMission(int32 Mission,int32 Preset)
     StartAttempt(false,1);
     Sim=Harbor::State{};
     Harbor::startMission(Sim,Mission,Preset,MenuWeather,MenuTargets);
+    WorldState=Harbor::World{};
+    Harbor::initWorld(WorldState,Sim);
     LaunchMission=Mission;
     LaunchPreset=Preset;
     bGunner=false;
@@ -448,6 +453,8 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             if (Pressed(EKeys::Y)) { LookDegrees=0; Magnification=1; }
         }
         if (Pressed(EKeys::N)) Harbor::toggleGear(Sim);
+        if (Pressed(EKeys::Seven)) { bDeckWalk=!bDeckWalk; DeckX=-12; DeckY=0; DeckYaw=0; bGunner=false; bOperator=false; bChart=false; Magnification=1; }
+        if (bDeckWalk && Pressed(EKeys::Y)) DeckYaw=0;
         if (Pressed(EKeys::Eight)) { bOperator=!bOperator; bGunner=false; bChart=false; LookDegrees=0; }
         if (Pressed(EKeys::G))
         {
@@ -468,13 +475,17 @@ void AHarborController::PlayerTick(float DeltaSeconds)
     {
         if (!bDemo && Sim.phase==Harbor::Sailing)
         {
-            const int32 Both=int32(Pressed(EKeys::W))-int32(Pressed(EKeys::S));
+            // In the deck walk W/S/A/D move the camera; engines stay on Q/Z/E/C and the gamepad.
+            const bool bKeysToShip=!(Sim.voyage && bDeckWalk);
+            const int32 Both=bKeysToShip ? int32(Pressed(EKeys::W))-int32(Pressed(EKeys::S)) : 0;
             Harbor::order(Sim,Both+int32(Pressed(EKeys::Q))-int32(Pressed(EKeys::Z)),
                          Both+int32(Pressed(EKeys::E))-int32(Pressed(EKeys::C)));
             if (Pressed(EKeys::X)) Harbor::neutral(Sim);
             const bool bArrows=!Sim.voyage || !bGunner;
-            Sim.helm=int32(IsInputKeyDown(EKeys::D) || (bArrows && IsInputKeyDown(EKeys::Right)))-
-                     int32(IsInputKeyDown(EKeys::A) || (bArrows && IsInputKeyDown(EKeys::Left)));
+            if (bKeysToShip)
+                Sim.helm=int32(IsInputKeyDown(EKeys::D) || (bArrows && IsInputKeyDown(EKeys::Right)))-
+                         int32(IsInputKeyDown(EKeys::A) || (bArrows && IsInputKeyDown(EKeys::Left)));
+            else DeckStep(DeltaSeconds);
             if (!Sim.voyage && Pressed(EKeys::SpaceBar)) Harbor::sendLines(Sim);
         }
         const bool bAim=Sim.voyage && bGunner && !bChart;
@@ -487,7 +498,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
         while (Carry>=Harbor::Dt)
         {
             if (bDemo) Harbor::demoInput(Sim);
-            if (Sim.voyage) Harbor::voyageTick(Sim,Region,Traverse,bFire);
+            if (Sim.voyage) { Harbor::voyageTick(Sim,Region,Traverse,bFire); Harbor::worldTick(WorldState,Sim,Region); }
             else Harbor::tick(Sim);
             Carry-=Harbor::Dt;
         }

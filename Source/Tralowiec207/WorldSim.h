@@ -179,15 +179,15 @@ inline void birdsTick(World& w, const State& s)
         {
             // Sitting on the water or on the shore. Flushed by the ship within 120 m, by a shot,
             // by the flock taking off, or at dawn.
-            const double near = norm2d(w.bx[i]-s.x,w.by[i]-s.y);
-            const bool lift = near < 120 || w.fpanic[f] > 0 || (w.bmode[i]==1 && w.fmode[f]==0) || (w.bmode[i]==2 && !roost);
+            const double gap = norm2d(w.bx[i]-s.x,w.by[i]-s.y);
+            const bool lift = gap < 120 || w.fpanic[f] > 0 || (w.bmode[i]==1 && w.fmode[f]==0) || (w.bmode[i]==2 && !roost);
             if (lift)
             {
-                if (near < 120) { w.flushed += 1; w.fpanic[f] = bigger(w.fpanic[f],0.35); w.fmode[f] = 0; }
+                if (gap < 120) { w.flushed += 1; w.fpanic[f] = bigger(w.fpanic[f],0.35); w.fmode[f] = 0; }
                 w.bmode[i] = 0;
                 w.bvz[i] = 3.5;
-                w.bvx[i] = (w.bx[i]-s.x)/bigger(near,1.0)*9;
-                w.bvy[i] = (w.by[i]-s.y)/bigger(near,1.0)*9;
+                w.bvx[i] = (w.bx[i]-s.x)/bigger(gap,1.0)*9;
+                w.bvy[i] = (w.by[i]-s.y)/bigger(gap,1.0)*9;
             }
             else
             {
@@ -214,7 +214,7 @@ inline void birdsTick(World& w, const State& s)
         if (n > 0) { fx += 0.35*(ax/n-w.bvx[i]) + 0.04*mx/n; fy += 0.35*(ay/n-w.bvy[i]) + 0.04*my/n; fz += 0.04*mz/n; }
         const double gxv = tx-w.bx[i], gyv = ty-w.by[i];
         const double gd = bigger(norm2d(gxv,gyv),1.0);
-        // Seek with arrival: steer toward a desired velocity that slows near the goal and matches
+        // Seek with arrival: steer toward a desired velocity that slows gap the goal and matches
         // the ship when following it. Gulls cannot hover, so they circle the goal at minimum speed.
         const double want = bigger(0.0,gd-10)*0.18 < 12 ? bigger(0.0,gd-10)*0.18 : 12;
         const double calm = 1.0 - w.fpanic[f];
@@ -237,11 +237,11 @@ inline void birdsTick(World& w, const State& s)
         w.bx[i] += (w.bvx[i] + 0.55*gx)*h;
         w.by[i] += (w.bvy[i] + 0.55*gy)*h;
         w.bz[i] += w.bvz[i]*h;
-        const double floor = waveAt(s,w.bx[i],w.by[i]) + 0.4;
-        if (w.bz[i] < floor) { w.bz[i] = floor; w.bvz[i] = bigger(w.bvz[i],0.0); }
-        w.bz[i] = clampTo(w.bz[i],floor,60.0);
+        const double surface = waveAt(s,w.bx[i],w.by[i]) + 0.4;
+        if (w.bz[i] < surface) { w.bz[i] = surface; w.bvz[i] = bigger(w.bvz[i],0.0); }
+        w.bz[i] = clampTo(w.bz[i],surface,60.0);
         // Land: on the water with the flock, or on the roost.
-        if (tz <= 0 && w.bz[i] < floor+0.6 && gd < 120) { w.bmode[i] = 1; w.bvx[i]=0; w.bvy[i]=0; w.bvz[i]=0; }
+        if (tz <= 0 && w.bz[i] < surface+0.6 && gd < 120) { w.bmode[i] = 1; w.bvx[i]=0; w.bvy[i]=0; w.bvz[i]=0; }
         if (roost && gd < 25 && w.bz[i] < 4) { w.bmode[i] = 2; w.bvx[i]=0; w.bvy[i]=0; w.bvz[i]=0; }
         // Wing beats: flapping to climb or at low air speed, gliding otherwise.
         const double flapping = w.bvz[i] > 0.6 || v < 9 || w.fpanic[f] > 0.2 ? 1.0 : 0.25;

@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/HUD.h"
-#include "HarborSim.h"
+#include "WorldSim.h"
 #include "HarborGame.generated.h"
 
 class ACameraActor;
@@ -15,6 +15,7 @@ class UProceduralMeshComponent;
 class ULightComponent;
 class UExponentialHeightFogComponent;
 class UPointLightComponent;
+class UInstancedStaticMeshComponent;
 
 // Gamepad axis calibration, stored in GameUserSettings.ini.
 struct FHarborPadAxis
@@ -73,6 +74,12 @@ public:
     FHarborPadAxis PadAxis[2];
     float PadRaw[2] = {0.f,0.f};
     float Shape(float Value,const FHarborPadAxis& Axis) const;
+    // 0.5: systemic world (seabirds, civilian traffic) shared with the browser, and the deck walk.
+    Harbor::World WorldState;
+    bool bDeckWalk = false;
+    double DeckX = -12.0;
+    double DeckY = 0.0;
+    double DeckYaw = 0.0;
     // 0.4: scripted performance run started with -PerfRun. See Docs/NativeBuild.md.
     bool bPerfRun = false;
     int32 PerfStage = -1;
@@ -82,7 +89,10 @@ public:
     FString PerfReport;
 private:
     void PerfTick(float DeltaSeconds);
-    void PerfStart(int32 Stage);
+    void BuildWorld();
+    void PresentWorld();
+    void DeckStep(float DeltaSeconds);
+    void PerfStart(int32 Index);
     void PerfFinish();
     void LoadSettings();
     void SaveSettings() const;
@@ -106,6 +116,9 @@ private:
     UPROPERTY() TArray<TObjectPtr<ULightComponent>> Suns;
     UPROPERTY() TObjectPtr<UPointLightComponent> Lighthouse;
     UPROPERTY() TObjectPtr<UPointLightComponent> MillBeacon;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Birds;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CivilParts;
+    UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> CivilLights;
     double Carry = 0.0;
     UPROPERTY() TObjectPtr<UStaticMesh> UnitBox;
     UPROPERTY() TObjectPtr<UMaterialInterface> BasePaint;

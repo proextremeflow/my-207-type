@@ -26,9 +26,9 @@ constexpr double Warmup=6.0;
 constexpr double Window=30.0;
 }
 
-void AHarborController::PerfStart(int32 Stage)
+void AHarborController::PerfStart(int32 Index)
 {
-    const FPerfStage& P=Stages[Stage];
+    const FPerfStage& P=Stages[Index];
     MenuWeather=P.Weather;
     StartAttempt(false,P.Preset);
     Harbor::setWeather(Sim,P.Weather);
@@ -38,7 +38,7 @@ void AHarborController::PerfStart(int32 Stage)
     Harbor::setFog(Sim,P.Fog);
     bGunner=false;
     ViewIndex=1;
-    PerfStage=Stage;
+    PerfStage=Index;
     PerfClock=0;
     bPerfShot=false;
     PerfFrames.Reset();

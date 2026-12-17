@@ -86,6 +86,15 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
         S.randomWeather ? TEXT("  •  losowa") : TEXT("")),25,118,Snow,.98f);
     Say(FString::Printf(TEXT("GODZINA  %02d:%02d%s  •  mgła %.0f %%  •  PgUp/PgDn  Home  End  Ins"),int32(S.clock)/60,int32(S.clock)%60,
         S.clockRun ? TEXT(" ▶") : TEXT(""),100*S.fog),25,S.mission ? 222 : 170,Snow,.9f);
+    {
+        const Harbor::World& W=PC.WorldState;
+        bool bGive=false;
+        for (int32 Ci=0;Ci<Harbor::MaxCivil;++Ci) bGive|=W.cgive[Ci]>0;
+        if (bGive || W.contacts>0)
+            Say(FString::Printf(TEXT("%s%s"),bGive ? TEXT("Jednostka cywilna ustępuje drogi") : TEXT(""),
+                W.contacts>0 ? *FString::Printf(TEXT("   KONTAKT z jednostką cywilną: %.0f"),W.contacts) : TEXT("")),25,S.mission ? 244 : 192,Gold,.9f);
+        if (PC.bDeckWalk) Say(TEXT("SPACER PO POKŁADZIE  •  W/S krok  •  A/D obrót  •  Y na wprost  •  7 koniec"),400,560,Snow,.95f);
+    }
     Say(FString::Printf(TEXT("TRAŁ  %s%s"),Gear[FMath::Clamp(S.gear,0,4)],S.gear!=Harbor::GearStowed ?
         *FString::Printf(TEXT("  •  %.0f %%  •  napięcie %.0f %%  •  obciążenie %.0f %%"),100*S.gearOut,100*S.tension,100*S.strain) : TEXT("")),
         25,144,S.gear==Harbor::GearFault ? FLinearColor(1,.35f,.3f) : Green,.98f);

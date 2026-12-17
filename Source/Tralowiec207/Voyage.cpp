@@ -112,6 +112,7 @@ bool AHarborController::BuildRegion()
         Floats.Add(Block({X-.55,Y,3.8},{.2,3,3},FColor::White,Terrain.Get()));
     }
     BuildWeather();
+    BuildWorld();
     Tracer=Block({0,0,0},{1,.14,.14},FColor(255,218,85),Terrain.Get());
     Splash=Block({0,0,0},{1,1,1},FColor(223,243,255),Terrain.Get());
     if (auto* Fog=GetWorld()->SpawnActor<AExponentialHeightFog>())
@@ -304,16 +305,19 @@ void AHarborController::PresentVoyage()
     const bool bAboard=bGunner || bBridge || bOperator;
     const double Rel=bGunner ? Sim.aim/Harbor::Rad : (bOperator ? 180. : 0.)+LookDegrees+LookPad;
     const FRotator RotationView(0,RotationHull.Yaw+LookDegrees+LookPad,0);
-    const FVector Eye=bGunner ? Deck+Body.RotateVector(FVector(11.52,0,5.3)) :
+    const bool bWalk=bDeckWalk && !bGunner && !bChart;
+    const FVector Eye=bWalk ? Deck+Body.RotateVector(FVector(DeckX,DeckY,4.35)) :
+        bGunner ? Deck+Body.RotateVector(FVector(11.52,0,5.3)) :
         bBridge ? Deck+Body.RotateVector(FVector(8.55,0,5.63)) :
         bOperator ? Deck+Body.RotateVector(FVector(-13,0,9.5)) :
         Origin+FVector(0,0,.5*Sim.heave)+RotationView.RotateVector(FVector(-58,-9,16));
     // On-board views follow the hull. The chase camera keeps half of the motion.
-    const double K=bAboard ? 1.0 : .5;
-    const double C=FMath::Cos(Rel*Harbor::Rad), S=FMath::Sin(Rel*Harbor::Rad);
+    const double K=bAboard || bWalk ? 1.0 : .5;
+    const double RelView=bWalk ? DeckYaw/Harbor::Rad : Rel;
+    const double C=FMath::Cos(RelView*Harbor::Rad), S=FMath::Sin(RelView*Harbor::Rad);
     const double Tilt=K*(Sim.pitch*C-Sim.roll*S)/Harbor::Rad, Bank=K*(Sim.roll*C+Sim.pitch*S)/Harbor::Rad;
-    const FRotator Sight((bGunner ? -.8 : bOperator ? -11.5 : (bBridge ? -4. : -10.)/Magnification)+Tilt,
-                          RotationHull.Yaw+Rel,Bank);
+    const FRotator Sight((bWalk ? -3. : bGunner ? -.8 : bOperator ? -11.5 : (bBridge ? -4. : -10.)/Magnification)+Tilt,
+                          RotationHull.Yaw+RelView,Bank);
     const double HalfFOV=(bBridge ? 39. : 32.5)*Harbor::Rad;
     const double FOV=2.0*FMath::Atan(FMath::Tan(HalfFOV)/Magnification)/Harbor::Rad;
     Camera207->GetCameraComponent()->SetFieldOfView(bGunner ? 49.f : float(FOV));
@@ -322,6 +326,7 @@ void AHarborController::PresentVoyage()
         Floats[I]->SetVisibility(Harbor::afloat(Sim,I/3));
     PresentWeather();
     PresentGear();
+    PresentWorld();
     const double Age=Sim.time-Sim.shotTime;
     Tracer->SetVisibility(Age<.095);
     Splash->SetVisibility(Age<.44);

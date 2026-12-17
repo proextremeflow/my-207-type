@@ -27,7 +27,7 @@ static void run(World& w, State& s, double seconds, bool shipMoves)
 }
 static int roosting(const World& w) { int n=0; for (int i=0;i<MaxBirds;++i) n += w.bmode[i]==2; return n; }
 static int onWater(const World& w) { int n=0; for (int i=0;i<MaxBirds;++i) n += w.bmode[i]==1; return n; }
-static int near(const World& w, double x, double y, double r)
+static int nearCount(const World& w, double x, double y, double r)
 {
     int n=0;
     for (int i=0;i<MaxBirds;++i) n += norm2d(w.bx[i]-x,w.by[i]-y) < r;
@@ -111,12 +111,12 @@ int main()
         World w; initWorld(w,s);
         run(w,s,200,true);
         CHECK(s.phase==Sailing && std::abs(s.u)<4.5);
-        const int behind=near(w,pointX(s,-45,0),pointY(s,-45,0),200);
+        const int behind=nearCount(w,pointX(s,-45,0),pointY(s,-45,0),200);
         CHECK(behind>=10);
         s.shotTime=s.time;
-        const double before=near(w,s.x,s.y,150);
+        const double before=nearCount(w,s.x,s.y,150);
         run(w,s,8,true);
-        const double after=near(w,s.x,s.y,150);
+        const double after=nearCount(w,s.x,s.y,150);
         CHECK(after<before);
         std::cout << "OK  " << behind << " gulls following astern, " << before << " near the ship before the shot, " << after << " after 8 s\n";
     }
