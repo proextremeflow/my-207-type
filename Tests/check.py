@@ -139,3 +139,24 @@ assert len(actual)==len(expected),(actual,expected)
 assert all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual[:3],expected[:3])),(actual,expected)
 assert all(abs(a-b)<1e-6 for a,b in zip(actual[3:],expected[3:])),(actual,expected)
 print('OK  C++ and JS seabirds (1e-7 relative) and civilian traffic (exact) agree.')
+
+# 1.0: campaign layer (sweep types, boundaries, placement, MAYDAY, smoke, score) in C++, then JS.
+run('g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-O2','Tests/campaign.cpp','-o','BuildLocal/campaign')
+out=run('BuildLocal/campaign')
+print(out.strip())
+expected=list(map(float,re.search('GAME (.*)',out).group(1).split()))
+test=core+Path('Preview/region.js').read_text(encoding='utf-8')+"\nconst m=loadCoast('"+nav+"');"+"""
+const step=(p,s)=>{voyageTick(s,m,0,false);playTick(p,s,m);};
+const s=newState(),p=newPlay();
+startCampaign(p,s,8,4,0,0);p.smokeOn=1;
+for(let k=0;k<120*150;k++){s.helm=k<120*40?0.5:-0.3;step(p,s);}
+const a=newState(),q=newPlay();
+startCampaign(q,a,7,3,0,0);
+for(let k=0;k<120*100;k++){step(q,a);if(q.stage===1)radioCall(q,a,1);}
+let sx=0,sy=0;for(let i=0;i<Puffs;i++)if(p.pa[i]>=0){sx+=p.px[i];sy+=p.py[i];}
+console.log(JSON.stringify([sx,sy,p.coverage,q.stage,q.heliX,q.heliY,q.zoneX,p.dropX[2],s.x]));
+"""
+Path('BuildLocal/campaign.js').write_text(test,encoding='utf-8')
+actual=json.loads(run('node','BuildLocal/campaign.js'))
+assert len(actual)==len(expected) and all(abs(a-b)<=1e-7*max(1.0,abs(b)) for a,b in zip(actual,expected)),(actual,expected)
+print('OK  C++ and JS campaign layer agree.')

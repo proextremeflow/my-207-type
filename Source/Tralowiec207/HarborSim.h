@@ -95,6 +95,15 @@ struct State
     double maxSea = 0.0;
     // Sea fog 0-1, independent of the wind. Visual and visibility only, no forces.
     double fog = 0.0;
+    // 1.0: fictional sweep types (0 contact, 1 acoustic, 2 electromagnetic) and their game meters,
+    // and the gun elevation used by the gun camera. Defaults keep every earlier result identical.
+    int gearType = 0;
+    double power = 2.0;
+    double heat = 0.0;
+    double charge = 1.0;
+    double pulseTime = -100.0;
+    double sweepRange = 0.0;
+    double elev = 0.0;
     // Local clock in minutes (0-1439) and day of the year. Presentation only.
     double clock = 930.0;
     double day = 196.0;
@@ -625,6 +634,47 @@ inline void toggleGear(State& s)
     if (s.gear==GearStowed) s.gear=GearDeploying;
     else s.gear=GearRecovering;
 }
+// Fictional acoustic and electromagnetic sweeps. Game rules only: a circular field astern of the
+// ship reveals training targets. No real signatures, ranges, settings or procedures.
+inline double fieldX(const State& s) { return pointX(s,s.gearType==1 ? -120.0 : -100.0,0.0); }
+inline double fieldY(const State& s) { return pointY(s,s.gearType==1 ? -120.0 : -100.0,0.0); }
+inline double fieldRadius(const State& s, double speed)
+{
+    const double calm = 1.0 - 0.06*s.sea*shelter(s);
+    if (s.gearType==1) return (90.0 + 50.0*s.power)*calm*(speed>5.0 ? 0.5 : 1.0);
+    return 160.0*calm*(speed>3.5 ? 0.5 : 1.0);
+}
+inline void reveal(State& s, double x, double y, double r)
+{
+    for (int i=0;i<s.targets;++i)
+    {
+        if (isFound(s,i)) continue;
+        if (norm2d(targetX(s,i)-x,targetY(s,i)-y)<r) { s.found=s.found | (1<<i); s.foundTime=s.time; }
+    }
+}
+// Electromagnetic: a pulse needs full charge; it recharges in 10 s.
+inline bool pulse(State& s)
+{
+    if (s.gearType!=2 || s.gear!=GearStreamed || s.charge<1.0 || s.phase!=Sailing) return false;
+    s.charge=0.0;
+    s.pulseTime=s.time;
+    reveal(s,fieldX(s),fieldY(s),fieldRadius(s,std::abs(s.u)));
+    return true;
+}
+// Acoustic: power 1-3 widens the field. Power 2 holds its heat, 3 overheats in under a minute
+// (a gear fault), 1 cools down.
+inline void setPower(State& s, double level) { s.power=clampTo(std::floor(level+0.5),1.0,3.0); }
+inline void fieldSweep(State& s, double speed)
+{
+    const bool live = s.gear==GearStreamed;
+    s.sweepRange = live ? fieldRadius(s,speed) : 0.0;
+    if (s.gearType==2) s.charge = live ? approach(s.charge,1.0,Dt/10.0) : 0.0;
+    if (s.gearType!=1) return;
+    s.heat = live ? s.heat+Dt*(0.004*s.power*s.power-0.016) : s.heat-Dt*0.05;
+    s.heat = clampTo(s.heat,0.0,1.0);
+    if (s.heat>=1.0 && live) { s.gear=GearFault; s.faults+=1; s.heat=0.6; }
+    if (live && speed>=1.0) reveal(s,fieldX(s),fieldY(s),s.sweepRange);
+}
 inline void sweepTick(State& s)
 {
     const double speed=std::abs(s.u);
@@ -646,6 +696,7 @@ inline void sweepTick(State& s)
         if (s.strain>=1.0) { s.strain=1.0; s.gear=GearFault; s.faults+=1; }
     }
     s.maxStrain=bigger(s.maxStrain,s.strain);
+    if (s.gearType!=0) { fieldSweep(s,speed); return; }
     if (s.gear!=GearStreamed || speed<1.0) return;
     const double c=std::cos(s.yaw);
     const double sn=std::sin(s.yaw);
@@ -733,7 +784,8 @@ inline void missionTick(State& s)
         if (s.step==2 && s.gear==GearStowed && checkpointRange(s,0)<180.0) s.phase=Complete;
         return;
     }
-    if (done) s.phase=Complete;
+    // Campaign missions 7-9 (GameSim.h) decide their own end.
+    if (done && s.mission<=6) s.phase=Complete;
 }
 inline void weatherShift(State& s)
 {

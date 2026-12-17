@@ -13,7 +13,7 @@ using namespace Harbor;
 
 static Coast m;
 static int checks = 0;
-#define CHECK(x) do { if (!(x)) { std::cout << "FAIL line " << __LINE__ << std::endl; } assert(x); ++checks; } while (0)
+#define CHECK(x) do { const bool ok_=(x); if (!ok_) { std::cout << "FAIL line " << __LINE__ << std::endl; } assert(ok_); ++checks; } while (0)
 
 static void run(World& w, State& s, double seconds, bool shipMoves)
 {

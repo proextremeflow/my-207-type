@@ -11,20 +11,22 @@ def source_as_js():
     # plus fixed-size double arrays in struct World and constexpr double tables.
     world=(ROOT/'Source/Tralowiec207/WorldSim.h').read_text(encoding='utf-8')
     source+=world.split('// BEGIN WORLD')[1].split('// END WORLD')[0]
+    game=(ROOT/'Source/Tralowiec207/GameSim.h').read_text(encoding='utf-8')
+    source+=game.split('// BEGIN GAME')[1].split('// END GAME')[0]
     source=re.sub(r'constexpr double (\w+)\[\] = \{([^}]*)\};',r'const \1 = [\2];',source)
     source=source.replace('static_cast<int>(','Math.trunc(')
     source=re.sub(r'constexpr (double|int) ', 'const ',source)
     def fields(body):
         body=re.sub(r'double (\w+)\[(\w+)\] = \{\};',r'\1:new Float64Array(\2),',body)
         return re.sub(r'(?:double|int) (\w+) = ([^;]+);',r'\1:\2,',body)
-    source=re.sub(r'struct (State|World)\s*\{(.*?)\n\};',
+    source=re.sub(r'struct (State|World|Play)\s*\{(.*?)\n\};',
                   lambda m: 'function new'+m[1]+'() {return {'+fields(m[2])+'};}',source,flags=re.S)
     source=re.sub(r'inline \w+ (\w+)\(([^)]*)\)',
-                  lambda m: 'function '+m[1]+'('+re.sub(r'(?:const State&|State&|const World&|World&|const Coast&|double|bool|int) ','',m[2])+')',source)
+                  lambda m: 'function '+m[1]+'('+re.sub(r'(?:const State&|State&|const World&|World&|const Play&|Play&|const Coast&|double|bool|int) ','',m[2])+')',source)
     source=re.sub(r'const (double|int|bool) ', 'const ',source)
     source=re.sub(r'\b(double|int|bool) ', 'let ',source)
     source=source.replace('std::','Math.').replace('const Shore& ', 'const ')
-    assert 'State&' not in source and 'World&' not in source and 'constexpr' not in source
+    assert 'State&' not in source and 'World&' not in source and 'Play&' not in source and 'constexpr' not in source
     return source
 
 def build():
