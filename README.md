@@ -87,4 +87,3 @@ Pierwsze polecenie sprawdza strumień geometrii, kompiluje testy modelu, porówn
 | [Model i zdjęcia](Docs/Model.md) | Procedura edycji, eksport i publiczne ujęcia |
 | [Fizyka i próby](Docs/Fizyka.md) | Źródła parametrów, przybliżenia i porównania |
 | [Start-Codex.md](Docs/Start-Codex.md) | Gotowy prompt oraz test odbiorczy na komputerze z UE |
-

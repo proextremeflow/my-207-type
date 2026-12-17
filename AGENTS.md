@@ -9,4 +9,3 @@ Gra na PC w Unreal Engine 5.6 i C++. Zakres pierwszej wersji to pełny krótki m
 - Po zmianach kodu uruchom python3 Tests/check.py z Linuksa lub WSL i według dostępności python3 Tests/browser.py. Przed zmianami hydrodynamiki zachowaj poprzedni CSV do porównania. Po zmianach UE zbuduj także cel edytora i sprawdź Play, gdy silnik jest dostępny. Podawaj oddzielnie wyniki dla C++, przeglądarki i UE.
 - Model źródłowy to Art/Gardno207P.blend. Po ręcznej edycji użyj Tools/bake_ship.py. Tools/build_ship.py generuje model od zera i nadpisuje plik .blend. Procedura jest w Docs/Model.md.
 - Wyjściowy pokaz w spokojnym basenie trwa około 43,38 s i kończy się wynikiem 88/100. Zmiana tego wyniku po korekcie fizyki wymaga ponownego sprawdzenia sterowania i podania przyczyny w dokumentacji.
-

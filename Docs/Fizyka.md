@@ -38,7 +38,7 @@ Składniki X, Y i N obejmują siły i momenty od napędu, sterów, oporów, wiat
 | Założenie modelu gry | Wartość początkowa |
 | --- | --- |
 | Środek masy w płaszczyźnie | Środek długości, oś symetrii |
-| Efektywne masy wzdłużna / poprzeczna | 1,06 m / 1,64 m, gdzie m oznacza masę jednostki |
+| Efektywne masy wzdłużna / poprzeczna | 106% / 164% masy jednostki |
 | Efektywny moment bezwładności | 1,32 × masa × (9,85 m)² |
 | Ramiona wałów / sterów | 1,62 m od osi symetrii / 16,9 m za środkiem |
 | Ciąg odniesienia jednego wału przy postoju | 76 kN, wstecz 66% wartości |
@@ -64,4 +64,3 @@ Wszystkie liczby z ostatniej tabeli to hipotezy do strojenia. Również opory, w
 | demo | Pokaz z menu, spokojny basen | Sukces po ok. 43,38 s, ocena 88/100 |
 
 Najpierw warto dopasować swobodny wybieg i czas zatrzymania, następnie różnicę w działaniu maszyn, później odpowiedź steru i dryf. Dla każdej próby należy zachować warunki początkowe i jeden odrębny przebieg do niezależnego porównania. Dane referencyjne powinny być publiczne lub dopuszczone do wykorzystania. Bez pomiarów poprawny test regresji świadczy tylko o powtarzalności kodu.
-

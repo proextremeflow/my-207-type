@@ -19,7 +19,7 @@ Plik [Gardno207P.blend](../Art/Gardno207P.blend) zawiera siedem kolekcji. Kadłu
 
 1. Wybrać rok i konkretną konfigurację 631. Zebrać możliwie prostopadły profil, widok od dziobu, od rufy i dwie ćwiartki. Lokalne pliki odniesienia mogą trafić do ignorowanego przez Git katalogu `References/Local`.
 2. Ustawić kamerę Blendera dla każdej fotografii. Dopasować horyzont i perspektywę na podstawie tych samych punktów. Wymiary kadłuba pozostają zablokowane. Okręt widziany ukośnie ma na zdjęciu skróconą długość.
-3. Porównać linię wodną, obrys dziobu i pawęży, wznos pokładu, początek i koniec nadbudówki oraz maszt. Po dopasowaniu dużych brył przejść do okien, relingów, drabinek i oznaczeń. Jedno odłożone zdjęcie służy wyłącznie do kontroli.
+3. Porównać linię wodną, obrys dziobu i pawęży, wznios pokładu, początek i koniec nadbudówki oraz maszt. Po dopasowaniu dużych brył przejść do okien, relingów, drabinek i oznaczeń. Jedno odłożone zdjęcie służy wyłącznie do kontroli.
 4. Zdjęcie z poziomu nabrzeża nie rozstrzyga kształtu dna. Dalsza korekta wymaga publicznego rysunku linii teoretycznych lub użytecznych zdjęć w suchym doku. Po zmianie wodnicy sprawdzić objętość zanurzoną i zaktualizować punkty podparcia w modelu ruchu.
 
 ## Eksport i ponowne generowanie
@@ -43,4 +43,3 @@ blender -b --factory-startup --python-exit-code 1 -P Tools/build_ship.py
 ```
 
 Sprawdzono w Blenderze 4.3.2. Ponowny eksport zapisanego modelu dał identyczny strumień 28 704 trójkątów w 17 grupach materiałowych. W dalszym etapie można zastąpić siatkę proceduralną assetem Static Mesh z LOD i materiałami PBR, zachowując położenie początku układu i niezależną fizykę.
-

@@ -6,6 +6,16 @@ Po sklonowaniu repozytorium folderem roboczym jest `my-207-type`. Tekst do wklej
 >
 > Po pierwszej działającej kompilacji zachowaj punkt odniesienia i uruchom testy. Priorytetem jest manewrowanie przy małej prędkości. Porównaj wybieg, hamowanie, pracę różnicową i skręt z dotychczasowym CSV. Rozdziel dane źródłowe od hipotez. Bez dodatkowych pomiarów nie zmieniaj współczynników wyłącznie na podstawie wyglądu modelu. Następnie w Blenderze porównaj profil, dziób, rufę, mostek i maszt z publicznymi zdjęciami tej samej jednostki. Przygotuj widoki porównawcze i popraw największe rozbieżności proporcji. Zachowaj istniejące ręczne zmiany. Wyeksportuj siatkę, uruchom ponownie grę i testy. Na koniec opisz co działa, co jest nadal przybliżeniem i jakie próby rzeczywiście wykonano.
 
+## Sprawdzony punkt odniesienia
+
+| Warstwa | Weryfikacja przed pierwszym uruchomieniem UE |
+| --- | --- |
+| Blender 4.3.2 | Plik otworzył się ponownie. Ponowny eksport dał identyczne bajty siatki |
+| Model C++17 | 23 testy, w tym 64 losowe sekwencje komend. Próby dają plik CSV |
+| JavaScript | Wynik, czas, położenie i kąt końcowy pokazu zgodne z C++ w tolerancji 10⁻⁷ |
+| Chromium | Ręczny manewr, pokaz, kolizja, pauza, restart, sterowanie dotykowe w emulacji, trzy kamery i plan bez WebGL |
+| UE 5.6 | Wymaga kompilacji, sprawdzenia interfejsu i testu plików po spakowaniu |
+
 ## Kryteria odbioru na komputerze z Unreal
 
 - [ ] `Tralowiec207Editor Win64 Development` kompiluje się i uruchamia bez błędu ładowania modułu.
@@ -17,4 +27,3 @@ Po sklonowaniu repozytorium folderem roboczym jest `my-207-type`. Tekst do wklej
 - [ ] W spakowanej wersji Windows są obecne mapa Entry, materiały oraz `Content/Data/Gardno.ship`. Osobno sprawdzić pierwszy start na komputerze bez edytora.
 
 Testy sprzętowe i pakowanie pozostają do wykonania. Gra w przeglądarce pozwala wcześniej ocenić sterowanie i geometrię.
-
