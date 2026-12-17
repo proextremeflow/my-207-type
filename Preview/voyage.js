@@ -304,7 +304,8 @@ function glass(s){
     }
     circle(x,y,2,gold,true);
     const hit=s.lastHit&&s.time-s.shotTime<.55;
-    rect(x-51,y+31,102,24,ink);text(hit?'TRAFIENIE':signed(s.aim/Rad)+'°',x,y+47,12,hit?mint:gold);
+    const label=hit?(s.lastHit===2?'CEL ZALICZONY':'TRAFIENIE'):signed(s.aim/Rad)+'°';
+    rect(x-66,y+31,132,24,ink);text(label,x,y+47,12,hit?mint:gold);
     if(s.time-s.shotTime<.055)rect(0,0,w,h,'#ffb45029');
   }
   if(pan&&!map&&!gun){
