@@ -348,6 +348,62 @@ function graphics(){
       for(let k=0;k<ScreenSamples;k++){const q=(k+.5)/ScreenSamples,x=ScreenAX+(ScreenBX-ScreenAX)*q,y=ScreenAY+(ScreenBY-ScreenAY)*q;box(lit,x,-y,surf(x,y)+.3,.6,.6,.6,[1,.55,.1])}
     }
   }
+  // Fictional next-generation bridge room in hull coordinates (x forward, y to port, z up).
+  // Proportions follow the existing deckhouse; layout and equipment are an authored design.
+  function bridgeRoom(arr,glow,s,hull){
+    const night=bridge.night>0,dim=(typeof skyLight==='function'?skyLight(s).light[0]:1);
+    const k=night?.35:.55+.45*dim;
+    const C=c=>c.map(v=>v*k);
+    const B=(x,y,z,l,w,h,col,yaw=0,pitch=0)=>{
+      // Oriented box in hull space: yaw about z, pitch about y, then the hull motion.
+      const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),pts=[];
+      for(let i=0;i<8;i++){const a=(i&1?1:-1)*l/2,b=(i&2?1:-1)*w/2,c=(i&4?1:-1)*h/2;
+        const ax=a*cp+c*sp,az=-a*sp+c*cp;pts.push(hull(x+ax*cy-b*sy,y+ax*sy+b*cy,z+az))}
+      for(const [a,b,c,d] of [[0,2,3,1],[4,5,7,6],[1,3,7,5],[2,0,4,6],[3,2,6,7],[0,1,5,4]]){tri(arr,pts[a],pts[b],pts[c],C(col));tri(arr,pts[a],pts[c],pts[d],C(col))}
+    };
+    const frame=[.16,.18,.2],panel=[.12,.13,.15],floor=[.24,.25,.26],trim=[.55,.57,.6];
+    B(6.2,0,4.0,4.3,4.7,.06,floor);
+    B(6.2,0,6.62,4.3,4.9,.08,[.62,.63,.64]);
+    B(4.05,0,5.3,.08,4.9,2.6,[.4,.42,.45]);
+    B(4.05,1.2,5.0,.1,.9,2.0,[.25,.27,.3]);
+    for(const side of [1,-1]){
+      B(6.2,side*2.42,4.5,4.3,.08,1.0,[.4,.42,.45]);B(6.2,side*2.42,6.45,4.3,.08,.35,frame);
+      for(const x of [4.3,5.5,6.7,7.9])B(x,side*2.42,5.65,.09,.1,1.3,frame);
+      B(8.35,side*1.85,5.65,.1,.1,1.3,frame);
+    }
+    B(8.35,0,4.5,.1,4.8,1.0,[.4,.42,.45]);B(8.35,0,6.45,.1,4.8,.35,frame);
+    for(const y of [-.95,0,.95])B(8.35,y,5.65,.08,.08,1.3,frame);
+    // Console: base, sloped desk, top shelf with four displays facing aft.
+    B(7.85,0,4.45,.55,4.2,.9,panel);B(7.55,0,4.95,.55,4.2,.08,frame,0,.35);
+    B(8.05,0,5.05,.3,4.2,.3,panel);
+    for(const y of [1.5,.5,-.5,-1.5])B(7.98,y,5.22,.05,.92,.52,[.03,.04,.05],0,-.28);
+    // Wheel: rim and spokes turning with the wheel angle, on a column.
+    B(7.2,0,4.55,.14,.14,1.0,frame,0,.2);
+    const wa=bridge.wheel*Rad,wc=[7.05,0,5.02],r=.2;
+    for(let i=0;i<20;i++){const a0=i/20*2*Math.PI+wa,a1=(i+1)/20*2*Math.PI+wa;
+      cable(arr,hull(wc[0],wc[1]+r*Math.cos(a0),wc[2]+r*Math.sin(a0)),hull(wc[0],wc[1]+r*Math.cos(a1),wc[2]+r*Math.sin(a1)),.025,C([.08,.08,.09]))}
+    for(const a of [wa+Math.PI/2,wa+Math.PI*7/6,wa-Math.PI/6])cable(arr,hull(...wc),hull(wc[0],wc[1]+r*Math.cos(a),wc[2]+r*Math.sin(a)),.012,C(trim));
+    B(wc[0],wc[1]+r*Math.cos(wa+Math.PI/2),wc[2]+r*Math.sin(wa+Math.PI/2),.03,.05,.05,[.9,.7,.2]);
+    // Two telegraph levers to starboard of the wheel. Angle follows the lever state, +-40 deg.
+    for(const [y,v,col] of [[-.62,bridge.leverPort,[.85,.15,.12]],[-.82,bridge.leverStbd,[.12,.75,.25]]]){
+      B(7.45,y,4.98,.42,.06,.04,[.07,.07,.08],0,.35);
+      for(let n=-5;n<=5;n++){const a=n/5*40*Rad;B(7.42-.19*Math.sin(a),y+.045,4.98+.19*Math.cos(a)*.35,.012,.012,.02,n?[.6,.6,.6]:[.95,.95,.95])}
+      const a=v*40*Rad,pivot=[7.42,y,4.98],tip=[7.42-.24*Math.sin(a),y,4.98+.24*Math.cos(a)];
+      cable(arr,hull(...pivot),hull(...tip),.018,C([.55,.57,.6]));
+      B(...tip,.07,.05,.05,col);
+    }
+    // Switch row: nav lights, searchlight, horn, wipers, night mode, autopilot. LED per state.
+    const leds=[bridge.navLights>0,bridge.searchlight>0,bridge.horn>0,bridge.wipers>0,bridge.night>0,bridge.autopilot>0];
+    leds.forEach((on,i)=>{const y=.15+.19*i;B(7.62,y,4.99,.05,.06,.03,[.2,.21,.22],0,.35);
+      box(glow,...hull(7.68,y,5.05),.025,.025,.025,on?(i===4?[1,.25,.2]:[.3,1,.45]):[.12,.12,.12])});
+    // Commander's chair and helmsman's seat.
+    for(const [x,y] of [[5.55,1.25],[6.25,-.15]]){B(x,y,4.45,.5,.5,.08,[.18,.19,.22]);B(x-.27,y,4.75,.08,.5,.62,[.18,.19,.22]);B(x,y,4.22,.08,.08,.42,frame)}
+    // Wipers on the three centre front windows.
+    for(const y of [-1.4,-.47,.47]){const a=(bridge.wiperAngle-40)*Rad,base=[8.28,y,5.05],len=.62;
+      cable(arr,hull(...base),hull(8.28,y+len*Math.sin(a),5.05+len*Math.cos(a)),.012,C([.05,.05,.05]))}
+    // Overhead lights: warm day lamps or red night lighting.
+    for(const x of [5.2,7.0])box(glow,...hull(x,0,6.55),.3,.06,.02,night?[.45,.06,.05]:[.85,.85,.78].map(v=>v*(1-.6*dim)));
+  }
   // Smoke puffs: camera-facing quads with a soft round edge, alpha-blended after the scene.
   // Graphics quality decides how many are drawn; the simulation is the same at every setting.
   function smokeQuads(s){
@@ -448,7 +504,7 @@ function graphics(){
     return {b,n:data.length/9};
   }
   const boat=buffer(loadShip()),turret=buffer(rotating),land=buffer(pier),ocean=buffer(water),rope=buffer([]);
-  const fxLit=buffer([]),fxFlat=buffer([]),fxGlow=buffer([]),fxSmoke=buffer([]);
+  const fxLit=buffer([]),fxFlat=buffer([]),fxGlow=buffer([]),fxSmoke=buffer([]),fxRoom=buffer([]),fxRoomGlow=buffer([]);
   // Local wave grid that follows the ship. Resolution depends on the quality preset.
   let sea=null,seaKey='';
   function seaGrid(){
@@ -564,8 +620,15 @@ function graphics(){
       const beaconSize=clampTo(Math.hypot(s.x+1547,s.y-260)*.005,3,14);
       if(t%5<4)box(glow,-1547,-260,66.5,beaconSize,beaconSize,beaconSize,[1,.95,.8]);
       if(t%10<8.5)box(glow,-413,176,11.5,beaconSize*.4,beaconSize*.4,beaconSize*.4,[1,.96,.86]);
-      for(const [x,y,z,col] of [[6,0,11.6,[1,.98,.9]],[7.6,3.4,6.3,[1,.15,.1]],[7.6,-3.4,6.3,[.15,1,.35]],[-18.6,0,3.6,[1,.98,.9]]])
-        box(glow,...hull(x,y,z),.45,.45,.45,col);
+      // Running lights from the bridge panel: 1 under way, 2 at anchor (all-round white), 0 off.
+      const mode=typeof bridge!=='undefined'?bridge.navLights:1;
+      const set=mode===1?[[6,0,11.6,[1,.98,.9]],[7.6,3.4,6.3,[1,.15,.1]],[7.6,-3.4,6.3,[.15,1,.35]],[-18.6,0,3.6,[1,.98,.9]]]:mode===2?[[6,0,11.6,[1,.98,.9]],[-18.6,0,4.2,[1,.98,.9]]]:[];
+      for(const [x,y,z,col] of set)box(glow,...hull(x,y,z),.45,.45,.45,col);
+    }
+    // Searchlight on the bridge roof: a beam of glow cubes along the set bearing, fading out.
+    if(typeof bridge!=='undefined'&&bridge.searchlight>0){
+      const a=bridge.searchBearing*Rad,n=night>.05?26:10;
+      for(let i=1;i<=n;i++){const d=i*9,k=1-i/(n+2);box(glow,...hull(8.2+d*Math.cos(a),d*Math.sin(a),6.9-d*.02),.35+d*.05,.35+d*.05,.35+d*.05,[.95*k+.05,.95*k+.05,.85*k+.05])}
     }
     upload(fxLit,lit,0);upload(fxFlat,flat,6);upload(fxGlow,glow,8);
   }
@@ -582,12 +645,15 @@ function graphics(){
     if(s.voyage){
       const operator=cam===3&&!gun;
       const rel=gun?s.aim:operator?Math.PI+pan:pan,angle=s.yaw+rel;
-      const onboard=gun||cam===2||operator, k=onboard?1:steady();
+      const onboard=gun||cam===2||cam===4||operator, k=onboard?1:steady();
       // Gun camera: barrel elevation and a short recoil kick after each shot.
-      let pitch=gun?-.014+s.elev+.025*Math.exp(-Math.max(0,s.time-s.shotTime)*9):operator?-.2:(cam===2?-.07:-.165)/zoom;
+      let pitch=gun?-.014+s.elev+.025*Math.exp(-Math.max(0,s.time-s.shotTime)*9):operator?-.2:cam===4?-.14/zoom:(cam===2?-.07:-.165)/zoom;
       pitch+=k*(s.pitch*Math.cos(rel)-s.roll*Math.sin(rel));
+      // Hull vibration felt on the bridge, from the engine load.
+      if(cam===4)pitch+=.0012*(Math.abs(s.port)+Math.abs(s.stbd))*Math.sin(s.time*41)+.0006*s.sea*Math.sin(s.time*7.3);
       bank=k*(s.roll*Math.cos(rel)+s.pitch*Math.sin(rel));
-      eye=gun?hull(11.52,0,5.3):cam===2?hull(8.55,0,5.63):operator?hull(-13,0,9.5):local(-57,9,16+k*s.heave);
+      // cam 4: helmsman's eye inside the fictional bridge room, behind the console.
+      eye=gun?hull(11.52,0,5.3):cam===4?hull(6.45,0,5.6):cam===2?hull(8.55,0,5.63):operator?hull(-13,0,9.5):local(-57,9,16+k*s.heave);
       if(deck&&!gun){eye=hull(deck.x,deck.y,DeckEye);const a=s.yaw+deck.yaw;pitch=deck.pitch+s.pitch*Math.cos(deck.yaw)-s.roll*Math.sin(deck.yaw);bank=s.roll*Math.cos(deck.yaw)+s.pitch*Math.sin(deck.yaw);
         target=[eye[0]+Math.cos(a),eye[1]-Math.sin(a),eye[2]+pitch];}
       if(cam===1 && !gun && !deck && pan!==0)eye=[s.x-57*Math.cos(angle)+9*Math.sin(angle),-s.y+57*Math.sin(angle)+9*Math.cos(angle),16+k*s.heave];
@@ -603,8 +669,8 @@ function graphics(){
       const cb=Math.cos(bank),sb=Math.sin(bank);
       right=right.map((v,i)=>v*cb-up[i]*sb);up=cross(right,front);
     }
-    const f=photo?1/Math.tan(photo.fov*Rad/2):s.voyage?(gun?Math.min(3.9,2.18*ratio):Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
-    window.lastCam={eye,front,up};
+    const f=photo?1/Math.tan(photo.fov*Rad/2):s.voyage?(gun?Math.min(3.9,2.18*ratio):cam===4?Math.min(1.45,1.2*ratio)*zoom:Math.min(cam===2?1.95:2.05,1.75*ratio)*zoom):cam===2?1.46:cam===1?Math.min(1.96,2.55*ratio):Math.min(2.42,2.18*ratio);
+    window.lastCam={eye,front,up,right,f,ratio,w:cv.clientWidth,h:cv.clientHeight,cam,hull};
     gl.viewport(0,0,w,h);gl.clearColor(.71,.81,.84,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const [name,value] of Object.entries({eye,right,up,front,boat:[s.x,-s.y,-s.yaw]}))gl.uniform3fv(uni[name],value);
     gl.uniform2f(uni.projection,f/ratio,f);
@@ -631,9 +697,16 @@ function graphics(){
       }
       for(let i=0;i<3;i++)if(!s.coastalMode&&afloat(s,i))draw(localTargets[i],0);
     }else draw(land,0);
-    draw(boat,1);draw(turret,5);draw(ocean,2);
+    // From inside the bridge the hull's own walls are culled; the room is drawn in its own pass.
+    if(cam===4&&s.voyage){gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw(boat,1);gl.disable(gl.CULL_FACE)}else draw(boat,1);
+    draw(turret,5);draw(ocean,2);
     if(half)draw(seaGrid(),7);
     if(s.voyage)effects(s,local,hull);
+    if(cam===4&&s.voyage&&typeof bridge!=='undefined'){
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      const room=[],lights=[];bridgeRoom(room,lights,s,hull);
+      upload(fxRoom,room,0);upload(fxRoomGlow,lights,8);
+    }
     if(s.voyage&&typeof launch!=='undefined'&&launch.campaign){
       const q=smokeQuads(s);
       if(q.length){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);

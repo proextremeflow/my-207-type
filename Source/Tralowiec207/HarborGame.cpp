@@ -260,6 +260,8 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     if (Preset) Harbor::embark(Sim,Preset);
     WorldState=Harbor::World{};
     Harbor::initWorld(WorldState,Sim);
+    BridgeState=Harbor::Bridge{};
+    Harbor::initBridge(BridgeState,Sim);
     bDeckWalk=false;
     if (!bDemo) { Sim.sea=MenuWeather; Sim.seaGoal=Sim.sea; Sim.maxSea=Sim.sea; }
     LaunchMission=0;
@@ -286,6 +288,8 @@ void AHarborController::StartMission(int32 Mission,int32 Preset)
     Harbor::startMission(Sim,Mission,Preset,MenuWeather,MenuTargets);
     WorldState=Harbor::World{};
     Harbor::initWorld(WorldState,Sim);
+    BridgeState=Harbor::Bridge{};
+    Harbor::initBridge(BridgeState,Sim);
     LaunchMission=Mission;
     LaunchPreset=Preset;
     bGunner=false;
@@ -508,11 +512,13 @@ void AHarborController::PlayerTick(float DeltaSeconds)
              (bPausedSim && Pressed(EKeys::Gamepad_FaceButton_Right)))) bPausedSim=!bPausedSim;
     if (!bMenu && Pressed(EKeys::Nine)) bClean=!bClean;
     if (!bMenu && !bPausedSim && Sim.phase==Harbor::Sailing) HandleWeatherKeys();
+    if (!bMenu && !bPausedSim && Sim.phase==Harbor::Sailing && InBridge()) HandleBridgeKeys();
     if (!bMenu && !bPausedSim && Pressed(EKeys::V))
     {
         if (Sim.voyage)
         {
-            if (!bGunner && !bChart) ViewIndex=ViewIndex==1 ? 2 : 1;
+            // Stern, bridge wing, bridge room (4), back to stern.
+            if (!bGunner && !bChart) ViewIndex=ViewIndex==1 ? 2 : ViewIndex==2 ? 4 : 1;
             LookDegrees=0;
             LookPad=0.f;
             Magnification=1;
@@ -599,6 +605,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             {
                 Harbor::voyageTick(Sim,Region,Traverse,bFire);
                 Harbor::worldTick(WorldState,Sim,Region);
+                Harbor::bridgeTick(BridgeState,Sim,Region);
                 if (CampaignId) CampaignStep();
             }
             else Harbor::tick(Sim);
