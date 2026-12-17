@@ -27,3 +27,14 @@ Pierwszy obszar do redukcji przy słabej wydajności to liczba dekoracji, zasię
 | Kolejne prototypy | VR i multiplayer na oddzielnych gałęziach | VR z komfortową kamerą i pomiarem czasu klatki. W sieci jeden autorytatywny stan okrętu, dołączenie w trakcie rejsu, synchronizacja pogody i wznowienie |
 
 Otwarty świat lądowy i odtwarzanie rzeczywistych instalacji pozostają poza zakresem. Szczegółowe modele i dodatkowe mechaniki nie blokują pierwszej paczki Win64.
+
+## Integrated bridge (from the branch feature/next-generation-integrated-bridge)
+
+| Next step | Why |
+| --- | --- |
+| Compile and Play in UE 5.6, then replace the UE HUD strip with render-target screens on the console | The browser already projects screens onto the 3D console; UE uses a strip in this first version |
+| PBR materials and a round wheel and lever meshes from Blender | The current room is made of boxes with flat colours |
+| Mouse interaction with the 3D controls in UE (line trace to components) | The browser has it; UE uses keys only |
+| UE horn, searchlight and navigation-light modes in the scene | The state exists; only the browser shows them |
+| First-person walk from the bridge into the corridor (modules and sockets from NEXT_GENERATION.md) | Interaction hot spots are already named for this |
+| VR hand ray on the same hot spots | No new device logic is needed |

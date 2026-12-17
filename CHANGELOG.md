@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] — integrated bridge (feature/next-generation-integrated-bridge)
+
+- Shared bridge layer `BridgeSim.h` (C++ and generated JS): 11-notch telegraphs for both engines, wheel, autopilot with set course, GNSS, gyrocompass, anemometer (true and apparent wind), sounder, device power with warm-up, fictional fuel and engine temperatures, wipers, lights, searchlight, horn, alarms with acknowledgement, night mode and brightness.
+- Browser: a 3D bridge room (view 4) with console, wheel, two levers, switches, seats, window frames, wipers and day/night lighting. Five displays projected onto the console (conning, radar, chart, gyro and wind, alarms and power) at 10 Hz. Mouse and keyboard control. Navigation-light modes, searchlight beam, vibration, horn. Saves include the bridge.
+- UE (not compiled): the same state ticked with the ship, room view 4 attached to the vessel, animated levers, wheel and wipers, instrument strip, bridge keys.
+- Tests: `Tests/bridge.cpp` (44 checks, C++/JS parity), `Tests/bridge_ui.py`. Docs: BRIDGE_ARCHITECTURE, BRIDGE_DEVICES, FEATURE_MATRIX, TestReport-Bridge.
+
 ## [1.0.0-rc.ng1] — wersja robocza, 17.12.2026
 
 - Nowa tożsamość HAURATRONS, menu, O grze i ekran wyboru rejsu.

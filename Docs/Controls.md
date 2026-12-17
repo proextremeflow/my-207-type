@@ -31,6 +31,28 @@ The keyboard layout of 0.2 is unchanged. The new keys use positions that were fr
 
 Unreal menu only: **F1–F5** missions, **F6** sandbox from start 7, **Shift + 1–7** sandbox from that start, **− / =** starting weather, **[ / ]** number of targets, **C** controls page, **F10** gamepad calibration. **F8** cycles the graphics preset (low, medium, high, epic) everywhere. The browser menu offers the same settings in the "Misje, pogoda i ustawienia" panel.
 
+## Bridge room (browser and UE)
+
+V cycles the views: stern → bridge wing → **bridge room** → stern.
+
+| Key | Action |
+| --- | --- |
+| Mouse drag on a lever | Port or starboard telegraph, 11 notches |
+| Mouse drag on the wheel | Helm |
+| Click a switch | Lights, searchlight, horn, wipers, night mode, autopilot |
+| Click a screen | Radar range; chart waypoint (right click: scale); gyro: autopilot on the current heading; overhead panel: device power and acknowledgement |
+| Num 5 / Num 7, 9 / Num 1, 3 | Autopilot on/off; set course ±1° / ±10° |
+| L | Night mode |
+| J | Searchlight |
+| `` ` `` | Horn |
+| ; | Wipers off / interval / continuous |
+| ' | Navigation lights off / under way / at anchor |
+| \ | Display brightness |
+| / | Acknowledge alarms |
+| Ctrl+F1–F6 (UE) | Device power: GNSS, gyro, radar, chart, wind, sounder |
+
+All keys are listed in the controls table and can be remapped in the browser.
+
 ## Remapping and profiles (0.4, browser)
 
 "Misje, pogoda i ustawienia" → **Sterowanie**: click a key in the table, then press the new key. If the key is taken, the two actions swap. Escape cancels. Esc, Tab, Enter, M and P stay fixed. Remapped keys are marked `*`.
