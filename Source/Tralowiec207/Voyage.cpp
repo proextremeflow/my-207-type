@@ -121,6 +121,7 @@ bool AHarborController::BuildRegion()
     }
     BuildWeather();
     BuildWorld();
+    BuildBridgeRoom();
     BuildCoastalScene();
     Tracer=Block({0,0,0},{1,.14,.14},FColor(255,218,85),Terrain.Get());
     Splash=Block({0,0,0},{1,1,1},FColor(223,243,255),Terrain.Get());
@@ -312,13 +313,15 @@ void AHarborController::PresentVoyage()
     const FRotator Body(Sim.pitch/Harbor::Rad,Sim.yaw/Harbor::Rad,Sim.roll/Harbor::Rad);
     const FVector Origin(Sim.x,Sim.y,0);
     const FVector Deck=Origin+FVector(0,0,Sim.heave);
-    const bool bBridge=ViewIndex==2 && !bOperator;
+    const bool bRoom=InBridge();
+    const bool bBridge=(ViewIndex==2 || bRoom) && !bOperator;
     const bool bAboard=bGunner || bBridge || bOperator;
     const double Rel=bGunner ? Sim.aim/Harbor::Rad : (bOperator ? 180. : 0.)+LookDegrees+LookPad;
     const FRotator RotationView(0,RotationHull.Yaw+LookDegrees+LookPad,0);
     const bool bWalk=bDeckWalk && !bGunner && !bChart;
     const FVector Eye=bWalk ? Deck+Body.RotateVector(FVector(DeckX,DeckY,4.35)) :
         bGunner ? Deck+Body.RotateVector(FVector(11.52,0,5.3)) :
+        bRoom ? Deck+Body.RotateVector(FVector(6.45,0,5.6)) :
         bBridge ? Deck+Body.RotateVector(FVector(8.55,0,5.63)) :
         bOperator ? Deck+Body.RotateVector(FVector(-13,0,9.5)) :
         Origin+FVector(0,0,.5*Sim.heave)+RotationView.RotateVector(FVector(-58,-9,16));
@@ -327,9 +330,11 @@ void AHarborController::PresentVoyage()
     const double RelView=bWalk ? DeckYaw/Harbor::Rad : Rel;
     const double C=FMath::Cos(RelView*Harbor::Rad), S=FMath::Sin(RelView*Harbor::Rad);
     const double Tilt=K*(Sim.pitch*C-Sim.roll*S)/Harbor::Rad, Bank=K*(Sim.roll*C+Sim.pitch*S)/Harbor::Rad;
-    const FRotator Sight((bWalk ? -3. : bGunner ? -.8 : bOperator ? -11.5 : (bBridge ? -4. : -10.)/Magnification)+Tilt,
+    // Engine load and sea state are felt as a slight vibration in the bridge room.
+    const double Shake=bRoom ? (.07*(FMath::Abs(Sim.port)+FMath::Abs(Sim.stbd))*FMath::Sin(Sim.time*41)+.035*Sim.sea*FMath::Sin(Sim.time*7.3)) : 0.;
+    const FRotator Sight((bWalk ? -3. : bGunner ? -.8 : bOperator ? -11.5 : bRoom ? -8./Magnification : (bBridge ? -4. : -10.)/Magnification)+Tilt+Shake,
                           RotationHull.Yaw+RelView,Bank);
-    const double HalfFOV=(bBridge ? 39. : 32.5)*Harbor::Rad;
+    const double HalfFOV=(bRoom ? 45. : bBridge ? 39. : 32.5)*Harbor::Rad;
     const double FOV=2.0*FMath::Atan(FMath::Tan(HalfFOV)/Magnification)/Harbor::Rad;
     Camera207->GetCameraComponent()->SetFieldOfView(bGunner ? 49.f : float(FOV));
     Camera207->SetActorLocationAndRotation(Eye*100,Sight);
@@ -338,6 +343,7 @@ void AHarborController::PresentVoyage()
     PresentWeather();
     PresentGear();
     PresentWorld();
+    PresentBridgeRoom();
     UpdateCoastalScene();
     const double Age=Sim.time-Sim.shotTime;
     Tracer->SetVisibility(Age<.095);

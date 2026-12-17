@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/HUD.h"
 #include "VoyageSave.h"
+#include "BridgeSim.h"
 #include "HarborGame.generated.h"
 
 class ACameraActor;
@@ -196,6 +197,19 @@ private:
     void PresentVoyage();
     void Present();
     void StartAttempt(bool bShowDemo,int32 Preset=0);
+public:
+    // Integrated bridge of the fictional next-generation ship (BridgeSim.h). View 4 is the room.
+    Harbor::Bridge BridgeState;
+    bool InBridge() const { return Sim.voyage && ViewIndex==4 && !bGunner && !bChart && !bOperator && !bDeckWalk; }
+private:
+    void BuildBridgeRoom();
+    void PresentBridgeRoom();
+    void HandleBridgeKeys();
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> RoomParts;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> LeverPort;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> LeverStbd;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Wheel;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wipers;
 };
 
 UCLASS()
@@ -207,4 +221,5 @@ public:
 private:
     void DrawVoyage(const AHarborController& PC);
     void DrawPanels(const AHarborController& PC);
+    void DrawBridge(const AHarborController& PC);
 };

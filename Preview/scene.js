@@ -620,8 +620,15 @@ function graphics(){
       const beaconSize=clampTo(Math.hypot(s.x+1547,s.y-260)*.005,3,14);
       if(t%5<4)box(glow,-1547,-260,66.5,beaconSize,beaconSize,beaconSize,[1,.95,.8]);
       if(t%10<8.5)box(glow,-413,176,11.5,beaconSize*.4,beaconSize*.4,beaconSize*.4,[1,.96,.86]);
-      for(const [x,y,z,col] of [[6,0,11.6,[1,.98,.9]],[7.6,3.4,6.3,[1,.15,.1]],[7.6,-3.4,6.3,[.15,1,.35]],[-18.6,0,3.6,[1,.98,.9]]])
-        box(glow,...hull(x,y,z),.45,.45,.45,col);
+      // Running lights from the bridge panel: 1 under way, 2 at anchor (all-round white), 0 off.
+      const mode=typeof bridge!=='undefined'?bridge.navLights:1;
+      const set=mode===1?[[6,0,11.6,[1,.98,.9]],[7.6,3.4,6.3,[1,.15,.1]],[7.6,-3.4,6.3,[.15,1,.35]],[-18.6,0,3.6,[1,.98,.9]]]:mode===2?[[6,0,11.6,[1,.98,.9]],[-18.6,0,4.2,[1,.98,.9]]]:[];
+      for(const [x,y,z,col] of set)box(glow,...hull(x,y,z),.45,.45,.45,col);
+    }
+    // Searchlight on the bridge roof: a beam of glow cubes along the set bearing, fading out.
+    if(typeof bridge!=='undefined'&&bridge.searchlight>0){
+      const a=bridge.searchBearing*Rad,n=night>.05?26:10;
+      for(let i=1;i<=n;i++){const d=i*9,k=1-i/(n+2);box(glow,...hull(8.2+d*Math.cos(a),d*Math.sin(a),6.9-d*.02),.35+d*.05,.35+d*.05,.35+d*.05,[.95*k+.05,.95*k+.05,.85*k+.05])}
     }
     upload(fxLit,lit,0);upload(fxFlat,flat,6);upload(fxGlow,glow,8);
   }
@@ -642,6 +649,8 @@ function graphics(){
       // Gun camera: barrel elevation and a short recoil kick after each shot.
       let pitch=gun?-.014+s.elev+.025*Math.exp(-Math.max(0,s.time-s.shotTime)*9):operator?-.2:cam===4?-.14/zoom:(cam===2?-.07:-.165)/zoom;
       pitch+=k*(s.pitch*Math.cos(rel)-s.roll*Math.sin(rel));
+      // Hull vibration felt on the bridge, from the engine load.
+      if(cam===4)pitch+=.0012*(Math.abs(s.port)+Math.abs(s.stbd))*Math.sin(s.time*41)+.0006*s.sea*Math.sin(s.time*7.3);
       bank=k*(s.roll*Math.cos(rel)+s.pitch*Math.sin(rel));
       // cam 4: helmsman's eye inside the fictional bridge room, behind the console.
       eye=gun?hull(11.52,0,5.3):cam===4?hull(6.45,0,5.6):cam===2?hull(8.55,0,5.63):operator?hull(-13,0,9.5):local(-57,9,16+k*s.heave);

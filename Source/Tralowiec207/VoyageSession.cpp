@@ -124,6 +124,8 @@ void AHarborController::StartCampaign(int32 Id)
     Harbor::startCampaign(Campaign,Sim,Id,Id==Harbor::Postcard && !MenuWeather ? 2 : MenuWeather,MenuTargets,0);
     WorldState=Harbor::World{};
     Harbor::initWorld(WorldState,Sim);
+    BridgeState=Harbor::Bridge{};
+    Harbor::initBridge(BridgeState,Sim);
     LaunchPreset=Sim.voyage;
     Checkpoint=CaptureVoyage();
     bHaveCheckpoint=true;

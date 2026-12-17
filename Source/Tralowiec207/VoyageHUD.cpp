@@ -5,6 +5,7 @@
 
 void AHarborHUD::DrawVoyage(const AHarborController& PC)
 {
+    if (PC.InBridge() && !PC.bClean) DrawBridge(PC);
     const Harbor::State& S=PC.Sim;
     const auto& Map=PC.Region;
     const float K=FMath::Min(Canvas->SizeX/1280.f,Canvas->SizeY/720.f);
