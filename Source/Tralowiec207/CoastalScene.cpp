@@ -129,7 +129,7 @@ void AHarborController::UpdateCoastalScene()
             BeachProps[3]->AddInstance(SceneryPose(X,Y,3.1,.12,.12,2),true);
             BeachProps[(I/2)%4]->AddInstance(SceneryPose(X,Y,4.14,2.8,2.8,.25),true);
             BeachProps[(I/2+1)%4]->AddInstance(SceneryPose(X-3,Y,2.75,.15,4,1.3),true);
-            BeachProps[3]->AddInstance(SceneryPose(X+1,Y-2,2.35,1.8,.42),true);
+            BeachProps[3]->AddInstance(SceneryPose(X+1,Y-2,2.35,1.8,.42,.06),true);
         }
         PeopleCount=Count;
         BeachUpdate=-1;

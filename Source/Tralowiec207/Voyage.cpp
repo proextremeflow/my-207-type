@@ -170,7 +170,7 @@ void AHarborController::BuildWeather()
         UPointLightComponent* Light=NewObject<UPointLightComponent>(Terrain.Get());
         Light->SetupAttachment(Terrain->GetRootComponent());
         Light->SetMobility(EComponentMobility::Movable);
-        Light->SetCastShadow(false);
+        Light->SetCastShadows(false);
         Light->RegisterComponent();
         Light->SetWorldLocation(At*100);
         Light->SetAttenuationRadius(Radius*100);

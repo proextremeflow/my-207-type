@@ -37,7 +37,7 @@ void AHarborController::BuildWorld()
         UPointLightComponent* Light=NewObject<UPointLightComponent>(Terrain.Get());
         Light->SetupAttachment(Terrain->GetRootComponent());
         Light->SetMobility(EComponentMobility::Movable);
-        Light->SetCastShadow(false);
+        Light->SetCastShadows(false);
         Light->RegisterComponent();
         Light->SetAttenuationRadius(K==0 ? 25000.f : 8000.f);
         Light->SetLightColor(FLinearColor(1.f,.95f,.85f));
