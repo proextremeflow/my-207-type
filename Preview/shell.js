@@ -153,12 +153,12 @@ function startMusic(){ensureAudio();if(!music.timer)music.timer=setInterval(musi
 const css=document.createElement('style');
 css.textContent=`
 :root{--navy:#061a2b;--deep:#020c16;--brass:#e3b04b;--foam:#eaf5f7;--sea:#2b8fa5}
-#title{position:fixed;inset:0;z-index:20;display:grid;grid-template-columns:minmax(300px,440px) 1fr;background:linear-gradient(90deg,#020c16f2 0%,#020c16cc 38%,#020c1610 75%);color:var(--foam);font-family:"Segoe UI",Arial,sans-serif}
-#title nav{padding:3vh 2.8vw;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:7px;overflow:auto}
+#title{position:fixed;inset:0;z-index:20;display:grid;grid-template-columns:min(calc(50vh + 180px),100%) 1fr;background:linear-gradient(90deg,#020c16f2 0%,#020c16cc 38%,#020c1610 75%);color:var(--foam);font-family:"Segoe UI",Arial,sans-serif}
+#title nav{padding:3vh 2.8vw;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:7px;overflow:auto}
 #title nav>*{grid-column:1/-1}
-#title nav button{font-size:clamp(14px,2vh,17px);padding:clamp(6px,1.3vh,12px) 12px;min-height:36px}
+#title nav button[id]{font-size:clamp(14px,2vh,17px);padding:clamp(6px,1.3vh,12px) 12px;min-height:36px}
 #title nav button.pairButton{grid-column:auto}
-#title nav .logo{margin-bottom:0;width:min(380px,44vh)}
+#title nav .logo{margin-bottom:0;width:min(380px,40vh);height:auto;aspect-ratio:600/230}
 #title nav .who{margin-top:8px}
 #title #tPostcard{background:#105261;border-color:#76cfca88}
 #title nav .profileTag{margin:0 0 7px}

@@ -2,15 +2,19 @@
 
 **MINESWEEPER: ŚWINOUJŚCIE — NEXT GENERATION**
 
-Szymon Kowalczyk · HAURATRONS · Unreal Engine 5.6 · PC
+Szymon Kowalczyk · HAURATRONS · Unreal Engine 5.8 · PC
 
 > Niezależna gra morska inspirowana Świnoujściem i jego tradycjami. Przedstawione jednostki, wyposażenie, wnętrza i scenariusze są autorskimi interpretacjami. Gra nie jest oficjalnym produktem Marynarki Wojennej RP ani Miasta Świnoujście
 
-![Ekran tytułowy w Chromium](Docs/Menu-NG.jpg)
+## Bałtyk · Unreal Engine 5.8.4
 
-**Gałąź `feature/playable-release` (17.12.2026).** Doszły: spacer po fikcyjnych wnętrzach okrętu (korytarz, mesa, pomieszczenie techniczne, siłownia, schody, sterówka, drzwi), HAURATRONS SINGULARITY ENGINE (Resonance, Ghost, Core) w trybie emergentnym, tryby menu „Rejs w trudnych warunkach”, „Zwiedzanie okrętu”, „Tryb emergentny”, czułość myszy i pole widzenia. Przetestowane w C++ i w przeglądarce. **Unreal nie był kompilowany ani uruchomiony; `TralowiecSwinojscie.exe` jeszcze nie istnieje.** [Raport](Docs/TestReport-Playable.md) · [Jak zbudować i blokery](Docs/NativeBuild.md) · [Singularity](Docs/SINGULARITY_ENGINE.md) · [Wnętrza](Docs/INTERIORS.md)
+![Sylwetka 207P w Unreal Engine](Docs/Baltyk-207P.png)
 
-**Stan 1.0.0-rc.ng1 z 17 grudnia 2026 r.** Działają i przeszły próby model C++ oraz grywalna wersja przeglądarkowa. Warstwa UE, paczka MY207.exe, instalator z grą i wydajność na PC wymagają sprawdzenia na Windowsie. [Audyt i wyniki](Docs/CODEX_HANDOFF.md) · [Procedura Win64](Docs/NativeBuild.md) · [Historia zmian](CHANGELOG.md)
+Uruchom `Start.cmd` lub zbuduj projekt `Tralowiec207.uproject` w UE 5.8. Opcja **2** otwiera port za dnia, **H** rozpoczyna nocny powrót. W czasie rejsu w widoku zza rufy **F12** uruchamia i zatrzymuje oblot. **F11** przełącza zestaw przyrządów, **9** ukrywa interfejs, **V** zmienia kamerę.
+
+Okręt w UE pochodzi z [Gardno207P_HD.blend](Art/Gardno207P_HD.blend), a wersja przeglądarkowa korzysta z lżejszego [Gardno207P_Baltyk.blend](Art/Gardno207P_Baltyk.blend). Oryginał zachowano. [Materiały i kontrola obrazu](Docs/Baltyk.md) · [Eksport siatki](Docs/Model.md) · [Klawisze](Docs/Install-Windows.md).
+
+Wcześniejszy [raport Playable Release](Docs/TestReport-Playable.md) opisuje testy w środowisku bez UE. Podgląd WebGL ma osobny kod grafiki i interfejsu. [Wnętrza](Docs/INTERIORS.md) oraz [Singularity](Docs/SINGULARITY_ENGINE.md) mają osobne opisy dostępności.
 
 ## Dwa nowe rejsy
 
@@ -22,7 +26,7 @@ W **Powrocie do Świnoujścia** rejs zaczyna się o 23.00. Cztery punkty prowadz
 | --- | --- |
 | ![Plaża widziana z wody](Docs/Pocztowka-NG.jpg) | ![Powrót o 23.00](Docs/Powrot-NG.jpg) |
 
-Wszystkie powyższe obrazy to zrzuty z WebGL. Można wygenerować plik offline poleceniem `python Tools/build_preview.py` i otworzyć `BuildLocal/Swina207.html` w przeglądarce z obsługą WebGL. Wygenerowany plik zawiera model, mapę i interfejs. [Dalsze instrukcje i testy](#wersja-przeglądarkowa-i-testy)
+Oba obrazy w tabeli to zrzuty z WebGL. Można wygenerować plik offline poleceniem `python Tools/build_preview.py` i otworzyć `BuildLocal/Swina207.html` w przeglądarce z obsługą WebGL. Wygenerowany plik zawiera model, mapę i interfejs. [Dalsze instrukcje i testy](#wersja-przeglądarkowa-i-testy)
 
 ## Projekt
 
@@ -36,29 +40,27 @@ Zachowano rejs od Zatoki Pomorskiej przez Świnoujście do północnego skraju Z
 
 ## Pierwsze uruchomienie na Windowsie
 
-1. Potrzebne są UE 5.6, Visual Studio 2022 lub Build Tools z MSVC, narzędziami C++ do tworzenia gier i Windows SDK. Edycję kodu można prowadzić w VS Code. [Konfiguracja VS Code według Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-code-for-unreal-engine).
-2. Po sklonowaniu repozytorium plik **Start.cmd** kompiluje cel edytora i uruchamia grę w oknie. Skrypt szuka UE w zmiennej `UE_ROOT`, rejestrze i domyślnym folderze Epic. Zmienna powinna wskazywać katalog zawierający folder `Engine`.
-3. **1** rozpoczyna rejs przy Stawie Młyny. **T** uruchamia pokaz cumowania. **Enter** rozpoczyna własną próbę cumowania. **V** zmienia kamerę. W edytorze trzeba wybrać Play i kliknąć okno gry. Port powstaje w trakcie rozgrywki na mapie silnika `/Engine/Maps/Entry`, więc pusty widok przed Play jest spodziewany.
+1. Potrzebne są UE 5.8, Visual Studio 2022 lub Build Tools z MSVC, narzędziami C++ do tworzenia gier i Windows SDK. Edycję kodu można prowadzić w VS Code. [Konfiguracja VS Code według Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-code-for-unreal-engine).
+2. Plik **Start.cmd** kompiluje cel edytora i uruchamia grę w oknie. Skrypt szuka UE w zmiennej `UE_ROOT`, rejestrze i domyślnym folderze Epic. Zmienna powinna wskazywać katalog zawierający folder `Engine`.
+3. **1** rozpoczyna rejs przy Stawie Młyny. **T** uruchamia pokaz cumowania. **R** rozpoczyna własną próbę cumowania. Menu obsługują też mysz, strzałki z **Enter** i pad. **Esc** zatrzymuje grę. **V** zmienia kamerę. W edytorze trzeba wybrać Play i kliknąć okno gry. Port powstaje w trakcie rozgrywki na mapie silnika `/Engine/Maps/Entry`, więc pusty widok przed Play jest spodziewany.
 
 ```powershell
-git clone --branch codex/next-generation https://github.com/proextremeflow/my-207-type.git
-cd my-207-type
-code .
+# W katalogu projektu
 .\Start.cmd
 ```
 
 Alternatywnie skrypt PowerShell przyjmuje ścieżkę silnika oraz przełączniki `-BuildOnly` i `-Editor`.
 
 ```powershell
-.\Uruchom.ps1 -UE 'D:\Epic Games\UE_5.6' -BuildOnly
-.\Uruchom.ps1 -UE 'D:\Epic Games\UE_5.6' -Editor
+.\Uruchom.ps1 -UE 'D:\Epic Games\UE_5.8' -BuildOnly
+.\Uruchom.ps1 -UE 'D:\Epic Games\UE_5.8' -Editor
 ```
 
 W menu UE przewidziano także P dla pocztówki, H dla nocnego rejsu, A dla kampanii, Tab do zmiany profilu, O dla informacji o grze oraz F8 do wyboru jakości. [Pełna instalacja i sterowanie](Docs/Install-Windows.md)
 
 ## Historia prototypu
 
-Starsze raporty i obrazy poniżej dotyczą kolejnych etapów rozwoju. Stan bieżącej wersji zawiera [raport NG](Docs/CODEX_HANDOFF.md).
+Starsze raporty i obrazy poniżej dotyczą kolejnych etapów rozwoju. Wersję Bałtyk opisuje [dokumentacja UE](Docs/Baltyk.md).
 
 ## Wersja 0.5: żywy świat wokół okrętu
 
@@ -144,7 +146,7 @@ W rejsie żółta linia na mapie i radarze to wskazówka do gry. Kontakt z ląde
 | J / L lub ← / → | Obrót w widoku działka. Poza tym widokiem strzałki działają jak A/D |
 | Spacja lub lewy przycisk myszy | Ogień w widoku działka. Tylko tarcze rejestrują trafienia |
 | P / R / M | Pauza, powtórzenie sceny, powrót do menu |
-| Enter / T / N | W menu własna próba cumowania, pokaz lub zmiana warunków |
+| R / T / N | W menu UE własna próba cumowania, pokaz lub zmiana warunków. W wersji przeglądarkowej próbę rozpoczyna Enter |
 | Spacja w basenie | Podanie obu cum po spełnieniu warunków |
 
 Wskaźniki pokazują kurs, prędkość względem dna (SOG), prędkość wzdłużną względem wody (log), symulowany odczyt sondy, obrót, pozycję gry, wspólne wychylenie obu płetw sterowych i osobne nastawy maszyn. Na mostku są wskaźniki wałów. Układ przyrządów jest umowny. Brak danych głębokościowych i połączenia z radiem. Wartości na mapie i echosondzie nie służą do nawigacji.
@@ -198,7 +200,7 @@ Pierwsze polecenie sprawdza strumień geometrii, kompiluje testy modelu, sprawdz
 | [Voyage.cpp](Source/Tralowiec207/Voyage.cpp) | Geometria 3D, podział detali na sektory, widoki i tarcze w UE |
 | [VoyageHUD.cpp](Source/Tralowiec207/VoyageHUD.cpp) | Sterówka, mapa, UKF, radar oraz tryb działka w UE |
 | [Świna](Docs/Swina.md) | Źródła, licencja, generowanie terenu, ograniczenia i geometria kolizji |
-| [Gardno207P.blend](Art/Gardno207P.blend) | Edytowalny model 3D, siedem kolekcji |
+| [Gardno207P_Baltyk.blend](Art/Gardno207P_Baltyk.blend) | Aktualny model 3D |
 | [Model i zdjęcia](Docs/Model.md) | Procedura edycji, eksport i publiczne ujęcia |
 | [Fizyka i próby](Docs/Fizyka.md) | Źródła parametrów, przybliżenia i porównania |
 | [Start-Codex.md](Docs/Start-Codex.md) | Gotowy prompt oraz test odbiorczy na komputerze z UE |

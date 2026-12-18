@@ -204,7 +204,7 @@ void AHarborController::PhotoStep(float DeltaSeconds)
     PhotoEv=FMath::Clamp(PhotoEv+float(Dt*Axis(EKeys::RightBracket,EKeys::LeftBracket)),-3.f,3.f);
     Lens->SetFieldOfView(PhotoFov);
     Lens->PostProcessSettings.bOverride_AutoExposureBias=true;
-    Lens->PostProcessSettings.AutoExposureBias=PhotoEv;
+    Lens->PostProcessSettings.AutoExposureBias=.35f+PhotoEv;
     Camera207->SetActorLocationAndRotation(PhotoOrigin,PhotoRotation);
     if (Press(EKeys::Enter)) FScreenshotRequest::RequestScreenshot(TEXT("Swinoujscie.png"),false,true,false);
 }

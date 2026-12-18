@@ -14,7 +14,7 @@ const double CivilBeam[]={24,13,3.6,5.6,8,3.2};
 const double CivilHeight[]={9,3,1.4,2.4,2.6,1.2};
 const double CivilTop[]={18,4,1.6,3,3.4,1.4};
 const double CivilMast[]={0,0,13,0,0,11};
-constexpr int32 PartsPerCivil=4;
+constexpr int32 PartsPerCivil=18;
 }
 
 void AHarborController::BuildWorld()
@@ -34,6 +34,12 @@ void AHarborController::BuildWorld()
         CivilParts.Add(Block({0,0,0},{1,1,1},CivilBand[K],Terrain.Get()));
         CivilParts.Add(Block({0,0,0},{1,1,1},FColor(240,240,236),Terrain.Get()));
         CivilParts.Add(Block({0,0,0},{1,1,1},FColor(200,200,205),Terrain.Get()));
+        CivilParts.Last(1)->SetMaterial(0,Paint(CivilHull[K],3));
+        for (int32 J=4;J<PartsPerCivil;++J)
+        {
+            FColor Tint=J==4 || J==6 || J==9?CivilHull[K]:J>9?FColor(237,117,43):CivilBand[K];
+            CivilParts.Add(Block({0,0,0},{1,1,1},Tint,Terrain.Get()));
+        }
         UPointLightComponent* Light=NewObject<UPointLightComponent>(Terrain.Get());
         Light->SetupAttachment(Terrain->GetRootComponent());
         Light->SetMobility(EComponentMobility::Movable);
@@ -93,6 +99,16 @@ void AHarborController::PresentWorld()
         Place(1,FVector(0,0,H*.62),FVector(L*1.002,B*1.004,H*.12));
         Place(2,FVector(-.08*L,0,H*.85+CivilTop[K]*.5),FVector(L*.6,B*.7,CivilTop[K]));
         Place(3,FVector(.08*L,0,H+FMath::Max(CivilMast[K],2.0)*.5),FVector(.18,.18,FMath::Max(CivilMast[K],2.0)));
+        const double Upper=H*.85+CivilTop[K];
+        Place(4,{.214*L,0,Upper+.017*L},{L*.17,B*.84,L*.034});
+        Place(5,{.215*L,0,Upper+.023*L},{L*.172,B*.85,L*.011});
+        Place(6,{.215*L,0,Upper+.036*L},{L*.18,B*.89,L*.005});
+        Place(7,{-.25*L,0,Upper+.031*L},{L*.07,B*.33,L*.062});
+        Place(8,{-.25*L,0,Upper+.065*L},{L*.07,B*.34,L*.012});
+        Place(9,{0,0,H*.86},{L*.85,B*.97,.09*H});
+        for (int32 J=0;J<8;++J)
+            Place(J+10,{(.12-.093*(J/2))*L,(J%2?1.:-1.)*B*.39,H*.89+CivilTop[K]*.51},
+                  {.072*L,.09*B,.14*CivilTop[K]});
         if (CivilLights.IsValidIndex(K) && CivilLights[K])
         {
             CivilLights[K]->SetWorldLocation((At+FVector(0,0,H+FMath::Max(CivilMast[K],CivilTop[K]+2)))*100);
@@ -101,8 +117,8 @@ void AHarborController::PresentWorld()
     }
 }
 
-// Walk the main deck. Same outline as the browser: the deckhouse (x -7.5 to 8.8) is passed
-// on the side walkways and the bow narrows. Local Y is starboard here.
+// Walk the main deck of the 207P model: the deckhouse and the sweep gear are passed on the side
+// walkways and the deck narrows towards both ends. Local Y is starboard here.
 void AHarborController::DeckStep(float DeltaSeconds)
 {
     const double Dt=FMath::Min(.25,double(DeltaSeconds));
@@ -110,14 +126,25 @@ void AHarborController::DeckStep(float DeltaSeconds)
     const double Turn=int32(IsInputKeyDown(EKeys::D) || IsInputKeyDown(EKeys::O))-int32(IsInputKeyDown(EKeys::A) || IsInputKeyDown(EKeys::U));
     DeckYaw=FMath::Fmod(DeckYaw+Turn*1.6*Dt+3*Harbor::Pi,2*Harbor::Pi)-Harbor::Pi;
     const double Step=Walk*1.4*Dt;
-    double X=FMath::Clamp(DeckX+FMath::Cos(DeckYaw)*Step,-19.0,17.0);
-    const double Half=X>14 ? FMath::Max(.6,3.1-(X-14)*.45) : 3.1;
-    const double Y=FMath::Clamp(DeckY+FMath::Sin(DeckYaw)*Step,-Half,Half);
-    if (X>-7.5 && X<8.8 && FMath::Abs(Y)<2.5)
+    struct Obstacle { double Aft,Fore,Port,Starboard; };
+    static const Obstacle Solid[]={
+        {-10.9,10.2,-2.75,2.75},   // sweep floats, cable reel and deckhouse
+        {10.2,13.2,-1.35,1.35},    // gun
+        {-12.5,-10.9,-2.1,2.1},    // auxiliary casing and drums
+        {-14.7,-12.5,-1.45,1.45},  // sweep winch
+        {-16.8,-15.7,.95,1.95},    // crane
+        {-18.2,-17.3,-1.1,1.1}};   // roller frame
+    const auto Clear=[](double X,double Y)
     {
-        if (FMath::Abs(DeckY)>=2.5) { DeckX=X; DeckY=DeckY<0 ? -2.5 : 2.5; }
-        return;
-    }
-    DeckX=X;
-    DeckY=Y;
+        for (const Obstacle& O : Solid) if (X>O.Aft && X<O.Fore && Y>O.Port && Y<O.Starboard) return false;
+        return true;
+    };
+    const double X=FMath::Clamp(DeckX+FMath::Cos(DeckYaw)*Step,-18.6,17.0);
+    const double Fore=FMath::Max(0.,X-9), Aft=FMath::Max(0.,-13-X);
+    const double Half=3.1-.1*Aft-.16*Fore-.009*Fore*Fore;
+    const double Y=FMath::Clamp(DeckY+FMath::Sin(DeckYaw)*Step,-Half,Half);
+    // Slide along an obstacle instead of stopping dead.
+    if (Clear(X,Y)) { DeckX=X; DeckY=Y; }
+    else if (const double Kept=FMath::Clamp(DeckY,-Half,Half); Clear(X,Kept)) { DeckX=X; DeckY=Kept; }
+    else if (Clear(DeckX,Y)) DeckY=Y;
 }

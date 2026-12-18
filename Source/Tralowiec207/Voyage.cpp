@@ -9,6 +9,7 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
@@ -32,9 +33,6 @@ bool AHarborController::BuildRegion()
     Terrain->SetRootComponent(Root);
     Root->RegisterComponent();
     Terrain->SetActorHiddenInGame(true);
-    // Flat water. The detailed, separate docking stage is hidden during a voyage.
-    SeaFlat=Block({3450,3300,-1},{38000,27500,2},FColor(36,103,127),Terrain.Get());
-    SeaFlat->SetCastShadow(false);
     UProceduralMeshComponent* Base=NewObject<UProceduralMeshComponent>(Terrain.Get());
     Base->SetupAttachment(Root);
     Base->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -59,17 +57,32 @@ bool AHarborController::BuildRegion()
             Read << X << Y << Z;
             Source.Add(FVector(100.0*X,-100.0*Y,10.0*Z));
         }
+        // The forest floor of the map stood 5 m above the ground, as a block that hinted at trees.
+        // Real trees now stand at its foot, so the floor drops to them.
+        if (RGBA[0]==0x43 && RGBA[1]==0x6d && RGBA[2]==0x58)
+            for (FVector& P : Source) if (P.Z>170) P.Z=FMath::Max(170.,P.Z-470);
         struct FBatch
         {
             TArray<FVector> P,N;
             TArray<int32> I;
         };
         TMap<FIntPoint,FBatch> Cells;
+        // The map marks every pine with a four-sided pyramid. Its apex gives the place and the height.
+        const uint32 Mark=RGBA[0]<<16|RGBA[1]<<8|RGBA[2];
+        const bool bPines=RGBA[3] && (Mark==0x406454 || Mark==0x547857 || Mark==0x365c4e || Mark==0x648858);
         for (uint32 J=0;J<Indices;J+=3)
         {
             uint16 A=0,B=0,C=0;
             Read << A << B << C;
             if (A>=Points || B>=Points || C>=Points) return false;
+            if (bPines)
+            {
+                if (J%12) continue;
+                const FVector Foot(Source[C].X,Source[C].Y,Source[A].Z);
+                const int32 Seed=int32(FMath::Abs(Foot.X+3*Foot.Y)*.01);
+                PlantTree(3+Seed%2,Foot*.01-FVector(0,0,.3),FMath::Clamp((Source[C].Z-Source[A].Z)*.0125,7.,19.),Seed*47%360);
+                continue;
+            }
             const FVector Normal=FVector::CrossProduct(Source[C]-Source[A],Source[B]-Source[A]).GetSafeNormal();
             if (Normal.IsNearlyZero()) continue;
             const FIntPoint Cell=RGBA[3] ? FIntPoint(FMath::FloorToInt(Source[A].X/160000.0),
@@ -92,7 +105,7 @@ bool AHarborController::BuildRegion()
                     Cell=NewObject<UProceduralMeshComponent>(Terrain.Get());
                     Cell->SetupAttachment(Root);
                     Cell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                    Cell->SetCastShadow(false);
+                    Cell->SetCastShadow(true);
                     Cell->SetCullDistance(480000.f);
                     Cell->RegisterComponent();
                 }
@@ -102,7 +115,9 @@ bool AHarborController::BuildRegion()
             const int32 Slot=Geometry->GetNumSections();
             Geometry->CreateMeshSection(Slot,D.P,D.I,D.N,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
             const FColor Color(RGBA[0],RGBA[1],RGBA[2]);
-            Geometry->SetMaterial(Slot,Paint(Color));
+            const bool bFacade=Color==FColor(241,223,191) || Color==FColor(219,217,205) ||
+                Color==FColor(215,195,173) || Color==FColor(198,208,213) || Color==FColor(245,240,226);
+            Geometry->SetMaterial(Slot,Paint(Color,bFacade?3:(Color.G>Color.R+10?5:0)));
             if ((Color.G>Color.R+10 && Color.G>Color.B) ||
                 (Color.R>210 && Color.G>180 && Color.B<170) || (Color.R==145 && Color.G==166))
             {
@@ -121,49 +136,23 @@ bool AHarborController::BuildRegion()
     }
     BuildWeather();
     BuildWorld();
-    BuildBridgeRoom();
     BuildCoastalScene();
     Tracer=Block({0,0,0},{1,.14,.14},FColor(255,218,85),Terrain.Get());
     Splash=Block({0,0,0},{1,1,1},FColor(223,243,255),Terrain.Get());
     if (auto* Fog=GetWorld()->SpawnActor<AExponentialHeightFog>())
     {
         FogLayer=Fog->GetComponent();
+        FogLayer->SetVolumetricFog(true);
+        FogLayer->SetVolumetricFogDistance(22000);
         FogLayer->SetFogDensity(.003f);
         FogLayer->SetStartDistance(9000.f);
     }
     return !Read.IsError() && Read.Tell()==Read.TotalSize();
 }
 
-namespace
-{
-    constexpr int32 SeaCells=48;
-    constexpr double SeaStep=8.0;
-}
-
-// Grid and props for the 0.3 weather and sweep. All sizes in metres, like the rest of the layer.
+// Props for the 0.3 weather and sweep. All sizes in metres, like the rest of the layer.
 void AHarborController::BuildWeather()
 {
-    SeaGrid=NewObject<UProceduralMeshComponent>(Terrain.Get());
-    SeaGrid->SetupAttachment(Terrain->GetRootComponent());
-    SeaGrid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    SeaGrid->SetCastShadow(false);
-    SeaGrid->RegisterComponent();
-    TArray<int32> Index;
-    const int32 Row=SeaCells+1;
-    SeaPoints.SetNum(Row*Row);
-    SeaNormals.Init(FVector::UpVector,Row*Row);
-    for (int32 I=0;I<Row;++I)
-        for (int32 J=0;J<Row;++J)
-            SeaPoints[I*Row+J]=FVector(100.0*(I-SeaCells/2)*SeaStep,100.0*(J-SeaCells/2)*SeaStep,0);
-    for (int32 I=0;I<SeaCells;++I)
-        for (int32 J=0;J<SeaCells;++J)
-        {
-            const int32 A=I*Row+J, B=A+1, C=A+Row, D=C+1;
-            Index.Append({A,B,D,A,D,C});
-        }
-    SeaGrid->CreateMeshSection(0,SeaPoints,Index,SeaNormals,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
-    SeaGrid->SetMaterial(0,Paint(FColor(36,103,127)));
-    SeaGrid->SetVisibility(false);
     // Civil navigation lights, decorative: Świnoujście lighthouse and Stawa Młyny.
     auto Beacon=[this](FVector At,float Radius)
     {
@@ -200,60 +189,9 @@ void AHarborController::BuildWeather()
 
 void AHarborController::PresentWeather()
 {
-    const double Amp=.5*Harbor::waveHeight(Sim);
-    const double Cloud=FMath::Clamp((Harbor::cloudOf(Sim)-.15)/.85,0.,1.);
-    if (FogLayer)
-    {
-        const float Vis=float(Harbor::visibility(Sim));
-        FogLayer->SetFogDensity(.003f*FMath::Max(1.f,24000.f/Vis));
-        FogLayer->SetStartDistance(9000.f*FMath::Min(1.f,Vis/24000.f));
-        FogLayer->SetFogInscatteringColor(FLinearColor::LerpUsingHSV(FLinearColor(.45f,.6f,.75f),FLinearColor(.36f,.4f,.43f),float(Cloud)));
-    }
-    // Time of day from the shared model: sun bearing and elevation for Świnoujście.
-    const double Elevation=Harbor::sunElevation(Sim.clock,Sim.day), Azimuth=Harbor::sunAzimuth(Sim.clock,Sim.day);
-    const double Degrees=Elevation/Harbor::Rad;
-    const float Day=float(FMath::SmoothStep(-7.0,6.0,Degrees));
-    const float Dusk=float(FMath::Max(0.0,1.0-FMath::Abs(Degrees-1.0)/9.0)*(1.0-.6*Cloud));
-    const float Night=1.f-float(FMath::SmoothStep(-12.0,-3.0,Degrees));
-    if (Suns.Num()>0 && Suns[0])
-    {
-        // A directional light points away from the sun. UE yaw is clockwise from +X (north).
-        Suns[0]->SetWorldRotation(FRotator(-FMath::Max(Degrees,2.0),Azimuth/Harbor::Rad+180.0,0));
-        Suns[0]->SetIntensity(4.3f*Day*float(1.-.6*Cloud));
-        const FLinearColor Tints[]={FLinearColor(.94f,1.f,.91f),FLinearColor(1.f,.906f,.778f),
-            FLinearColor(1.f,.78f,.55f),FLinearColor(.75f,.86f,1.f)};
-        Suns[0]->SetLightColor(FLinearColor::LerpUsingHSV(Tints[Harbor::seasonOf(Sim)],FLinearColor(1.f,.55f,.3f),Dusk));
-    }
-    if (Suns.Num()>1 && Suns[1])
-    {
-        Suns[1]->SetIntensity(1.85f*(.14f+.86f*Day)*float(1.-.6*Cloud));
-        Suns[1]->SetLightColor(FLinearColor::LerpUsingHSV(FLinearColor(.62f,.80f,1.f),FLinearColor(.25f,.32f,.6f),Night));
-    }
-    if (FogLayer) FogLayer->SetFogInscatteringColor(FLinearColor::LerpUsingHSV(FLinearColor(.45f,.6f,.75f),FLinearColor(.36f,.4f,.43f),float(Cloud))*(.06f+.94f*Day));
-    const float Dark=FMath::Clamp(Night+.6f*float(Sim.fog),0.f,1.f);
+    const float Dark=FMath::Clamp(float(Harbor::isNight(Sim))+.6f*float(Sim.fog),0.f,1.f);
     if (Lighthouse) Lighthouse->SetIntensity(FMath::Fmod(Sim.time,5.0)<4.0 ? 2.0e6f*Dark : 0.f);
     if (MillBeacon) MillBeacon->SetIntensity(FMath::Fmod(Sim.time,10.0)<8.5 ? 1.5e5f*Dark : 0.f);
-    SeaGrid->SetVisibility(Amp>.005);
-    // Far water drops to the wave troughs so the grid can show them. The grid fades into it.
-    SeaFlat->SetRelativeLocation(FVector(345000,330000,-100.0*(1.0+1.05*Amp)));
-    if (Amp<=.005) return;
-    const int32 Row=SeaCells+1;
-    const double CX=FMath::RoundToDouble(Sim.x/SeaStep)*SeaStep, CY=FMath::RoundToDouble(Sim.y/SeaStep)*SeaStep;
-    const double Half=SeaStep*SeaCells*.5;
-    auto Height=[&](double X,double Y)
-    {
-        const double Edge=1.0-FMath::SmoothStep(.72,1.0,FMath::Max(FMath::Abs(X-CX),FMath::Abs(Y-CY))/Half);
-        return Edge*Harbor::waveAt(Sim,X,Y)-(1.0-Edge)*1.05*Amp;
-    };
-    for (int32 I=0;I<Row;++I)
-        for (int32 J=0;J<Row;++J)
-        {
-            const double X=CX+(I-SeaCells/2)*SeaStep, Y=CY+(J-SeaCells/2)*SeaStep;
-            const double Z=Height(X,Y);
-            SeaPoints[I*Row+J]=FVector(100*X,100*Y,100*Z);
-            SeaNormals[I*Row+J]=FVector(Height(X-1,Y)-Height(X+1,Y),Height(X,Y-1)-Height(X,Y+1),2.0).GetSafeNormal();
-        }
-    SeaGrid->UpdateMeshSection(0,SeaPoints,SeaNormals,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>());
 }
 
 void AHarborController::PresentGear()
@@ -319,38 +257,46 @@ void AHarborController::PresentVoyage()
     const double Rel=bGunner ? Sim.aim/Harbor::Rad : (bOperator ? 180. : 0.)+LookDegrees+LookPad;
     const FRotator RotationView(0,RotationHull.Yaw+LookDegrees+LookPad,0);
     const bool bWalk=bDeckWalk && !bGunner && !bChart;
-    const FVector Eye=bWalk ? Deck+Body.RotateVector(FVector(DeckX,DeckY,4.35)) :
+    const FVector Eye=bWalk ? Deck+Body.RotateVector(FVector(DeckX,DeckY,3.54+.00195*FMath::Square(FMath::Max(0.,DeckX+7)))) :
         bGunner ? Deck+Body.RotateVector(FVector(11.52,0,5.3)) :
         bRoom ? Deck+Body.RotateVector(FVector(6.45,0,5.6)) :
         bBridge ? Deck+Body.RotateVector(FVector(8.55,0,5.63)) :
         bOperator ? Deck+Body.RotateVector(FVector(-13,0,9.5)) :
         Origin+FVector(0,0,.5*Sim.heave)+RotationView.RotateVector(FVector(-58,-9,16));
     // On-board views follow the hull. The chase camera keeps half of the motion.
-    const double K=bAboard || bWalk ? 1.0 : .5;
+    const double K=(bAboard || bWalk ? 1.0 : .5)*CameraMotion*.01;
     const double RelView=bWalk ? DeckYaw/Harbor::Rad : Rel;
     const double C=FMath::Cos(RelView*Harbor::Rad), S=FMath::Sin(RelView*Harbor::Rad);
     const double Tilt=K*(Sim.pitch*C-Sim.roll*S)/Harbor::Rad, Bank=K*(Sim.roll*C+Sim.pitch*S)/Harbor::Rad;
     // Engine load and sea state are felt as a slight vibration in the bridge room.
-    const double Shake=bRoom ? (.07*(FMath::Abs(Sim.port)+FMath::Abs(Sim.stbd))*FMath::Sin(Sim.time*41)+.035*Sim.sea*FMath::Sin(Sim.time*7.3)) : 0.;
+    const double Shake=bRoom ? .01*CameraMotion*(.07*(FMath::Abs(Sim.port)+FMath::Abs(Sim.stbd))*FMath::Sin(Sim.time*41)+.035*Sim.sea*FMath::Sin(Sim.time*7.3)) : 0.;
     const FRotator Sight((bWalk ? -3. : bGunner ? -.8 : bOperator ? -11.5 : bRoom ? -8./Magnification : (bBridge ? -4. : -10.)/Magnification)+Tilt+Shake,
                           RotationHull.Yaw+RelView,Bank);
     const double HalfFOV=(bRoom ? 45. : bBridge ? 39. : 32.5)*Harbor::Rad;
     const double FOV=2.0*FMath::Atan(FMath::Tan(HalfFOV)/Magnification)/Harbor::Rad;
     Camera207->GetCameraComponent()->SetFieldOfView(bGunner ? 49.f : float(FOV));
     Camera207->SetActorLocationAndRotation(Eye*100,Sight);
+    if (!bAboard && !bWalk && !bChart)
+    {
+        const double Az=RotationView.Yaw+OrbitYaw;
+        const double Mix=FMath::Abs(FMath::Sin(OrbitYaw*Harbor::Rad));
+        const FVector Chase=Origin+FVector(0,0,13.+.38*Sim.heave-5.*Mix)+
+            FRotator(0,Az,0).RotateVector(FVector(-57.-6.*Mix,-5.1+5.*Mix,0));
+        Camera207->SetActorLocationAndRotation(Chase*100,FRotator((-9.4+5.9*Mix)/Magnification+Tilt*.48,Az,Bank*.46));
+        Camera207->GetCameraComponent()->SetFieldOfView(float(2.*FMath::Atan(.49/Magnification)/Harbor::Rad));
+    }
     for (int32 I=0;I<Floats.Num();++I)
         Floats[I]->SetVisibility(!Sim.coastalMode && Harbor::afloat(Sim,I/3));
     PresentWeather();
     PresentGear();
     PresentWorld();
-    PresentBridgeRoom();
     UpdateCoastalScene();
     const double Age=Sim.time-Sim.shotTime;
     Tracer->SetVisibility(Age<.095);
     Splash->SetVisibility(Age<.44);
     if (Age<.44)
     {
-        const FVector A(Sim.flashX,Sim.flashY,3.94);
+        const FVector A(Sim.flashX,Sim.flashY,4.7);
         const FVector B(Sim.splashX,Sim.splashY,Sim.lastHit ? 3.8 : 0.);
         Tracer->SetWorldLocationAndRotation((A+B)*50,(B-A).Rotation());
         Tracer->SetWorldScale3D(FVector((B-A).Size(),.14,.14));

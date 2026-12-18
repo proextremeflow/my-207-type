@@ -1,0 +1,52 @@
+# Bałtyk · MY-207-TYPE
+
+## Pierwszy rejs
+
+W lokalnej wersji na Windows uruchom `BuildLocal/Baltyk_HD/Windows/TralowiecSwinojscie.exe` (nowy model i menu). Wcześniejsza wersja jest w `BuildLocal/Baltyk/Windows`. Zostaw plik EXE przy katalogach Engine i Tralowiec207. Galerię dziesięciu kadrów z tej wersji otwiera plik `BuildLocal/Baltyk/207P.html`. Pliki BuildLocal są wynikami lokalnego budowania i nie trafiają do Git.
+
+Ze źródeł grę uruchamia `Start.cmd` z katalogu projektu. Wymaga UE 5.8, MSVC i Windows SDK. Skrypty startowe korzystają z lokalnego kompilatora shaderów. Przy włączonym XGE pakowanie na komputerze testowym czekało bez końca na zadania zdalne.
+
+| Klawisz | Działanie |
+| --- | --- |
+| 2 w menu | Rejs po porcie w dzień |
+| H w menu | Nocny powrót |
+| T w menu | Pokaz cumowania |
+| R w menu | Własna próba cumowania |
+| Enter w menu | Podświetlony wiersz |
+| Esc lub przycisk Menu na padzie | Pauza i ustawienia |
+| V | Kolejne kamery, w tym widok z mostka |
+| F12 w widoku zza rufy podczas rejsu | Włącz lub zatrzymaj oblot |
+| F11 w rejsie | Przełącz między małym a pełnym panelem przyrządów |
+| 9 w rejsie | Przełącz widoczność interfejsu |
+| Tab w rejsie | Mapa |
+
+## Model i otoczenie
+
+- Siatka okrętu w UE pochodzi z `Art/Gardno207P_HD.blend`, a w przeglądarce z `Art/Gardno207P_Baltyk.blend`. Archiwalny plik `Art/Gardno207P.blend` pozostał bez zmian. Eksport sprawdzono w Blenderze 5.3.1. Szczegóły zawiera `Docs/Model.md`.
+- Wygląd zewnętrzny w UE odwzorowano ze zdjęć ORP Gardno (631) z dokładnością około 0,2–0,4 m. Wnętrze i systemy pozostają fikcyjne. Wersja przeglądarkowa ma wcześniejszą, uproszczoną sylwetkę. Zmiany graficzne nie modyfikują integratora ruchu ani bryły kolizji.
+- `M_Sea` łączy ruch siatki wody, odbicia nieba, refleksy, pianę i kilwater. `M_Sky` oraz `M_Rain` pokazują porę dnia i pogodę. `M_Ship` pokazuje malowany laminat okrętu, a `M_Coast` powierzchnie portu, w tym połysk, zabrudzenia, wilgoć i okna.
+- Projekt działa na D3D12 z Shader Model 6, bo tego wymaga Nanite. Starsza ścieżka D3D11 (SM5) pokazuje uproszczone siatki zastępcze.
+- Scena powstaje po włączeniu Play na mapie Entry. W kodzie `Baltic.cpp` znajdują się m.in. światła, mgła, postprocessing i detale nabrzeży. Zabudowa portu i roślinność są uproszczone, część obiektów się powtarza. Dane mapy i licencje opisuje `Docs/SOURCES.md`.
+
+## Odtworzenie testu obrazu
+
+Po kompilacji celu edytora wywołaj w PowerShell z katalogu projektu poniższe polecenie. W razie innej lokalizacji UE zmień ścieżkę programu. Test zapisuje szesnaście plików `Baltic_*.png` w katalogu Screenshots oddzielnego profilu, po czym zamyka grę.
+
+```powershell
+& E:/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe "$PWD/Tralowiec207.uproject" -game -RenderOffScreen -d3d12 -windowed -ForceRes -ResX=1920 -ResY=1080 -unattended -nosound -NoLiveCoding -NoSplash -NoXGEController -NoRemoteShaderCompile -NoAsyncShaderCompile -BalticReview "-UserDir=$PWD/BuildLocal/ReviewEditor" "-abslog=$PWD/Saved/Logs/My207-review.log"
+```
+
+Po zmianie źródła materiałów można odtworzyć zasoby w `Content/Baltic`. Wymaga to zbudowanego edytora i zastępuje ewentualne ręczne edycje tych materiałów.
+
+```powershell
+& E:/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe "$PWD/Tralowiec207.uproject" -run=pythonscript "-script=`"$PWD/Tools/baltic_materials.py`"" -unattended -NoLiveCoding -NullRHI -NoXGEController -NoRemoteShaderCompile -nosound -nosplash -stdout "-abslog=$PWD/Saved/Logs/My207-materials.log"
+```
+
+## Weryfikacja
+
+Stan z 18 grudnia 2026 r.
+
+- C++ i JavaScript. `Tests/check.py` przeszedł w całości pod Windows z adapterem MSVC i Node. Pokaz cumowania trwał 43,38 s i zakończył się wynikiem 87,71/100.
+- WebGL. Przeszły testy `browser.py`, `release.py`, `bridge_ui.py`, `interior_ui.py` i `postcard.py` w Chrome przez Playwright. Podgląd ma własny kod renderowania.
+- UE 5.8.4. Cel edytora się kompiluje, a test menu `-MenuTest` (klawiatura, mysz, pad) przeszedł 23 z 23 kroków. Samodzielny pakiet Win64 Shipping z D3D12 zapisał szesnaście ujęć 1920 × 1080. Ujęcia nowego modelu obejrzano w wersji z edytora, a z pakietu wyrywkowo. Nie wykonano przejścia pełnej kampanii.
+- Wydajność w 2560 × 1440, ustawienia Epic, Ryzen 7 9800X3D i RTX 5070 Ti. Średnio od 80 do 112 kl./s, 99% klatek krótszych niż 15 ms. Przed przebudową grafiki było od 147 do 166 kl./s. Pomiar obejmuje wszystkie zmiany grafiki, nie sam model okrętu.

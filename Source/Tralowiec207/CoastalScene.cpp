@@ -35,21 +35,13 @@ void AHarborController::BuildCoastalScene()
     for (FColor Tint : {FColor(248,102,52),FColor(29,162,183),FColor(255,199,62),FColor(239,231,211)})
         BeachProps.Add(Batch(Tint,1800));
     ShoreLamps=Batch(FColor(252,189,106),4800);
-    if (BasePaint)
-    {
-        UMaterialInstanceDynamic* Warm=UMaterialInstanceDynamic::Create(BasePaint.Get(),ShoreLamps.Get());
-        if (Warm)
-        {
-            Warm->SetVectorParameterValue(TEXT("Color"),FLinearColor(38.f,22.f,7.f));
-            ShoreLamps->SetMaterial(0,Warm);
-        }
-    }
+    ShoreLamps->SetMaterial(0,Paint(FColor(255,172,78),6));
     for (int32 I=0;I<52;++I)
     {
-        ShoreLamps->AddInstance(SceneryPose(-981,-900-I*23,8,2,2,2),true);
-        ShoreLamps->AddInstance(SceneryPose(-2380-I*5,-1060-I*10,8,2,2,2),true);
+        ShoreLamps->AddInstance(SceneryPose(-981,-900-I*23,6,.63,.63,.45),true);
+        ShoreLamps->AddInstance(SceneryPose(-2380-I*5,-1060-I*10,6,.63,.63,.45),true);
     }
-    ShoreLamps->AddInstance(SceneryPose(-1060,-246,24,2,2,2),true);
+    ShoreLamps->AddInstance(SceneryPose(-1060,-246,24,.91,.91,.74),true);
     // A small fixed pool, also on low settings. No scene capture or new lights.
     Glints=Batch(FColor(254,182,89),1100);
     Glints->SetMaterial(0,ShoreLamps->GetMaterial(0));
@@ -77,8 +69,9 @@ void AHarborController::UpdateCoastalScene()
             if (Season==0 && bGreen) Tint=FColor(Base.R,uint8(FMath::Min(245,int32(Base.G)+26)),Base.B);
             if (Season==2 && bGreen) Tint=FColor(128+Base.R/2,61+Base.G/3,37+Base.B/5);
             if (Season==3) Tint=bGreen ? FColor(117+Base.R/2,128+Base.G/2,153+Base.B/2) : FColor(227,234,240);
-            SeasonalMeshes[I]->SetMaterial(SeasonalSlots[I],Paint(Tint));
+            SeasonalMeshes[I]->SetMaterial(SeasonalSlots[I],Paint(Tint,bGreen?5:0));
         }
+        PresentTrees(Season);
         PaintedSeason=Season;
         PeopleCount=-1;
     }

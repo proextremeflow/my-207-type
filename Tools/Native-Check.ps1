@@ -6,7 +6,7 @@
   Run from the repository root in a normal PowerShell window (no admin rights needed):
 
     powershell -ExecutionPolicy Bypass -File Tools\Native-Check.ps1
-    powershell -ExecutionPolicy Bypass -File Tools\Native-Check.ps1 -EngineRoot "D:\Epic\UE_5.6" -SkipPerf
+    powershell -ExecutionPolicy Bypass -File Tools\Native-Check.ps1 -EngineRoot "D:\Epic\UE_5.8" -SkipPerf
 
   Each step writes a log to Saved\NativeCheck and a summary to Saved\NativeCheck\report.md.
   The script never deletes files outside Saved\NativeCheck and Dist, and never pushes to git.
@@ -87,20 +87,20 @@ Step "Środowisko" {
     else { Note "Kontroler: nie wykryto (to nie blokuje budowania)" }
 }
 
-Step "Unreal Engine 5.6" {
+Step "Unreal Engine 5.8" {
     if (-not $EngineRoot) {
-        $candidates = @("C:\Program Files\Epic Games\UE_5.6", "D:\Epic Games\UE_5.6", "D:\UE_5.6")
-        $key = "HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.6"
+        $candidates = @("E:\UE_5.8", "C:\Program Files\Epic Games\UE_5.8", "D:\Epic Games\UE_5.8", "D:\UE_5.8")
+        $key = "HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.8"
         if (Test-Path $key) { $candidates = @((Get-ItemProperty $key).InstalledDirectory) + $candidates }
         $script:EngineRoot = $candidates | Where-Object { $_ -and (Test-Path (Join-Path $_ "Engine\Build\BatchFiles\RunUAT.bat")) } | Select-Object -First 1
     }
-    if (-not $script:EngineRoot) { throw "nie znaleziono UE 5.6. Podaj -EngineRoot ścieżka_do_UE_5.6" }
+    if (-not $script:EngineRoot) { throw "nie znaleziono UE 5.8. Podaj -EngineRoot ścieżka_do_UE_5.8" }
     foreach ($f in "Engine\Binaries\Win64\UnrealEditor.exe", "Engine\Build\BatchFiles\Build.bat", "Engine\Build\BatchFiles\RunUAT.bat") {
         if (-not (Test-Path (Join-Path $script:EngineRoot $f))) { throw "brak $f w $script:EngineRoot" }
     }
     $ver = Get-Content (Join-Path $script:EngineRoot "Engine\Build\Build.version") | ConvertFrom-Json
     Note ("UE: {0}.{1}.{2} w {3}" -f $ver.MajorVersion, $ver.MinorVersion, $ver.PatchVersion, $script:EngineRoot)
-    if ($ver.MajorVersion -ne 5 -or $ver.MinorVersion -ne 6) { throw "projekt wymaga UE 5.6" }
+    if ($ver.MajorVersion -ne 5 -or $ver.MinorVersion -ne 8) { throw "projekt wymaga UE 5.8" }
 }
 
 Step "Visual Studio, MSVC i Windows SDK" {
@@ -120,7 +120,7 @@ Step "Visual Studio, MSVC i Windows SDK" {
 if (-not $SkipEditor) {
     Step "Kompilacja edytora (Tralowiec207Editor Win64 Development)" {
         Run (Join-Path $EngineRoot "Engine\Build\BatchFiles\Build.bat") @(
-            "Tralowiec207Editor", "Win64", "Development", "-Project=`"$Project`"", "-WaitMutex", "-NoHotReloadFromIDE"
+            "Tralowiec207Editor", "Win64", "Development", "-Project=`"$Project`"", "-WaitMutex", "-NoHotReloadFromIDE", "-MaxParallelActions=4", "-NoXGE", "-NoUBA"
         ) (Join-Path $Out "build-editor.log")
     }
 }
@@ -137,7 +137,7 @@ if (-not $SkipShipping) {
         Run (Join-Path $EngineRoot "Engine\Build\BatchFiles\RunUAT.bat") @(
             "BuildCookRun", "-project=`"$Project`"", "-target=$Target", "-platform=Win64", "-clientconfig=Shipping",
             "-build", "-cook", "-stage", "-pak", "-prereqs", "-archive", "-archivedirectory=`"$Archive`"",
-            "-noP4", "-utf8output", "-unattended"
+            "-noP4", "-utf8output", "-unattended", "-AdditionalCookerOptions=`"-NoXGEController -NoRemoteShaderCompile`"", "-ubtargs=-MaxParallelActions=4"
         ) (Join-Path $Out "package.log")
         $exe = Get-ChildItem $Archive -Recurse -Filter "$Target.exe" | Select-Object -First 1
         if (-not $exe) { throw "w archiwum nie ma $Target.exe" }

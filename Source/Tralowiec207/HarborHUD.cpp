@@ -22,12 +22,12 @@ void AHarborHUD::DrawHUD()
     };
     const auto Label=[&](const FString& Str,float X,float Y,float Size,FLinearColor Color)
     {
-        DrawText(Str,Color,L+X*K,T+Y*K,GEngine->GetMediumFont(),Size*K,false);
+        Caption(Str,X,Y,13.2f*Size,Color,Size>1.3f);
     };
     if (!PC->bShipReady)
     {
         Panel(32,32,1040,108);
-        Label(TEXT("Brak siatki kadłuba. Sprawdź Content/Data/Gardno.ship"),54,50,1.35f,Gold);
+        Label(TEXT("Brak modelu okrętu. Sprawdź Content/Baltic/Mesh"),54,50,1.35f,Gold);
         return;
     }
     if (PC->bMenu && (PC->bControlsPage || PC->bCalibrate)) { DrawPanels(*PC); return; }
@@ -53,44 +53,16 @@ void AHarborHUD::DrawHUD()
             Label(TEXT("© OpenStreetMap contributors · ODbL 1.0 · OpenFreeMap © OpenMapTiles"),85,472,1.06f,Paper);
             Label(TEXT("Inspiracje turystyczne · Visit Świnoujście    /    Źródła i licencje · SOURCES.md"),85,506,1.06f,Paper);
             Label(TEXT("Podziękowania dla twórców otwartych map i osób testujących grę."),85,540,1.06f,Paper);
-            Label(TEXT("O   /   Enter     Powrót"),85,615,1.2f,Mint);
+            Label(TEXT("Enter  /  Esc     Wróć"),85,615,1.2f,Mint);
             return;
         }
-        if (PC->bCampaignMenu)
-        {
-            Panel(45,34,950,650);
-            Label(TEXT("KAMPANIA   /   ĆWICZENIA FIKCYJNE"),78,68,1.6f,Gold);
-            for (int32 Id=1;Id<=Harbor::Missions;++Id)
-            {
-                const bool bSelected=PC->SelectedCampaign==Id;
-                const float Y=135+46*(Id-1);
-                if (bSelected) DrawRect(FLinearColor(.04f,.22f,.26f,1),L+70*K,T+(Y-6)*K,855*K,39*K);
-                Label(FString::Printf(TEXT("%02d    %s"),Id,*PC->CampaignName(Id)),92,Y,1.26f,bSelected?Mint:Paper);
-                if (PC->ProfileBest[Id]) Label(FString::Printf(TEXT("%d pkt"),PC->ProfileBest[Id]),728,Y,1.15f,Gold);
-            }
-            Label(TEXT("↑ ↓  Wybór      Enter  Start      A  Wróć"),82,612,1.27f,Mint);
-            return;
-        }
-        Panel(30,26,748,666);
-        Label(TEXT("HAURATRONS    /    Autor: Szymon Kowalczyk"),55,48,1.13f,Gold);
-        Label(TEXT("TRAŁOWIEC: ŚWINOUJŚCIE"),54,82,2.1f,Paper);
-        Label(TEXT("NOWA GENERACJA"),56,132,1.45f,Gold);
-        Label(TEXT("Fikcyjna modernizacja   •   Mapa wyłącznie do gry"),56,170,1.02f,Paper);
-        Label(TEXT("P      POCZTÓWKA ZE ŚWINOUJŚCIA"),56,214,1.35f,Mint);
-        Label(TEXT("H      POWRÓT DO ŚWINOUJŚCIA    /    23:00"),56,248,1.29f,Mint);
-        Label(TEXT("A      Kampania   •   10 scenariuszy"),56,282,1.23f,Paper);
-        Label(FString::Printf(TEXT("Tab    Profil %d / 3      L  Wczytaj      U  Kontynuuj autozapis"),PC->ProfileIndex),56,320,1.11f,Gold);
-        Label(TEXT("Enter  Cumowanie    T  Pokaz    N  Wiatr w basenie"),56,360,1.14f,Paper);
-        Label(PC->bRegionReady ? TEXT("1  Stawa Młyny    2  Port    3  Kanał    4  Tarcze") : TEXT("Brak danych akwenu w Content/Data"),56,399,1.10f,Paper);
-        Label(TEXT("5  Plaża    6  Międzyzdroje    7  Zatoka Pomorska"),56,429,1.10f,Paper);
-        Label(TEXT("F1–F5  Misje klasyczne     F6 / Shift+1–7  Piaskownica"),56,459,1.10f,Paper);
-        Label(FString::Printf(TEXT("−/=  Pogoda %d B      [ ]  Cele %d      N  Wiatr %s"),PC->MenuWeather,PC->MenuTargets,
-            PC->bWind ? TEXT("wł.") : TEXT("wył.")),56,491,1.10f,Paper);
-        const TCHAR* Quality[]={TEXT("Niska"),TEXT("Średnia"),TEXT("Wysoka"),TEXT("Epicka")};
-        Label(FString::Printf(TEXT("C  Sterowanie    F10  Gamepad    F8  Grafika %s"),PC->bAutoQuality?TEXT("Auto"):Quality[PC->QualityLevel]),56,531,1.12f,Paper);
-        Label(TEXT("O  O grze      Esc  Wyjście      F9  Zapis podczas rejsu"),56,569,1.13f,Mint);
-        Label(PC->SaveNotice,56,606,1.04f,Gold);
-        Label(TEXT("OpenFreeMap © OpenMapTiles   •   © OpenStreetMap contributors   ODbL 1.0"),56,651,.92f,Paper);
+        DrawMenu(*PC);
+        return;
+    }
+    if (PC->bPausedSim)
+    {
+        if (PC->bControlsPage || PC->bCalibrate) DrawPanels(*PC);
+        else DrawMenu(*PC);
         return;
     }
     if (!PC->SaveNotice.IsEmpty() && !PC->bClean && !PC->bPhoto)
@@ -159,7 +131,7 @@ void AHarborHUD::DrawPanels(const AHarborController& PC)
     DrawRect(Ink,L+24*K,T+20*K,1232*K,680*K);
     if (PC.bControlsPage)
     {
-        Say(TEXT("STEROWANIE     /     C  zamknij"),48,36,Gold,1.4f);
+        Say(TEXT("STEROWANIE     /     Esc  wróć"),48,36,Gold,1.4f);
         const TCHAR* Left[]={
             TEXT("W / S        Obie maszyny o stopień"),TEXT("Q / Z        Lewa maszyna"),TEXT("E / C        Prawa maszyna"),
             TEXT("X            Stop maszyn"),TEXT("A / D, ← →   Ster"),TEXT("V            Widok rufa / sterówka"),
@@ -167,7 +139,7 @@ void AHarborHUD::DrawPanels(const AHarborController& PC)
             TEXT("9            Czysty obraz"),TEXT("Tab / B      Mapa / radar"),TEXT("H            Tempo"),
             TEXT("K / I        UKF"),TEXT("N            Trał: wystaw / podnieś"),TEXT("G            Działko 2 × 23 mm"),
             TEXT("J / L        Obrót działka"),TEXT("Spacja / LPM Ogień"),TEXT("- / =        Pogoda słabiej / silniej"),
-            TEXT(", / .        Kierunek wiatru"),TEXT("0            Pogoda losowa"),TEXT("P / R / M    Pauza / powtórz / menu")};
+            TEXT(", / .        Kierunek wiatru"),TEXT("0            Pogoda losowa"),TEXT("Esc / P      Pauza i ustawienia")};
         const TCHAR* Right[]={
             TEXT("GAMEPAD"),TEXT("Lewa gałka ↔      Ster płynnie"),TEXT("Prawa gałka ↔     Rozglądanie, obrót działka"),
             TEXT("Krzyżak ↑ / ↓     Obie maszyny"),TEXT("  + LB / RB       Lewa / prawa maszyna"),TEXT("Krzyżak ← / →     Operator / widok"),
@@ -184,7 +156,7 @@ void AHarborHUD::DrawPanels(const AHarborController& PC)
         Say(TEXT("F9  Zapisz rejs     7  Spacer po pokładzie"),680,618,Paper);
         return;
     }
-    Say(TEXT("GAMEPAD     /     F10  zamknij"),48,36,Gold,1.4f);
+    Say(TEXT("GAMEPAD     /     Esc  wróć"),48,36,Gold,1.4f);
     Say(TEXT("Tab  oś     ← →  martwa strefa     ↑ ↓  czułość     I  odwrócenie"),48,80,Mint,1.1f);
     const TCHAR* Names[]={TEXT("Ster: lewa gałka ↔"),TEXT("Rozglądanie i działko: prawa gałka ↔")};
     for (int32 I=0;I<2;++I)

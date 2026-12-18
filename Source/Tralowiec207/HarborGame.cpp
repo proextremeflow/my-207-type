@@ -21,8 +21,6 @@
 #include "HAL/PlatformMisc.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "ProceduralMeshComponent.h"
-#include "Serialization/MemoryReader.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -50,18 +48,33 @@ AHarborController::AHarborController()
 {
     bAutoManageActiveCameraTarget = false;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> BoxRef(TEXT("/Engine/BasicShapes/Cube.Cube"));
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatRef(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+
     UnitBox = BoxRef.Object;
-    BasePaint = MatRef.Object;
+
 }
 
-UMaterialInterface* AHarborController::Paint(FColor Tint)
+UMaterialInterface* AHarborController::Paint(FColor Tint, uint8 Style)
 {
+    Tint.A=Style;
     const uint32 Key = Tint.ToPackedARGB();
+    Tint.A=255;
     if (const auto* Hit = Paints.Find(Key)) return Hit->Get();
     UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(BasePaint, this);
     if (!Mat) return BasePaint.Get();
     Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(Tint));
+    Mat->SetScalarParameterValue(TEXT("TypeID"),float(Style));
+    FLinearColor Surface(.67f,.06f,0.f);
+    if (Style==1)
+    {
+        Surface=FLinearColor(.46f,.19f,0);
+        if (Tint==FColor(171,186,192) || Tint==FColor(170,135,85)) Surface=FLinearColor(.28f,.65f,0);
+        if (Tint==FColor(57,69,75)) Surface=FLinearColor(.81f,.08f,0);
+        if (Tint==FColor(26,36,46)) Surface=FLinearColor(.88f,0,0);
+    }
+    if (Style==2) Surface=FLinearColor(.105f,.48f,0);
+    if (Style==4) Surface=FLinearColor(.39f,.18f,0);
+    if (Style==6) Surface=FLinearColor(.25f,.03f,7.f);
+    Mat->SetVectorParameterValue(TEXT("Finish"),Surface);
     Paints.Add(Key,Mat);
     return Mat;
 }
@@ -79,71 +92,6 @@ UStaticMeshComponent* AHarborController::Block(FVector At, FVector Size, FColor 
     C->SetRelativeScale3D(Size); // BasicShapes cube measures 1 m.
     C->RegisterComponent();
     return C;
-}
-
-bool AHarborController::BuildVessel(UProceduralMeshComponent* Geometry)
-{
-    TArray<uint8> Bytes;
-    const FString File = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("Gardno.ship"));
-    if (!FFileHelper::LoadFileToArray(Bytes,*File) || Bytes.Num()<8) return false;
-    FMemoryReader Reader(Bytes,true);
-    uint32 Magic=0, Groups=0;
-    Reader << Magic << Groups;
-    if (Magic!=0x37303250u || Groups==0 || Groups>128) return false;
-    for (uint32 G=0; G<Groups; ++G)
-    {
-        if (Reader.TotalSize()-Reader.Tell()<8) return false;
-        uint8 RGBA[4];
-        Reader.Serialize(RGBA,4);
-        uint32 Count=0;
-        Reader << Count;
-        if (Count==0 || Count>150000 || Reader.TotalSize()-Reader.Tell()<int64(Count)*18) return false;
-        TArray<FVector> P, N, TurretP, TurretN;
-        TArray<int32> TurretI;
-        TArray<int32> I;
-        P.Reserve(3*Count);
-        N.Reserve(3*Count);
-        I.Reserve(3*Count);
-        for (uint32 T=0; T<Count; ++T)
-        {
-            const int32 Base=P.Num();
-            for (int32 J=0; J<3; ++J)
-            {
-                int16 X=0,Y=0,Z=0;
-                Reader << X << Y << Z;
-                // Blender +Y port -> Unreal +Y starboard. Mirroring changes winding.
-                I.Add(P.Add(FVector(0.1*X,-0.1*Y,0.1*Z)));
-            }
-            const FVector Normal = FVector::CrossProduct(P[Base+2]-P[Base],P[Base+1]-P[Base]).GetSafeNormal();
-            // Isolate only the movable portion of the existing Blender mesh.
-            bool bMoving=true;
-            for (int32 J=Base; J<Base+3; ++J)
-                bMoving &= P[J].X>1030 && P[J].X<1470 && FMath::Abs(P[J].Y)<110 && P[J].Z>=235;
-            if (bMoving)
-            {
-                for (int32 J=Base; J<Base+3; ++J)
-                {
-                    TurretI.Add(TurretP.Add(P[J]-FVector(1152,0,0)));
-                    TurretN.Add(Normal);
-                }
-                P.SetNum(Base,EAllowShrinking::No);
-                I.SetNum(Base,EAllowShrinking::No);
-            }
-            else { N.Add(Normal); N.Add(Normal); N.Add(Normal); }
-        }
-        UMaterialInterface* Material=Paint(FColor(RGBA[0],RGBA[1],RGBA[2]));
-        auto AddPart=[&](UProceduralMeshComponent* Part,const TArray<FVector>& Pos,
-                         const TArray<int32>& Ind,const TArray<FVector>& Normals)
-        {
-            if (Ind.IsEmpty()) return;
-            int32 Slot=Part->GetNumSections();
-            Part->CreateMeshSection(Slot,Pos,Ind,Normals,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
-            Part->SetMaterial(Slot,Material);
-        };
-        AddPart(Geometry,P,I,N);
-        AddPart(Mount.Get(),TurretP,TurretI,TurretN);
-    }
-    return !Reader.IsError() && Reader.Tell()==Reader.TotalSize();
 }
 
 void AHarborController::SetupPort()
@@ -164,9 +112,10 @@ void AHarborController::SetupPort()
         Light->SetIntensity(Brightness);
         Light->SetLightColor(Tint);
     };
-    AddSun(FRotator(-46,133,0),4.3f,FLinearColor(1.0f,.906f,.778f));
-    AddSun(FRotator(-28,-37,0),1.85f,FLinearColor(.62f,.80f,1.0f));
-    Block({0,0,-.55},{800,800,1.1},FColor(27,87,108));
+    AddSun(FRotator(-46,133,0),8.5f,FLinearColor(1.f,.965f,.92f));
+    AddSun(FRotator(-25,-66,0),0.f,FLinearColor(.62f,.77f,1.f));      // moon
+    BuildBaltic();
+    BuildOcean();
     Block({0,16.3,.5},{235,32,1.6},FColor(114,123,128));
     Block({0,.16,.51},{235,.32,1.20},Tar);
     Block({0,1.65,1.307},{45,.12,.014},Amber);
@@ -185,37 +134,27 @@ void AHarborController::SetupPort()
         Block({X,Harbor::PierY,1.56},{.45,.42,.55},Tar);
         Block({X,Harbor::PierY,1.87},{.70,.55,.16},Amber);
         Block({Sign*22.5,2.4,1.32},{.21,4.0,.028},Amber);
-        // Two crew stand next to the bollards. No collision or pathfinding.
-        Block({X+.77,1.48,1.72},{.31,.27,.85},Tar);
-        Block({X+.77,1.48,2.42},{.47,.33,.64},FColor(227,83,34));
-        Block({X+.77,1.48,2.92},{.29,.29,.32},Amber);
+
         Lines.Add(Block({0,0,0},{1,.062,.062},FColor(244,215,154)));
     }
     for (int32 I=-4; I<=4; ++I)
     {
-        Block({23.0*I,18.0,4.24},{19,10,5.9},I%2==0?Steel:FColor(108,75,64));
+        const FColor Warehouse=I%2==0?Steel:FColor(108,75,64);
+        Block({23.0*I,18.0,4.24},{19,10,5.9},Warehouse)->SetMaterial(0,Paint(Warehouse,4));
         Block({23.0*I,18.0,7.3},{19.5,10.5,.25},Tar);
         Block({23.0*I,12.86,3.55},{6,.33,4.45},Tar);
     }
     Vessel=W->SpawnActor<AActor>();
-    UProceduralMeshComponent* Geo=NewObject<UProceduralMeshComponent>(Vessel.Get());
-    Vessel->SetRootComponent(Geo);
-    Geo->SetMobility(EComponentMobility::Movable);
-    Geo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Geo->RegisterComponent();
-    Mount=NewObject<UProceduralMeshComponent>(Vessel.Get());
-    Mount->SetupAttachment(Geo);
-    Mount->SetRelativeLocation(FVector(1152,0,0));
-    Mount->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mount->RegisterComponent();
-    bShipReady=BuildVessel(Geo);
+    USceneComponent* Keel=NewObject<USceneComponent>(Vessel.Get());
+    Vessel->SetRootComponent(Keel);
+    Keel->SetMobility(EComponentMobility::Movable);
+    Keel->RegisterComponent();
+    bShipReady=BuildVessel();
     bRegionReady=BuildRegion();
+    BuildQuays(Stage.Get(),false);
+    if (bRegionReady) BuildQuays(Terrain.Get(),true);
     if (!bRegionReady) UE_LOG(LogTemp,Error,TEXT("Missing or invalid Swina.map3 / Swina.nav"));
-    if (!bShipReady)
-    {
-        Geo->ClearAllMeshSections();
-        UE_LOG(LogTemp, Error, TEXT("Cannot load Content/Data/Gardno.ship"));
-    }
+    if (!bShipReady) UE_LOG(LogTemp, Error, TEXT("Missing ship meshes in /Game/Baltic/Mesh. See Docs/Model.md"));
     Camera207=W->SpawnActor<ACameraActor>();
     Camera207->GetCameraComponent()->bConstrainAspectRatio=false;
     Camera207->GetCameraComponent()->SetFieldOfView(67.0f);
@@ -229,10 +168,14 @@ void AHarborController::BeginPlay()
     SetInputMode(FInputModeGameOnly());
     LoadSettings();
     ApplyQuality();
+    ApplyVideo();
     SelectProfile(ProfileIndex);
+    BasePaint=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Baltic/M_Coast"));
     SetupPort();
     Present();
+    if (FParse::Param(FCommandLine::Get(),TEXT("BalticReview"))) ReviewIndex=0;
     bPerfRun=FParse::Param(FCommandLine::Get(),TEXT("PerfRun"));
+    if (FParse::Param(FCommandLine::Get(),TEXT("MenuTest"))) TestFrame=0;
 }
 
 void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
@@ -242,7 +185,6 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     Campaign=Harbor::Play{};
     CampaignId=0;
     bHaveCheckpoint=false;
-    bCampaignMenu=false;
     bAbout=false;
     bClean=false;
     NextAutoSave=60;
@@ -254,6 +196,8 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     BlastTime=-100;
     bPausedSim=false;
     bMenu=false;
+    bOrbit=false;
+    OrbitTarget=OrbitYaw=0;
     bDemo=bShowDemo;
     if (bWind && !bDemo) { Sim.wind=4.0; Sim.currentX=.065; }
     Carry=0;
@@ -263,6 +207,7 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     Harbor::initWorld(WorldState,Sim);
     BridgeState=Harbor::Bridge{};
     Harbor::initBridge(BridgeState,Sim);
+    bWakeReset=true;
     bDeckWalk=false;
     if (!bDemo) { Sim.sea=MenuWeather; Sim.seaGoal=Sim.sea; Sim.maxSea=Sim.sea; }
     LaunchMission=0;
@@ -313,6 +258,14 @@ void AHarborController::LoadSettings()
     GConfig->GetInt(Section,TEXT("PlayerIndex"),ProfileIndex,GGameUserSettingsIni);
     GConfig->GetBool(Section,TEXT("EnglishVTS"),bEnglishRadio,GGameUserSettingsIni);
     QualityLevel=FMath::Clamp(QualityLevel,0,3);
+    GConfig->GetInt(Section,TEXT("RenderScale"),RenderScale,GGameUserSettingsIni);
+    GConfig->GetInt(Section,TEXT("FieldAdd"),FieldAdd,GGameUserSettingsIni);
+    GConfig->GetInt(Section,TEXT("CameraMotion"),CameraMotion,GGameUserSettingsIni);
+    GConfig->GetInt(Section,TEXT("Volume"),Volume,GGameUserSettingsIni);
+    RenderScale=RenderScale ? FMath::Clamp(RenderScale,50,100) : 0;
+    FieldAdd=FMath::Clamp(FieldAdd,0,25);
+    CameraMotion=FMath::Clamp(CameraMotion,0,100);
+    Volume=FMath::Clamp(Volume,0,100);
     for (int32 I=0;I<2;++I)
     {
         GConfig->GetFloat(Section,*FString::Printf(TEXT("PadDead%d"),I),PadAxis[I].Dead,GGameUserSettingsIni);
@@ -330,6 +283,10 @@ void AHarborController::SaveSettings() const
     GConfig->SetBool(Section,TEXT("AutoQuality"),bAutoQuality,GGameUserSettingsIni);
     GConfig->SetInt(Section,TEXT("PlayerIndex"),ProfileIndex,GGameUserSettingsIni);
     GConfig->SetBool(Section,TEXT("EnglishVTS"),bEnglishRadio,GGameUserSettingsIni);
+    GConfig->SetInt(Section,TEXT("RenderScale"),RenderScale,GGameUserSettingsIni);
+    GConfig->SetInt(Section,TEXT("FieldAdd"),FieldAdd,GGameUserSettingsIni);
+    GConfig->SetInt(Section,TEXT("CameraMotion"),CameraMotion,GGameUserSettingsIni);
+    GConfig->SetInt(Section,TEXT("Volume"),Volume,GGameUserSettingsIni);
     for (int32 I=0;I<2;++I)
     {
         GConfig->SetFloat(Section,*FString::Printf(TEXT("PadDead%d"),I),PadAxis[I].Dead,GGameUserSettingsIni);
@@ -404,34 +361,26 @@ void AHarborController::PlayerTick(float DeltaSeconds)
     Super::PlayerTick(DeltaSeconds);
     if (!IsLocalController() || !Camera207) return;
     if (bPerfRun) PerfTick(DeltaSeconds);
+    if (ReviewIndex>=0) ReviewStep(DeltaSeconds);
+    if (TestFrame>=0) MenuTestStep();
+    if (!bMenu && WasInputKeyJustPressed(EKeys::F11)) bInstruments=!bInstruments;
+    if (Sim.voyage && ViewIndex==1 && !bOperator && !bGunner && !bDeckWalk && !bChart && !bPhoto)
+    {
+        if (WasInputKeyJustPressed(EKeys::F12)) { bOrbit=!bOrbit; OrbitTarget=bOrbit?67.:0.; }
+        if (bOrbit && !bPausedSim) OrbitTarget+=5.*DeltaSeconds;
+        OrbitYaw=FMath::FixedTurn(OrbitYaw,OrbitTarget,DeltaSeconds*45.);
+    }
     auto Pressed=[this](const FKey& Key){ return WasInputKeyJustPressed(Key); };
     if (bPhoto || (Sim.coastalMode && !bPausedSim && Sim.phase==Harbor::Sailing && Pressed(EKeys::J)))
     {
         PhotoStep(DeltaSeconds);
         return;
     }
-    if (bMenu && bAbout)
-    {
-        if (Pressed(EKeys::O) || Pressed(EKeys::M) || Pressed(EKeys::Enter) || Pressed(EKeys::Escape)) bAbout=false;
-        return;
-    }
-    if (bMenu && bCampaignMenu)
-    {
-        if (Pressed(EKeys::M) || Pressed(EKeys::A) || Pressed(EKeys::Escape)) bCampaignMenu=false;
-        const int32 Step=int32(Pressed(EKeys::Down))-int32(Pressed(EKeys::Up));
-        SelectedCampaign=1+(SelectedCampaign-1+Step+Harbor::Missions)%Harbor::Missions;
-        if (Pressed(EKeys::Enter)) { StartCampaign(SelectedCampaign); Present(); }
-        return;
-    }
-    if (bMenu && (bControlsPage || bCalibrate) && Pressed(EKeys::Escape))
-    {
-        bControlsPage=bCalibrate=false;
-        return;
-    }
+    if (MenuStep(DeltaSeconds) || bPausedSim || (bMenu && bAbout)) { Present(); return; }
     if (bMenu && !bControlsPage && !bCalibrate)
     {
         if (Pressed(EKeys::O)) { bAbout=true; return; }
-        if (Pressed(EKeys::A)) { bCampaignMenu=true; return; }
+        if (Pressed(EKeys::A)) { OpenMenu(MenuCampaign); return; }
         if (Pressed(EKeys::Tab)) SelectProfile(ProfileIndex%3+1);
         if (Pressed(EKeys::L) || Pressed(EKeys::U))
         {
@@ -442,7 +391,6 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             StartCampaign(Pressed(EKeys::P) ? Harbor::Postcard : Harbor::NightReturn);
             Present(); return;
         }
-        if (Pressed(EKeys::Escape)) { FPlatformMisc::RequestExit(false); return; }
     }
     if (!bMenu && !bDemo && Sim.phase<Harbor::Berth)
     {
@@ -458,6 +406,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
         bAutoQuality=!bWasAuto && QualityLevel==3;
         QualityLevel=bWasAuto ? 0 : (QualityLevel+1)%4;
         ApplyQuality();
+        ApplyVideo();
         SaveSettings();
     }
     if (bMenu)
@@ -493,23 +442,19 @@ void AHarborController::PlayerTick(float DeltaSeconds)
     }
     if (Mission) StartMission(Mission,Mission==6 ? LaunchPreset : 0);
     else if (Preset) StartAttempt(false,Preset);
-    else if (Pressed(EKeys::M))
+    else if (Pressed(EKeys::M) || (!bMenu && Sim.phase>=Harbor::Berth && (Pressed(EKeys::Escape) || Pressed(EKeys::Gamepad_FaceButton_Right))))
     {
-        if (!bMenu && !bDemo && Sim.phase<Harbor::Berth) SaveVoyage(true);
-        bMenu=true; bPausedSim=false; bControlsPage=bCalibrate=false; Sim=Harbor::State{};
-        CampaignId=0;
+        LeaveToMenu();
     }
     else if (Pressed(EKeys::T)) StartAttempt(true);
     else if (!bMenu && (Pressed(EKeys::R) || (bPausedSim && Pressed(EKeys::Gamepad_FaceButton_Top)) ||
              (Sim.phase>=Harbor::Berth && Pressed(EKeys::Gamepad_FaceButton_Bottom)) || (Pressed(EKeys::Enter) && Sim.phase>=Harbor::Berth)))
     {
-        if (CampaignId) StartCampaign(CampaignId);
-        else if (LaunchMission) StartMission(LaunchMission,LaunchPreset);
-        else StartAttempt(false,Sim.voyage);
+        RestartAttempt();
     }
-    else if (bMenu && (Pressed(EKeys::R) || Pressed(EKeys::Enter))) StartAttempt(false,0);
+    else if (bMenu && Pressed(EKeys::R)) StartAttempt(false,0);
     else if (bMenu && Pressed(EKeys::N)) bWind=!bWind;
-    else if (!bMenu && Sim.phase<Harbor::Berth && (Pressed(EKeys::P) || Pressed(EKeys::Gamepad_Special_Right) ||
+    else if (!bMenu && Sim.phase<Harbor::Berth && (Pressed(EKeys::P) || Pressed(EKeys::Escape) || Pressed(EKeys::Gamepad_Special_Right) ||
              (bPausedSim && Pressed(EKeys::Gamepad_FaceButton_Right)))) bPausedSim=!bPausedSim;
     if (!bMenu && Pressed(EKeys::Nine)) bClean=!bClean;
     if (!bMenu && !bPausedSim && Sim.phase==Harbor::Sailing) HandleWeatherKeys();
@@ -557,7 +502,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             if (Pressed(EKeys::Two)) Harbor::radioCall(Campaign,Sim,2);
             if (Pressed(EKeys::Three)) Harbor::radioCall(Campaign,Sim,3);
         }
-        if (Pressed(EKeys::Seven)) { bDeckWalk=!bDeckWalk; DeckX=-12; DeckY=0; DeckYaw=0; bGunner=false; bOperator=false; bChart=false; Magnification=1; }
+        if (Pressed(EKeys::Seven)) { bDeckWalk=!bDeckWalk; DeckX=-15.4; DeckY=0; DeckYaw=0; bGunner=false; bOperator=false; bChart=false; Magnification=1; }
         if (bDeckWalk && Pressed(EKeys::Y)) DeckYaw=0;
         if (!Sim.coastalMode && Pressed(EKeys::Eight)) { bOperator=!bOperator; bGunner=false; bChart=false; LookDegrees=0; }
         if (!Sim.coastalMode && Pressed(EKeys::G))
@@ -630,23 +575,18 @@ void AHarborController::Present()
         FRotator(Sim.pitch/Harbor::Rad,Sim.yaw/Harbor::Rad,Sim.roll/Harbor::Rad));
     Stage->SetActorHiddenInGame(Sim.voyage!=0);
     if (Terrain) Terrain->SetActorHiddenInGame(Sim.voyage==0);
-    Mount->SetRelativeRotation(FRotator(0,Sim.aim/Harbor::Rad,0));
-    if (Sim.voyage) { PresentVoyage(); CoastalAudio(); return; }
+    if (Mount) Mount->SetRelativeRotation(FRotator(0,Sim.aim/Harbor::Rad,0));
+    PresentShip();
+    if (Sim.voyage)
+    {
+        PresentVoyage();
+        auto* Lens=Camera207->GetCameraComponent();
+        if (FieldAdd && Magnification==1 && !bGunner) Lens->SetFieldOfView(Lens->FieldOfView+FieldAdd);
+        UpdateBaltic();
+        CoastalAudio();
+        return;
+    }
     CoastalAudio();
-    if (Suns.Num()>=2)
-    {
-        Suns[0]->SetWorldRotation(FRotator(-46,133,0));
-        Suns[0]->SetIntensity(4.3f);
-        Suns[0]->SetLightColor(FLinearColor(1.f,.906f,.778f));
-        Suns[1]->SetIntensity(1.85f);
-        Suns[1]->SetLightColor(FLinearColor(.62f,.80f,1.f));
-    }
-    if (FogLayer)
-    {
-        FogLayer->SetFogDensity(.003f);
-        FogLayer->SetStartDistance(9000.f);
-        FogLayer->SetFogInscatteringColor(FLinearColor(.45f,.6f,.75f));
-    }
     Camera207->GetCameraComponent()->SetFieldOfView(67.f);
     for (int32 I=0; I<2; ++I)
     {
@@ -663,8 +603,10 @@ void AHarborController::Present()
     FVector Eye, Aim;
     if (bMenu)
     {
-        Eye=Origin+FVector(27,-37,18);
-        Aim=Origin+FVector(0,0,4);
+        Camera207->GetCameraComponent()->SetFieldOfView(56.f);
+        const double Phase=GetWorld()->GetTimeSeconds()*.067;
+        Eye=Origin+FVector(34+2*FMath::Sin(Phase),-49,6.65+.56*FMath::Cos(Phase));
+        Aim=Origin+FVector(8.7,5.1,4.25);
     }
     else if (ViewIndex==0)
     {
@@ -682,4 +624,5 @@ void AHarborController::Present()
         Aim=Origin+Heading.RotateVector(FVector(24,6.6,1.4));
     }
     Camera207->SetActorLocationAndRotation(Cm(Eye),(Aim-Eye).Rotation());
+    UpdateBaltic();
 }

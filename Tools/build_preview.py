@@ -39,7 +39,7 @@ def source_as_js():
     return source
 
 def build():
-    credits=configparser.ConfigParser(interpolation=None)
+    credits=configparser.ConfigParser(interpolation=None,strict=False)
     credits.read(ROOT/'Config/DefaultGame.ini',encoding='utf-8-sig')
     meta=dict(credits['MY207.Credits'])
     meta['version']=credits['/Script/EngineSettings.GeneralProjectSettings']['ProjectVersion']

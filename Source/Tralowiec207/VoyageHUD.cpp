@@ -5,7 +5,7 @@
 
 void AHarborHUD::DrawVoyage(const AHarborController& PC)
 {
-    if (PC.InBridge() && !PC.bClean) DrawBridge(PC);
+
     const Harbor::State& S=PC.Sim;
     const auto& Map=PC.Region;
     const float K=FMath::Min(Canvas->SizeX/1280.f,Canvas->SizeY/720.f);
@@ -22,22 +22,9 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
     };
     auto Say=[&](const FString& Str,float X,float Y,FLinearColor Color,float Size=1.1f)
     {
-        DrawText(Str,Color,L+K*X,T+K*Y,GEngine->GetMediumFont(),Size*K,false);
+        Caption(Str,X,Y,13.1f*Size,Color,Size>1.25f);
     };
-    // Rain streaks are part of the scene, so they stay in the clean view.
-    const int32 Rain=FMath::RoundToInt(180*Harbor::rainOf(S)*(PC.QualityLevel+1)/3.f);
-    if ((!PC.bChart || PC.bPhoto) && Rain>0)
-    {
-        const double Slant=FMath::Clamp(FMath::Sin(S.windFrom-S.yaw)*.6,-.6,.6);
-        for (int32 I=0;I<Rain;++I)
-        {
-            const double X=FMath::Fmod(I*97.31+S.time*41*(1+I%3),1360.0)-40;
-            const bool bSnow=Harbor::snowing(S);
-            const double Y=FMath::Fmod(I*53.7+S.time*(bSnow?25+8*(I%5):620+97*(I%5)),760.0)-20;
-            if (bSnow) { Box(X,Y,2,2,Snow); continue; }
-            Line(X,Y,X+Slant*18,Y+18,FLinearColor(.79f,.87f,.9f,.33f),1);
-        }
-    }
+
     if (Harbor::seasonOf(S)==2 && (!PC.bChart || PC.bPhoto) &&
         S.x<-510 && S.x>-2500 && S.y<0 && S.y>-3200)
     {
@@ -53,6 +40,11 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
     {
         Say(TEXT("© OpenStreetMap contributors  •  ODbL 1.0"),1010,700,Snow,.8f);
         return;
+    }
+    if (!PC.bChart && !PC.bPausedSim && S.phase<Harbor::Berth && !PC.bInstruments && !PC.bGunner)
+    {
+        if (PC.InBridge()) { DrawBridge(PC); return; }
+        if (!PC.bOperator && !PC.bDeckWalk) { DrawNavigation(PC); return; }
     }
     const bool bBridge=PC.ViewIndex==2 && !PC.bGunner && !PC.bOperator && !PC.bDeckWalk;
     if (bBridge && !PC.bChart)
@@ -109,7 +101,7 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
         if (bGive || W.contacts>0)
             Say(FString::Printf(TEXT("%s%s"),bGive ? TEXT("Jednostka cywilna ustępuje drogi") : TEXT(""),
                 W.contacts>0 ? *FString::Printf(TEXT("   KONTAKT z jednostką cywilną: %.0f"),W.contacts) : TEXT("")),25,S.mission ? 244 : 192,Gold,.9f);
-        if (PC.bDeckWalk) Say(TEXT("SPACER PO POKŁADZIE  •  W/S krok  •  A/D obrót  •  Y na wprost  •  7 koniec"),400,560,Snow,.95f);
+        if (PC.bDeckWalk) Say(TEXT("SPACER PO POKŁADZIE  •  W/S krok  •  A/D obrót  •  Y na wprost  •  7 koniec"),400,516,Snow,.95f);
     }
     if (S.coastalMode) Say(PC.CampaignHint(),25,144,Gold,1.05f);
     else Say(FString::Printf(TEXT("TRAŁ  %s%s"),Gear[FMath::Clamp(S.gear,0,4)],S.gear!=Harbor::GearStowed ?

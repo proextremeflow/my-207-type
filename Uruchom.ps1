@@ -9,16 +9,17 @@ if (-not $UE) {
         $Reg = Get-ItemProperty -Path "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$Version" -ErrorAction SilentlyContinue
         $UE = $Reg.InstalledDirectory
     }
+    if (-not $UE -and (Test-Path 'E:\UE_5.8\Engine\Build\BatchFiles\Build.bat')) { $UE = 'E:\UE_5.8' }
     if (-not $UE) { $UE = Join-Path $env:ProgramFiles "Epic Games\UE_$Version" }
 }
 $Build = Join-Path $UE 'Engine\Build\BatchFiles\Build.bat'
 $Exe = Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor.exe'
 if (!(Test-Path $Build) -or !(Test-Path $Exe)) { throw "Nie znaleziono UE $Version. Podaj -UE 'D:\Epic\UE_$Version'." }
 if (!(Test-Path (Join-Path $PSScriptRoot 'Content\Data\Gardno.ship'))) { throw 'Brak pliku Gardno.ship' }
-& $Build Tralowiec207Editor Win64 Development "-Project=$Project" -WaitMutex -NoHotReloadFromIDE
+& $Build Tralowiec207Editor Win64 Development "-Project=$Project" -WaitMutex -NoHotReloadFromIDE -MaxParallelActions=4 -NoXGE -NoUBA
 if ($LASTEXITCODE -ne 0) { throw "Build.bat returned $LASTEXITCODE" }
 if (!$BuildOnly) {
-    $Launch = @("`"$Project`"", '-log')
+    $Launch = @("`"$Project`"", '-log', '-NoXGEController', '-NoRemoteShaderCompile')
     if (!$Editor) { $Launch += @('-game', '-windowed', '-ResX=1600', '-ResY=900') }
     Start-Process -FilePath $Exe -ArgumentList $Launch -WorkingDirectory $PSScriptRoot
 }
