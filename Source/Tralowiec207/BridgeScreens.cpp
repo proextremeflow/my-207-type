@@ -168,7 +168,8 @@ void AHarborController::PaintScreens()
                 int32 Row=0;
                 P.Box(600,66,402,430,Card);
                 P.Text(TEXT("JEDNOSTKI"),618,76,20,Dim,true);
-                const TCHAR* Names[]={TEXT("Prom pasażerski"),TEXT("Prom miejski"),TEXT("Jacht"),TEXT("Kuter"),TEXT("Wycieczkowy"),TEXT("Jacht")};
+                const TCHAR* Names[]={TEXT("Prom morski"),TEXT("Bielik II"),TEXT("Jacht"),TEXT("Kuter"),TEXT("Wycieczkowy"),
+                    TEXT("Jacht"),TEXT("Kontenerowiec"),TEXT("Masowiec"),TEXT("Bielik III"),TEXT("Pilotówka")};
                 for (int32 I=0;I<Harbor::MaxCivil;++I)
                 {
                     const double DX=WorldState.cx[I]-S.x,DY=WorldState.cy[I]-S.y,D=Harbor::norm2d(DX,DY);

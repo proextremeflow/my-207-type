@@ -2,9 +2,9 @@
 
 ## Co pływa po akwenie
 
-Dotychczasowe sześć jednostek obejmuje prom pasażerski, umowny prom miejski, dwa jachty, kuter i statek wycieczkowy. Mają własne uproszczone trasy w świecie gry. `civilSails` wyznacza aktywność. Widoczność, pora i odległość od gracza wpływają na ruch i sygnały. Zimą ruch rekreacyjny zostaje w porcie. Duże jednostki mogą płynąć dłużej przy gorszej pogodzie. Zachowanie jest umowne i nie stanowi instrukcji nawigacyjnej.
+Dziesięć jednostek obejmuje prom morski, dwa promy Bielik, dwa jachty, kuter, statek wycieczkowy, kontenerowiec i masowiec płynące w stronę Szczecina oraz pilotówkę. Nazwy statków są fikcyjne, poza promem Bielik. Mają własne uproszczone trasy w świecie gry. `civilSails` wyznacza aktywność. Widoczność, pora i odległość od gracza wpływają na ruch i sygnały. Zimą ruch rekreacyjny zostaje w porcie. Duże jednostki mogą płynąć dłużej przy gorszej pogodzie. Zachowanie jest umowne i nie stanowi instrukcji nawigacyjnej.
 
-Prom miejski z poprzedniej wersji pozostaje w grze. Osobny projekt [Bielik](BIELIK.md) obejmuje późniejszą warstwę modelu, pasażerów i misji. Unikamy podwójnego ruchu na tej samej trasie.
+Przeprawę Uznam–Warszów z wjazdem samochodów i wejściem pieszych opisuje [Bielik](BIELIK.md). W teście świata trwającym 40 minut oba promy dobiły po osiem razy, najmniejszy odstęp między nimi wyniósł 22,8 m, a duże statki mijały je w odległości co najmniej 78 m.
 
 ## Powrót do Świnoujścia
 

@@ -137,7 +137,7 @@ W rejsie żółta linia na mapie i radarze to wskazówka do gry. Kontakt z ląde
 | Q / Z oraz E / C | Więcej i mniej osobno na lewej oraz prawej maszynie |
 | X | Obie nastawy na zero. Okręt zachowuje rozpęd |
 | V | Widok z rufy i ze sterówki. Przy aktywnej mapie lub celowniku powrót do kamery |
-| U / O / Y | Rozglądanie się w lewo, w prawo i powrót na wprost. W HTML także przeciągnięcie palcem lub myszą |
+| U / O / Y | Rozglądanie się w lewo, w prawo i powrót na wprost. W HTML także przeciągnięcie palcem lub myszą. W UE ruch myszy obraca widok, kółko zmienia odległość kamery, a środkowy przycisk wraca na wprost |
 | F | Lornetka ×1, ×2 lub ×4 podczas rejsu |
 | Tab / B | Mapa akwenu i przełączanie zasięgu radaru. Mapa nie wstrzymuje gry |
 | K / I | Zmiana symulowanego kanału UKF i wywołanie. Odpowiedzi są tekstowe |

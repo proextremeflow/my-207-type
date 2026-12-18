@@ -12,6 +12,9 @@ The keyboard layout of 0.2 is unchanged. The new keys use positions that were fr
 | A / D, ← / → | Helm; in the gun view ← / → train the mount | 0.2 |
 | V | Stern / bridge view; returns from chart, gun and operator view | 0.2 |
 | U / O / Y | Look left / right / ahead | 0.2 |
+| **Mouse** | UE: look around the ship or from the bridge; in the gun view, aim. Speed and inverted pitch are in the settings | 0.5 |
+| **Mouse wheel** | UE: camera distance; with binoculars, zoom | 0.5 |
+| **Middle mouse button** | UE: look ahead | 0.5 |
 | F | Binoculars ×1, ×2, ×4 | 0.2 |
 | Tab / B | Chart / radar range | 0.2 |
 | H | Time ×1, ×5, ×20 (not in the gun view) | 0.2 |

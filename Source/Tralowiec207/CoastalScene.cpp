@@ -31,20 +31,9 @@ void AHarborController::BuildCoastalScene()
         Group->RegisterComponent();
         return Group;
     };
-    BeachPeople=Batch(FColor(164,76,51),1500);
-    for (FColor Tint : {FColor(248,102,52),FColor(29,162,183),FColor(255,199,62),FColor(239,231,211)})
-        BeachProps.Add(Batch(Tint,1800));
-    ShoreLamps=Batch(FColor(252,189,106),4800);
-    ShoreLamps->SetMaterial(0,Paint(FColor(255,172,78),6));
-    for (int32 I=0;I<52;++I)
-    {
-        ShoreLamps->AddInstance(SceneryPose(-981,-900-I*23,6,.63,.63,.45),true);
-        ShoreLamps->AddInstance(SceneryPose(-2380-I*5,-1060-I*10,6,.63,.63,.45),true);
-    }
-    ShoreLamps->AddInstance(SceneryPose(-1060,-246,24,.91,.91,.74),true);
     // A small fixed pool, also on low settings. No scene capture or new lights.
     Glints=Batch(FColor(254,182,89),1100);
-    Glints->SetMaterial(0,ShoreLamps->GetMaterial(0));
+    Glints->SetMaterial(0,Paint(FColor(255,172,78),6));
     for (int32 I=0;I<2*GlintsPerLamp;++I)
         Glints->AddInstance(SceneryPose(0,0,-10,.01,.01,.01),true);
     ShoreFrost=Batch(FColor(192,219,237),1800);
@@ -71,11 +60,16 @@ void AHarborController::UpdateCoastalScene()
             if (Season==3) Tint=bGreen ? FColor(117+Base.R/2,128+Base.G/2,153+Base.B/2) : FColor(227,234,240);
             SeasonalMeshes[I]->SetMaterial(SeasonalSlots[I],Paint(Tint,bGreen?5:0));
         }
+        if (CityMat)
+        {
+            const FLinearColor Turf[]={{.92f,1.12f,.85f},{1,1,1},{1.35f,1.f,.62f},{1,1,1}};
+            CityMat->SetVectorParameterValue(TEXT("Turf"),Turf[FMath::Clamp(int32(Season),0,3)]);
+            CityMat->SetScalarParameterValue(TEXT("Snow"),Season==3 ? 1.f : 0.f);
+        }
         PresentTrees(Season);
         PaintedSeason=Season;
         PeopleCount=-1;
     }
-    ShoreLamps->SetVisibility(Harbor::isNight(Sim) || Sim.fog>.55);
     ShoreFrost->SetVisibility(Harbor::shoreIce(Sim));
     const bool bGlimmer=Harbor::isNight(Sim) && Sim.fog<.8 &&
         Harbor::norm2d(Sim.x+1000,Sim.y)<3700;
@@ -89,8 +83,8 @@ void AHarborController::UpdateCoastalScene()
             const bool bMill=I<GlintsPerLamp;
             const int32 J=I%GlintsPerLamp;
             const bool bLit=bMill ? FMath::Fmod(Sim.time,10.)<8.5 : FMath::Fmod(Sim.time,5.)<4.;
-            const double DX=(bMill ? -413. : -1547.)-View.X;
-            const double DY=(bMill ? -176. : 260.)-View.Y;
+            const double DX=(bMill ? -422. : -1547.)-View.X;
+            const double DY=(bMill ? -170. : 260.)-View.Y;
             const double Distance=FMath::Max(1.,Harbor::norm2d(DX,DY));
             const double Phase=Sim.time*2.7+I*3.1;
             const double Range=18.+J*5.2+1.6*FMath::Sin(Phase);
@@ -106,34 +100,6 @@ void AHarborController::UpdateCoastalScene()
                 Pose.SetRotation(FRotator(0,FMath::Atan2(DY,DX)/Harbor::Rad,0).Quaternion());
             }
             Glints->UpdateInstanceTransform(I,Pose,true,I==2*GlintsPerLamp-1,true);
-        }
-    }
-    const bool bClose=Harbor::norm2d(Sim.x+820,Sim.y+1600)<2400;
-    const int32 Count=bClose ? Harbor::beachCount(Sim,QualityLevel) : 0;
-    if (Count!=PeopleCount)
-    {
-        BeachPeople->ClearInstances();
-        for (auto& Group:BeachProps) Group->ClearInstances();
-        for (int32 I=0;I<Count;++I)
-        {
-            const double X=-881+(I*37)%28,Y=-935-(I*79)%1080;
-            BeachPeople->AddInstance(SceneryPose(X+1,Y,2.95,.5,.5,1.7),true);
-            if (Season!=1 || I%2) continue;
-            BeachProps[3]->AddInstance(SceneryPose(X,Y,3.1,.12,.12,2),true);
-            BeachProps[(I/2)%4]->AddInstance(SceneryPose(X,Y,4.14,2.8,2.8,.25),true);
-            BeachProps[(I/2+1)%4]->AddInstance(SceneryPose(X-3,Y,2.75,.15,4,1.3),true);
-            BeachProps[3]->AddInstance(SceneryPose(X+1,Y-2,2.35,1.8,.42,.06),true);
-        }
-        PeopleCount=Count;
-        BeachUpdate=-1;
-    }
-    if (Count && Sim.time>=BeachUpdate)
-    {
-        BeachUpdate=Sim.time+.125;
-        for (int32 I=0;I<Count;++I)
-        {
-            const double X=-880+(I*37)%28,Y=-935-(I*79)%1080-7*FMath::Sin(.15*Sim.time+I);
-            BeachPeople->UpdateInstanceTransform(I,SceneryPose(X,Y,2.95,.5,.5,1.7),true,I==Count-1,true);
         }
     }
     for (int32 I=0;I<Harbor::Drops;++I)

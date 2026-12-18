@@ -52,6 +52,7 @@ void AHarborHUD::DrawHUD()
             Label(TEXT("Alternatywna panorama miasta. Mapa służy wyłącznie do gry."),85,414,1.13f,Gold);
             Label(TEXT("© OpenStreetMap contributors · ODbL 1.0 · OpenFreeMap © OpenMapTiles"),85,472,1.06f,Paper);
             Label(TEXT("Inspiracje turystyczne · Visit Świnoujście    /    Źródła i licencje · SOURCES.md"),85,506,1.06f,Paper);
+            Label(TEXT("Muzyka · „Sailing Away” Shane Ivers, silvermansound.com, CC BY 4.0 (skrócona)"),85,574,1.06f,Paper);
             Label(TEXT("Podziękowania dla twórców otwartych map i osób testujących grę."),85,540,1.06f,Paper);
             Label(TEXT("Enter  /  Esc     Wróć"),85,615,1.2f,Mint);
             return;
@@ -135,7 +136,7 @@ void AHarborHUD::DrawPanels(const AHarborController& PC)
         const TCHAR* Left[]={
             TEXT("W / S        Obie maszyny o stopień"),TEXT("Q / Z        Lewa maszyna"),TEXT("E / C        Prawa maszyna"),
             TEXT("X            Stop maszyn"),TEXT("A / D, ← →   Ster"),TEXT("V            Widok rufa / sterówka"),
-            TEXT("U / O / Y    Rozglądanie, na wprost"),TEXT("F            Lornetka"),TEXT("8            Kamera operatora trału"),
+            TEXT("Mysz         Widok; kółko odległość, lornetka"),TEXT("U / O / Y    Rozglądanie, na wprost (też ŚPM)"),TEXT("F            Lornetka"),TEXT("8            Kamera operatora trału"),
             TEXT("9            Czysty obraz"),TEXT("Tab / B      Mapa / radar"),TEXT("H            Tempo"),
             TEXT("K / I        UKF"),TEXT("N            Trał: wystaw / podnieś"),TEXT("G            Działko 2 × 23 mm"),
             TEXT("J / L        Obrót działka"),TEXT("Spacja / LPM Ogień"),TEXT("- / =        Pogoda słabiej / silniej"),
@@ -146,7 +147,7 @@ void AHarborHUD::DrawPanels(const AHarborController& PC)
             TEXT("LT + krzyżak ← →  Pogoda"),TEXT("RT + krzyżak ← →  Wiatr"),TEXT("A                 Ogień / cumy"),
             TEXT("B                 Stop, w pauzie wznów"),TEXT("X                 Trał"),TEXT("Y                 Działko, w pauzie restart"),
             TEXT("L3 / R3           Lornetka / na wprost"),TEXT("View / Menu       Mapa / pauza")};
-        for (int32 I=0;I<int32(UE_ARRAY_COUNT(Left));++I) Say(Left[I],52,84+28*I,Paper,1.02f);
+        for (int32 I=0;I<int32(UE_ARRAY_COUNT(Left));++I) Say(Left[I],52,84+27*I,Paper,1.02f);
         for (int32 I=0;I<int32(UE_ARRAY_COUNT(Right));++I) Say(Right[I],680,84+28*I,I ? Paper : Gold,1.02f);
         Say(TEXT("Pocztówka i nocny rejs"),680,458,Gold,1.1f);
         Say(TEXT("Ins  Pora roku    PgUp/Dn  Czas    End  Mgła"),680,490,Paper);

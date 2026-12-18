@@ -40,6 +40,7 @@ bool AHarborController::BuildRegion()
     Base->RegisterComponent();
     // Batch small facades by 1.6 km cells. Bounds cull entire cells in one go.
     TMap<FIntPoint,UProceduralMeshComponent*> Detail;
+    bCityReady=LoadCity();
     for (uint32 G=0;G<Groups;++G)
     {
         if (Read.TotalSize()-Read.Tell()<12) return false;
@@ -64,17 +65,26 @@ bool AHarborController::BuildRegion()
         struct FBatch
         {
             TArray<FVector> P,N;
+            TArray<FVector2D> At,Kind;
+            TArray<FColor> Tone;
             TArray<int32> I;
         };
         TMap<FIntPoint,FBatch> Cells;
         // The map marks every pine with a four-sided pyramid. Its apex gives the place and the height.
         const uint32 Mark=RGBA[0]<<16|RGBA[1]<<8|RGBA[2];
+        // Inside the modelled town only the bare ground, the sand and the forest floor of the map remain.
+        const bool bGround=Mark==0x91a671 || Mark==0x858579 || Mark==0xeed49e || Mark==0x436d58;
+        // Bare ground wears the material of the town: grass, sand or paving, with the same seasons.
+        const bool bSoil=bCityReady && (bGround || Mark==0xe5cb91);
+        const FColor Soil=Mark==0x91a671 ? FColor(106,124,68) : Mark==0x436d58 ? FColor(92,112,64) : Mark==0x858579 ? FColor(154,152,142) : FColor(233,214,173);
+        const FVector2D Pattern(Mark==0x91a671 || Mark==0x436d58 ? 15 : Mark==0x858579 ? 7 : 16,0);
         const bool bPines=RGBA[3] && (Mark==0x406454 || Mark==0x547857 || Mark==0x365c4e || Mark==0x648858);
         for (uint32 J=0;J<Indices;J+=3)
         {
             uint16 A=0,B=0,C=0;
             Read << A << B << C;
             if (A>=Points || B>=Points || C>=Points) return false;
+            if (!bGround && InsideCity((Source[A].X+Source[B].X+Source[C].X)/300,(Source[A].Y+Source[B].Y+Source[C].Y)/300)) continue;
             if (bPines)
             {
                 if (J%12) continue;
@@ -92,6 +102,10 @@ bool AHarborController::BuildRegion()
             {
                 D.I.Add(D.P.Add(Source[Idx]));
                 D.N.Add(Normal);
+                if (!bSoil) continue;
+                D.At.Add(FVector2D(Source[Idx].X,Source[Idx].Y)*.01);
+                D.Kind.Add(Pattern);
+                D.Tone.Add(Soil);
             }
         }
         for (const auto& Pair : Cells)
@@ -113,7 +127,8 @@ bool AHarborController::BuildRegion()
             }
             const FBatch& D=Pair.Value;
             const int32 Slot=Geometry->GetNumSections();
-            Geometry->CreateMeshSection(Slot,D.P,D.I,D.N,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
+            Geometry->CreateMeshSection(Slot,D.P,D.I,D.N,D.At,D.Kind,TArray<FVector2D>(),TArray<FVector2D>(),D.Tone,TArray<FProcMeshTangent>(),false);
+            if (bSoil) { Geometry->SetMaterial(Slot,CityMat); continue; }
             const FColor Color(RGBA[0],RGBA[1],RGBA[2]);
             const bool bFacade=Color==FColor(241,223,191) || Color==FColor(219,217,205) ||
                 Color==FColor(215,195,173) || Color==FColor(198,208,213) || Color==FColor(245,240,226);
@@ -135,7 +150,7 @@ bool AHarborController::BuildRegion()
         Floats.Add(Block({X-.55,Y,3.8},{.2,3,3},FColor::White,Terrain.Get()));
     }
     BuildWeather();
-    BuildWorld();
+    BuildCity();
     BuildCoastalScene();
     Tracer=Block({0,0,0},{1,.14,.14},FColor(255,218,85),Terrain.Get());
     Splash=Block({0,0,0},{1,1,1},FColor(223,243,255),Terrain.Get());
@@ -167,8 +182,8 @@ void AHarborController::BuildWeather()
         Light->SetIntensity(0.f);
         return Light;
     };
-    Lighthouse=Beacon(FVector(-1547,260,66.5),900);
-    MillBeacon=Beacon(FVector(-413,-176,11.5),250);
+    Lighthouse=Beacon(FVector(-1547,260,63.2),900);
+    MillBeacon=Beacon(FVector(-422,-170,13.4),250);
     for (int32 I=0;I<Harbor::MaxTargets;++I)
     {
         TrainingTargets.Add(Block({0,0,0},{1.5,1.5,1.3},FColor(255,115,20),Terrain.Get()));
@@ -254,8 +269,8 @@ void AHarborController::PresentVoyage()
     const bool bRoom=InBridge();
     const bool bBridge=(ViewIndex==2 || bRoom) && !bOperator;
     const bool bAboard=bGunner || bBridge || bOperator;
-    const double Rel=bGunner ? Sim.aim/Harbor::Rad : (bOperator ? 180. : 0.)+LookDegrees+LookPad;
-    const FRotator RotationView(0,RotationHull.Yaw+LookDegrees+LookPad,0);
+    const double Rel=bGunner ? Sim.aim/Harbor::Rad : (bOperator ? 180. : 0.)+ViewTurn();
+    const FRotator RotationView(0,RotationHull.Yaw+ViewTurn(),0);
     const bool bWalk=bDeckWalk && !bGunner && !bChart;
     const FVector Eye=bWalk ? Deck+Body.RotateVector(FVector(DeckX,DeckY,3.54+.00195*FMath::Square(FMath::Max(0.,DeckX+7)))) :
         bGunner ? Deck+Body.RotateVector(FVector(11.52,0,5.3)) :
@@ -270,27 +285,25 @@ void AHarborController::PresentVoyage()
     const double Tilt=K*(Sim.pitch*C-Sim.roll*S)/Harbor::Rad, Bank=K*(Sim.roll*C+Sim.pitch*S)/Harbor::Rad;
     // Engine load and sea state are felt as a slight vibration in the bridge room.
     const double Shake=bRoom ? .01*CameraMotion*(.07*(FMath::Abs(Sim.port)+FMath::Abs(Sim.stbd))*FMath::Sin(Sim.time*41)+.035*Sim.sea*FMath::Sin(Sim.time*7.3)) : 0.;
-    const FRotator Sight((bWalk ? -3. : bGunner ? -.8 : bOperator ? -11.5 : bRoom ? -8./Magnification : (bBridge ? -4. : -10.)/Magnification)+Tilt+Shake,
+    const FRotator Sight((bWalk ? -3. : bGunner ? -.8 : bOperator ? -11.5 : bRoom ? -8./Magnification : (bBridge ? -4. : -10.)/Magnification)+(bGunner ? 0. : LookPitch)+Tilt+Shake,
                           RotationHull.Yaw+RelView,Bank);
     const double HalfFOV=(bRoom ? 45. : bBridge ? 39. : 32.5)*Harbor::Rad;
     const double FOV=2.0*FMath::Atan(FMath::Tan(HalfFOV)/Magnification)/Harbor::Rad;
     Camera207->GetCameraComponent()->SetFieldOfView(bGunner ? 49.f : float(FOV));
     Camera207->SetActorLocationAndRotation(Eye*100,Sight);
-    if (!bAboard && !bWalk && !bChart)
-    {
-        const double Az=RotationView.Yaw+OrbitYaw;
-        const double Mix=FMath::Abs(FMath::Sin(OrbitYaw*Harbor::Rad));
-        const FVector Chase=Origin+FVector(0,0,13.+.38*Sim.heave-5.*Mix)+
-            FRotator(0,Az,0).RotateVector(FVector(-57.-6.*Mix,-5.1+5.*Mix,0));
-        Camera207->SetActorLocationAndRotation(Chase*100,FRotator((-9.4+5.9*Mix)/Magnification+Tilt*.48,Az,Bank*.46));
-        Camera207->GetCameraComponent()->SetFieldOfView(float(2.*FMath::Atan(.49/Magnification)/Harbor::Rad));
-    }
+    if (!bAboard && !bWalk && !bChart) ChaseView(Origin,RotationView.Yaw,Tilt,Bank);
     for (int32 I=0;I<Floats.Num();++I)
         Floats[I]->SetVisibility(!Sim.coastalMode && Harbor::afloat(Sim,I/3));
+    if (bMenu) MenuView();
+    if (CityShot>=0)
+    {
+        Camera207->SetActorLocationAndRotation(ReviewEye*100,(ReviewAt-ReviewEye).Rotation());
+        Camera207->GetCameraComponent()->SetFieldOfView(ReviewFov);
+    }
     PresentWeather();
     PresentGear();
-    PresentWorld();
     UpdateCoastalScene();
+    PresentCity();
     const double Age=Sim.time-Sim.shotTime;
     Tracer->SetVisibility(Age<.095);
     Splash->SetVisibility(Age<.44);

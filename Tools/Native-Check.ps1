@@ -153,7 +153,7 @@ if (-not $SkipShipping) {
         Copy-Item (Join-Path $Root "Docs\SOURCES.md") $game.FullName -Force
         $data = Join-Path $game.FullName "ODbL"
         New-Item -ItemType Directory -Force -Path $data | Out-Null
-        foreach ($item in "Content\Data\Swina.nav","Content\Data\Swina.map3","Tools\region.py","Tools\build_region.py","Tools\postcard.py","Docs\Swina.md") {
+        foreach ($item in "Content\Data\Swina.nav","Content\Data\Swina.map3","Content\Data\Swina.city","Art\City\swinoujscie.json","Tools\city_data.py","Tools\build_city.py","Tools\region.py","Tools\build_region.py","Tools\postcard.py","Docs\Swina.md") {
             Copy-Item -LiteralPath (Join-Path $Root $item) -Destination $data
         }
         $zip = Join-Path $Dist "MY207-$Version-Win64-Shipping.zip"

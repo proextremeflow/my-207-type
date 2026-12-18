@@ -1,92 +1,124 @@
 #include "HarborGame.h"
 #include "Camera/CameraActor.h"
 #include "Components/AudioComponent.h"
-#include "Sound/SoundWaveProcedural.h"
+#include "Sound/SoundWave.h"
 #include "Sound/SoundAttenuation.h"
 
-// Independent sample clock and noise seed. Never consume simulation random numbers.
+// Every sound is a finished recording or a seamless loop (Tools/make_audio.py). The game only starts them
+// and moves their volume, so a slow frame can not tear the sound. Simulation random numbers are never used.
+UAudioComponent* AHarborController::Voice(const TCHAR* Name,double Reach)
+{
+    auto* Sound=NewObject<UAudioComponent>(this);
+    Sound->bAutoActivate=false;
+    Sound->bAutoDestroy=false;
+    Sound->bIsUISound=true;                 // the pause screen fades the sound itself
+    Sound->bAllowSpatialization=Reach>0;
+    if (Reach>0)
+    {
+        Sound->bOverrideAttenuation=true;
+        Sound->AttenuationOverrides.bSpatialize=true;
+        Sound->AttenuationOverrides.bAttenuate=true;
+        Sound->AttenuationOverrides.DistanceAlgorithm=EAttenuationDistanceModel::NaturalSound;
+        Sound->AttenuationOverrides.AttenuationShapeExtents=FVector(Reach*6,0,0);
+        Sound->AttenuationOverrides.FalloffDistance=float(Reach*100);
+    }
+    Sound->SetSound(LoadObject<USoundWave>(nullptr,*FString::Printf(TEXT("/Game/Baltic/Sound/%s"),Name)));
+    Sound->RegisterComponentWithWorld(GetWorld());
+    return Sound;
+}
+
 void AHarborController::CoastalAudio()
 {
-    constexpr int32 Rate=22050;
-    if (bPerfRun && !Sim.voyage) return;
-    if (!Sim.voyage || bMenu || bPausedSim || Sim.phase!=Harbor::Sailing)
+    enum { Water, Wind, Surf, Engine, Port, Music, Loops };
+    if (Beds.IsEmpty())
     {
-        if (SeaSound && SeaSound->IsPlaying()) { SeaSound->Stop(); SeaWave->ResetAudio(); }
-        if (GullSound && GullSound->IsPlaying()) { GullSound->Stop(); GullWave->ResetAudio(); }
-        return;
+        for (const TCHAR* Name : {TEXT("S_Woda"),TEXT("S_Wiatr"),TEXT("S_Przyboj"),TEXT("S_Maszyny"),TEXT("S_Port"),TEXT("S_Muzyka")})
+            Beds.Add(Voice(Name,0));
+        BedLevel.Init(0,Loops);
+        for (int32 I=1;I<=9;++I) GullCalls.Add(LoadObject<USoundWave>(nullptr,*FString::Printf(TEXT("/Game/Baltic/Sound/S_Mewa%d"),I)));
+        for (int32 I=0;I<3;++I) Gulls.Add(Voice(TEXT("S_Mewa1"),320));
+        for (int32 I=0;I<2;++I) Horns.Add(Voice(TEXT("S_Syrena"),2600));
+        for (int32 I=0;I<Harbor::MaxCivil;++I) HornClock[I]=WorldState.chorn[I];
     }
-    if (!SeaWave)
+    const bool bRun=!bMenu && !bPausedSim && Sim.phase==Harbor::Sailing;
+    const FVector Ear=Camera207->GetActorLocation()*.01;
+    const bool bSea=Sim.voyage!=0;
+    const double Inside=InBridge() ? .30 : 1;
+    const double Load=.5*(FMath::Abs(Sim.port)+FMath::Abs(Sim.stbd));
+    double Goal[Loops]={};
+    if (bMenu)
     {
-        auto Make=[this](TObjectPtr<USoundWaveProcedural>& Wave,TObjectPtr<UAudioComponent>& Sound,bool bSpatial)
-        {
-            Wave=NewObject<USoundWaveProcedural>(this);
-            Wave->SetSampleRate(22050);
-            Wave->NumChannels=1;
-            Wave->Duration=INDEFINITELY_LOOPING_DURATION;
-            Sound=NewObject<UAudioComponent>(Terrain.Get());
-            Sound->bAutoActivate=false;
-            Sound->bAutoDestroy=false;
-            Sound->SetSound(Wave.Get());
-            Sound->bAllowSpatialization=bSpatial;
-            if (bSpatial)
-            {
-                Sound->bOverrideAttenuation=true;
-                Sound->AttenuationOverrides.bSpatialize=true;
-                Sound->AttenuationOverrides.bAttenuate=true;
-                Sound->AttenuationOverrides.AttenuationShapeExtents=FVector(1000,0,0);
-                Sound->AttenuationOverrides.FalloffDistance=21000.f;
-            }
-            Sound->RegisterComponent();
-        };
-        Make(SeaWave,SeaSound,false);
-        Make(GullWave,GullSound,true);
+        Goal[Music]=.60;
+        Goal[Water]=.20;
+        Goal[Port]=.12;
     }
-    if (SeaWave->GetAvailableAudioByteCount()<Rate/3)
+    else if (bPausedSim) Goal[Music]=.28;
+    else if (bRun)
     {
-        TArray<int16> Samples;
-        Samples.SetNumUninitialized(Rate/5);
-        const double Engine=(FMath::Abs(Sim.port)+FMath::Abs(Sim.stbd))*.5;
-        const double Wind=.012+.004*Sim.sea+.016*Harbor::rainOf(Sim);
-        const double Port=Harbor::norm2d(Sim.x+1840,Sim.y+560)<2700 ? .012 : 0.;
-        for (int16& Sample:Samples)
+        const double Far=FVector::Dist(Ear,FVector(Sim.x,Sim.y,4));
+        const double Near=1/(1+FMath::Square(FMath::Max(0.,Far-25)/70));
+        Goal[Water]=(.22+.07*FMath::Abs(Sim.u)+(bSea ? .045*Sim.sea : 0))*Inside;
+        Goal[Wind]=FMath::Clamp(.05+(bSea ? .085*Sim.sea+.15*Harbor::rainOf(Sim) : .02),0.,.95)*Inside;
+        Goal[Engine]=(.16+.62*Load)*(InBridge() ? .55 : Near);
+        // The beach of Uznam and the working port, by the distance from the listener.
+        if (bSea)
         {
-            const double T=double(AudioSample++)/Rate;
-            AudioSeed=AudioSeed*1664525u+1013904223u;
-            const double Noise=double(AudioSeed)/2147483648.-1.;
-            const double Water=Noise*(Wind+.017*(1.+FMath::Sin(1.37*T))+.003*FMath::Abs(Sim.u));
-            const double Motors=Engine*(.085*FMath::Sin(358.*T)+.052*FMath::Sin(374.*T)+.026*FMath::Sin(713.*T));
-            Sample=int16(28000.*(Water+Motors+Port*FMath::Sin(523.*T)));
+            const double Shore=Harbor::norm2d(Ear.X+820,FMath::Max(0.,FMath::Max(Ear.Y+930,-2050-Ear.Y)));
+            Goal[Surf]=.75*(1-FMath::SmoothStep(90.,620.,Shore))*Inside;
+            Goal[Port]=.95*(1-FMath::SmoothStep(700.,2300.,Harbor::norm2d(Ear.X+2150,Ear.Y+420)))*Inside;
         }
-        SeaWave->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));
-        if (!SeaSound->IsPlaying()) SeaSound->Play();
+        else Goal[Port]=.5;
     }
-    if (GullSound->IsPlaying() && !GullWave->GetAvailableAudioByteCount()) GullSound->Stop();
+    const double Dt=FMath::Min(.1,GetWorld()->GetDeltaSeconds());
+    for (int32 I=0;I<Loops;++I)
+    {
+        double& Now=BedLevel[I];
+        Now=FMath::FInterpTo(Now,Goal[I],Dt,I==Music ? 1.1 : 2.6);
+        UAudioComponent* Bed=Beds[I];
+        if (Now>.004)
+        {
+            Bed->SetVolumeMultiplier(float(Now));
+            if (I==Engine) Bed->SetPitchMultiplier(float(.70+.42*Load));
+            if (!Bed->IsPlaying()) Bed->Play();
+        }
+        else if (Goal[I]==0 && Bed->IsPlaying()) Bed->Stop();
+    }
+    if (!bRun || !bSea) { NextGull=Sim.time+1; for (int32 I=0;I<Harbor::MaxCivil;++I) HornClock[I]=WorldState.chorn[I]; return; }
+
+    // Signals of other vessels. The world starts a 30 or 120 s clock with every one of them.
+    for (int32 I=0;I<Harbor::MaxCivil;++I)
+    {
+        const double Was=HornClock[I];
+        HornClock[I]=WorldState.chorn[I];
+        if (WorldState.chorn[I]<Was+5) continue;
+        UAudioComponent* Horn=Horns[I%Horns.Num()];
+        Horn->Stop();
+        Horn->SetWorldLocation(FVector(WorldState.cx[I],WorldState.cy[I],12)*100);
+        Horn->SetPitchMultiplier(Harbor::bigShip(I) || I==0 ? .80f : Harbor::cityFerry(I) ? 1.06f : 1.5f);
+        Horn->SetVolumeMultiplier(float((Harbor::CivilLength[I]>40 ? 1. : .55)*(InBridge() ? .6 : 1)));
+        Horn->Play();
+    }
     if (Sim.time<NextGull) return;
-    NextGull=Sim.time+Harbor::gullInterval(Sim)+FMath::Fmod(Sim.time*1.72,2.4);
+    NextGull=Sim.time+Harbor::gullInterval(Sim)*TimeFactor*(.6+.8*FMath::Frac(Sim.time*7.31));
     int32 Closest=-1;
-    double Dist=22000.;
+    double Dist=300;
     FVector Location=FVector::ZeroVector;
     const int32 Count=Harbor::visibleGulls(Sim,QualityLevel);
     for (int32 I=0;I<Count;++I)
     {
         if (WorldState.bmode[I]>=1) continue;
-        const FVector At=FVector(WorldState.bx[I],WorldState.by[I],WorldState.bz[I])*100;
-        const double D=FVector::Dist(At,Camera207->GetActorLocation());
-        if (D<Dist) { Dist=D; Location=At; Closest=I; }
+        const FVector At(WorldState.bx[I],WorldState.by[I],WorldState.bz[I]);
+        const double D=FVector::Dist(At,Ear)*(.7+.6*FMath::Frac(Sim.time*3.7+I*.37));
+        if (D<Dist) { Dist=D; Location=At*100; Closest=I; }
     }
     if (Closest<0) return;
-    GullSound->Stop();
-    GullWave->ResetAudio();
-    TArray<int16> Call;
-    Call.SetNumUninitialized(Rate*2/3);
-    for (int32 I=0;I<Call.Num();++I)
-    {
-        const double T=FMath::Fmod(double(I)/Rate,.333);
-        const double Phase=2*Harbor::Pi*((1550.+Closest*7)*T-1460*T*T);
-        const double Envelope=FMath::Sin(Harbor::Pi*FMath::Min(1.,T/.28));
-        Call[I]=int16(5700.*Envelope*(FMath::Sin(Phase)+.30*FMath::Sin(2.*Phase)));
-    }
-    GullWave->QueueAudio(reinterpret_cast<const uint8*>(Call.GetData()),Call.Num()*sizeof(int16));
-    GullSound->SetWorldLocation(Location);
-    GullSound->Play();
+    UAudioComponent* Gull=nullptr;
+    for (const auto& G : Gulls) if (!G->IsPlaying()) { Gull=G; break; }
+    if (!Gull) return;                      // never cut a cry short
+    const int32 Pick=int32(FMath::Frac(Sim.time*13.7+Closest*.19)*GullCalls.Num())%GullCalls.Num();
+    Gull->SetSound(GullCalls[Pick]);
+    Gull->SetPitchMultiplier(float(.93+.14*FMath::Frac(Sim.time*5.1)));
+    Gull->SetVolumeMultiplier(float(.55*Inside));
+    Gull->SetWorldLocation(Location);
+    Gull->Play();
 }

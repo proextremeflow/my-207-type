@@ -9,7 +9,7 @@
 #include "HarborGame.generated.h"
 
 class ACameraActor;
-class USoundWaveProcedural;
+class USoundWave;
 class UAudioComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -42,6 +42,29 @@ struct FHarborMenuRow
     FKey Key;
     bool bValue = false;
     static float Top(int32 Page,int32 Index);
+};
+
+// City.cpp: a street, a promenade or a ferry approach, in metres.
+struct FCityPath
+{
+    TArray<FVector2D> P;
+    TArray<double> S;
+    void Add(FVector2D At);
+    double Length() const;
+    FVector2D At(double D) const;
+    FVector2D Way(double D) const;
+};
+// A light with a character: Tint 0 red, 1 green, 2 white; lit for On seconds of every Period.
+struct FCitySpark { FVector At; int32 Tint; double Period, On, Shift; };
+// Moving cars or people: one instance each, sorted into the groups of their meshes.
+struct FCityFleet
+{
+    TArray<UInstancedStaticMeshComponent*> Groups;      // owned by the terrain actor
+    TArray<TArray<FTransform>> Poses;
+    TArray<TArray<float>> Paces;
+    TArray<FIntPoint> Slots;
+    void Put(int32 Slot,const FTransform& Pose,float Pace=-1);
+    void Show();
 };
 
 UCLASS()
@@ -109,6 +132,9 @@ public:
     int32 FieldAdd=0;           // degrees added to the voyage cameras
     int32 CameraMotion=100;     // percent of the hull motion passed to the camera
     int32 Volume=100;
+    int32 MouseRate=100;        // percent
+    bool bMouseInvert=false;
+    double ViewTurn() const;    // degrees to starboard of the bow
     TArray<FHarborMenuRow> MenuRows() const;
     bool bEnglishRadio=false;
     bool bPhoto=false;
@@ -165,9 +191,52 @@ private:
     void UpdateCoastalScene();
     void CoastalAudio();
     void PerfTick(float DeltaSeconds);
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BeachPeople;
-    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BeachProps;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ShoreLamps;
+    // City.cpp: the town, its traffic and its people.
+    bool bCityReady=false;
+    bool LoadCity();
+    void BuildCity();
+    void PresentCity();
+    void PresentFerry(int32 Which);
+    void PresentLights(const FVector& Eye,double Dark);
+    void CityQuality();
+    bool InsideCity(double X,double Y) const;
+    UInstancedStaticMeshComponent* CityGroup(const TCHAR* Name,int32 Reach,bool bShadow,bool bPeople=false);
+    UStaticMeshComponent* CityPart(const TCHAR* Name,FVector At,double Yaw);
+    TArray<FString> CityLines;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CityMat;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PeopleMat;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> CityGroups;
+    TArray<int32> CityReach;            // view distance of each group in metres at high quality
+    int32 CityLevel=-1;
+    FCityFleet Cars,People,Bathers;
+    TArray<FCityPath> Walks,Drives;
+    FCityPath Slips[4];                 // Bielik II at Uznam and Warszów, Bielik III likewise
+    int32 FerryTrip[2]={1,1};
+    double FerryWait[2]={0,0};
+    double FerryGone[2]={1e6,1e6};
+    double CityTime=0;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BeachGroups;
+    TArray<double> BeachLine;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> GullParts;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Swans;
+    TArray<FVector2D> SwanAt;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Sails;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Ramps;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BuoyParts;
+    TArray<FVector> BuoyAt;
+    TArray<FCitySpark> Sparks;
+    int32 CitySparkSeed=0;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> SparkGroups;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> LanternGlow;
+    TArray<FVector4> CityLamps;         // place and kind
+    UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> LampLights;
+    TArray<float> LampPower;
+    FVector LampEye=FVector(1e9,0,0);
+    void CityReviewStep(float Dt);      // -CityReview
+    int32 CityShot=-1;
+    TArray<int32> CityShots;
+    FVector ReviewEye=FVector::ZeroVector,ReviewAt=FVector::ZeroVector;
+    float ReviewFov=60;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Glints;
     double NextGlint=0;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ShoreFrost;
@@ -185,15 +254,23 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> NeedleMat;
     int32 PeopleCount=-1;
     double BeachUpdate=-1;
-    UPROPERTY() TObjectPtr<UAudioComponent> SeaSound;
-    UPROPERTY() TObjectPtr<UAudioComponent> GullSound;
-    UPROPERTY() TObjectPtr<USoundWaveProcedural> SeaWave;
-    UPROPERTY() TObjectPtr<USoundWaveProcedural> GullWave;
-    int64 AudioSample=0;
+    // CoastalAudio.cpp: looping beds with a moving volume, and single calls with a place.
+    UAudioComponent* Voice(const TCHAR* Name,double Reach);
+    UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Beds;
+    UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Gulls;
+    UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Horns;
+    UPROPERTY() TArray<TObjectPtr<USoundWave>> GullCalls;
+    TArray<double> BedLevel;
+    double HornClock[Harbor::MaxCivil]={};
     double NextGull=0;
-    uint32 AudioSeed=207;
-    void BuildWorld();
-    void PresentWorld();
+    // Look.cpp: mouse look, the chase camera and the scene behind the menu.
+    double MouseLook(float DeltaSeconds);
+    void ResetLook();
+    void ChaseView(const FVector& Origin,double Yaw,double Tilt,double Bank);
+    void MenuScene();
+    void MenuView();
+    double LookYaw=0,LookPitch=0;
+    double ChaseZoom=1,ChaseNow=1,ChaseLift=0;
     void DeckStep(float DeltaSeconds);
     void PerfStart(int32 Index);
     void PerfFinish();
@@ -247,7 +324,6 @@ private:
     UPROPERTY() TArray<TObjectPtr<ULightComponent>> Suns;
     UPROPERTY() TObjectPtr<UPointLightComponent> Lighthouse;
     UPROPERTY() TObjectPtr<UPointLightComponent> MillBeacon;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Birds;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CivilParts;
     UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> CivilLights;
     double Carry = 0.0;

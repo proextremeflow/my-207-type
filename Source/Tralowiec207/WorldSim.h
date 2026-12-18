@@ -16,29 +16,44 @@ namespace Harbor
 // BEGIN WORLD
 constexpr int MaxBirds = 48;
 constexpr int Flocks = 3;
-constexpr int MaxCivil = 6;
+constexpr int MaxCivil = 10;
 constexpr double WorldDt = 4.0/120.0;
 
 // Civilian routes: polylines through water checked by Tests/world.cpp against Swina.nav.
-// 0 passenger ferry, 1 city ferry across the Świna, 2 and 5 yachts, 3 fishing boat, 4 tour boat.
-constexpr double RouteX[] = {-2250,-1950,-1510,-870,-530,-92,390,1400,4000,9000,16000,
-    -1650,-1650,
+// 0 sea ferry, 1 and 8 the two city ferries of the Bielik type between Uznam and Warszów, 2 and 5 yachts,
+// 3 fishing boat, 4 tour boat, 6 container ship and 7 bulk carrier on the fairway to Szczecin
+// (one shared polyline), 9 pilot boat.
+constexpr double RouteX[] = {-3365,-3230,-3000,-2750,-2500,-2250,-1950,-1510,-870,-530,-92,390,1400,4000,9000,16000,
+    -2543,-2556,-2592,-2640,-2690,-2711,
     -1190,-530,390,1400,2600,1500,805,
     -870,-92,390,1400,5000,
     -530,390,1400,1200,450,
-    -1510,-530,390,1400,6000,8000};
-constexpr double RouteY[] = {-498,-215,5,128,78,-132,-250,-300,-600,-1000,-1500,
-    -180,280,
+    -1510,-530,390,1400,6000,8000,
+    9000,4000,1400,390,-92,-530,-870,-1190,-1510,-1950,-2250,-2500,-2750,-3000,-3330,-3600,-3930,-4300,-5000,-5500,-6000,-6750,-7450,
+    -2539.5,-2688,
+    -1950,-1510,-870,-530,-92,390,1400,3200};
+constexpr double RouteY[] = {-1562,-1600,-1510,-1280,-922,-498,-215,5,128,78,-132,-250,-300,-600,-1000,-1500,
+    -1553,-1520,-1455,-1200,-960,-884,
     102,78,-250,-300,1500,5000,10000,
     128,-132,-250,-300,4000,
     78,-250,-300,5000,10552,
-    5,78,-250,-300,-500,2000};
-constexpr double RouteStart[] = {0,11,13,20,25,30};
-constexpr double RouteCount[] = {11,2,7,5,5,6};
-// Cruise speed m/s, hull length m, turn rate deg/s.
-constexpr double CivilSpeed[] = {8.5,2.4,3.4,4.2,5.5,3.2};
-constexpr double CivilLength[] = {150,45,11,17,32,9};
-constexpr double CivilTurn[] = {2.0,6.0,9.0,7.0,5.0,9.0};
+    5,78,-250,-300,-500,2000,
+    -1300,-680,-300,-250,-132,78,128,102,5,-215,-498,-922,-1280,-1510,-1690,-1740,-1700,-1525,-990,-665,-410,-222,-100,
+    -1467.5,-877,
+    -215,5,128,78,-132,-250,-300,-1100};
+constexpr double RouteStart[] = {0,16,22,29,34,39,45,45,68,70};
+constexpr double RouteCount[] = {16,6,7,5,5,6,23,23,2,8};
+// Cruise speed m/s, hull length m, turn rate deg/s, distance kept to starboard of the fairway line.
+constexpr double CivilSpeed[] = {7.0,5.6,3.4,4.2,5.0,3.2,5.2,4.8,5.6,7.5};
+constexpr double CivilLength[] = {158,50,11,17,32,9,139,152,50,14.5};
+constexpr double CivilTurn[] = {2.0,0.0,9.0,7.0,5.0,9.0,1.8,1.6,0.0,12.0};
+constexpr double CivilKeep[] = {42,0,82,86,78,90,42,42,0,74};
+// City ferry: seconds at a berth, middle of the crossing, hull heading at the Uznam and Warszów slips.
+constexpr double FerryDwell = 100;
+constexpr double CrossingX = -2615;
+constexpr double CrossingY = -1190;
+constexpr double SlipWest[] = {102.7,96.3};
+constexpr double SlipEast = 107.0;
 // Flock homes and shore roosts (land points next to water).
 constexpr double FlockX[] = {-700,1200,-2100};
 constexpr double FlockY[] = {-500,900,-300};
@@ -90,6 +105,17 @@ inline double routeX(int k, double leg) { return RouteX[static_cast<int>(RouteSt
 inline double routeY(int k, double leg) { return RouteY[static_cast<int>(RouteStart[k]+leg)]; }
 inline bool isNight(const State& s) { return sunElevation(s.clock,s.day) < -6.0*Rad; }
 
+inline bool cityFerry(int k) { return k==1 || k==8; }
+inline bool bigShip(int k) { return k==0 || k==6 || k==7; }
+// A city ferry does not leave while the ship or a large vessel is under way near the crossing.
+inline bool crossingBusy(const World& w, const State& s)
+{
+    if (std::abs(s.u) > 0.4 && norm2d(s.x-CrossingX,s.y-CrossingY) < 340) return true;
+    for (int k=0;k<MaxCivil;++k)
+        if (bigShip(k) && w.cu[k] > 0.4 && norm2d(w.cx[k]-CrossingX,w.cy[k]-CrossingY) < 430) return true;
+    return false;
+}
+
 // Leisure craft stay in port in bad weather, fog or at night. The fishing boat keeps its own hours.
 inline int visibleGulls(const State& s, int quality)
 {
@@ -113,7 +139,8 @@ inline bool civilSails(const State& s, int k)
 {
     const double hour = s.clock/60.0;
     if (k==0) return s.sea < 9.5;
-    if (k==1) return s.sea < 8.0;
+    if (cityFerry(k)) return s.sea < 8.0;
+    if (k==6 || k==7 || k==9) return s.sea < 9.0;
     if (k==3) return s.sea < 7.0 && (hour >= 3.0 && hour < 13.0);
     return seasonOf(s)!=3 && s.sea < 5.0 && s.fog < 0.4 && !isNight(s);
 }
@@ -149,6 +176,12 @@ inline void initWorld(World& w, const State& s)
         w.cdir[k] = 1;
         w.cu[k] = civilSails(s,k) ? CivilSpeed[k] : 0;
     }
+    // The two city ferries start at opposite landing places, halfway through a stop.
+    w.cx[1] = routeX(1,0); w.cy[1] = routeY(1,0); w.cyaw[1] = SlipWest[0]*Rad; w.cleg[1] = 1; w.cu[1] = 0; w.cwait[1] = 0.55*FerryDwell;
+    w.cx[8] = routeX(8,1); w.cy[8] = routeY(8,1); w.cyaw[8] = SlipEast*Rad; w.cleg[8] = 0; w.cdir[8] = -1; w.cu[8] = 0; w.cwait[8] = 0.75*FerryDwell;
+    // The container ship is leaving the Świna, the bulk carrier is coming in from the roads.
+    w.cx[6] = -1730; w.cy[6] = -66; w.cyaw[6] = 26.0*Rad; w.cleg[6] = 8; w.cdir[6] = -1;
+    w.cx[7] = 2900; w.cy[7] = -520; w.cyaw[7] = -173.0*Rad; w.cleg[7] = 2; w.cdir[7] = 1;
 }
 
 inline void birdsTick(World& w, const State& s)
@@ -276,18 +309,79 @@ inline void birdsTick(World& w, const State& s)
     }
 }
 
+// Double-ended ferry: it never turns round, the bow points to Warszów both ways. cwait counts a stop
+// down; the cars drive off in its first half and on in the second (see City.cpp). No random numbers.
+inline void ferryTick(World& w, const State& s, int k)
+{
+    const double h = WorldDt;
+    const double vis = visibility(s);
+    const double last = RouteCount[k]-1;
+    w.chorn[k] = bigger(0.0,w.chorn[k]-h);
+    if (w.cwait[k] > 0)
+    {
+        w.cu[k] = 0;
+        w.cgive[k] = 0;
+        w.cwait[k] -= h;
+        // Ramps stay up and the ferry holds while the fairway is busy or the weather too bad.
+        if (w.cwait[k] <= 0 && (crossingBusy(w,s) || !civilSails(s,k))) w.cwait[k] = 3;
+        return;
+    }
+    const double endX = w.cdir[k] > 0 ? routeX(k,last) : routeX(k,0), endY = w.cdir[k] > 0 ? routeY(k,last) : routeY(k,0);
+    const double tx = routeX(k,w.cleg[k]), ty = routeY(k,w.cleg[k]);
+    const double dx = tx-w.cx[k], dy = ty-w.cy[k];
+    const double dist = bigger(norm2d(dx,dy),0.001);
+    const double left = norm2d(endX-w.cx[k],endY-w.cy[k]);
+    double speed = 0.35+std::sqrt(0.13*left);
+    const double top = CivilSpeed[k]*(vis < 800 ? 0.5 : vis < 2000 ? 0.7 : 1.0);
+    if (speed > top) speed = top;
+    // Stop for the ship when it lies ahead within the swept lane.
+    const double px = s.x-w.cx[k], py = s.y-w.cy[k];
+    const double range = norm2d(px,py);
+    const double ahead = (px*dx+py*dy)/dist, aside = std::abs(px*dy-py*dx)/dist;
+    const double give = ahead > 0 && range < (w.cgive[k] > 0 ? 170 : 130) && aside < (w.cgive[k] > 0 ? 62 : 48) ? 1.0 : 0.0;
+    if (give > 0 && w.cgive[k]==0) w.warnings += 1;
+    w.cgive[k] = give;
+    if (give > 0) speed = 0;
+    if (w.chorn[k]==0 && w.cu[k] > 0.5 && ((give > 0 && range < 110) || vis < 1000)) { w.horns += 1; w.chorn[k] = vis < 1000 ? 120 : 30; }
+    w.cu[k] = approach(w.cu[k],speed,(speed < w.cu[k] ? 0.20 : 0.075)*h);
+    const double step = w.cu[k]*h;
+    if (dist <= step+0.05)
+    {
+        w.cx[k] = tx; w.cy[k] = ty;
+        const double next = w.cleg[k]+w.cdir[k];
+        if (next < 0 || next > last) { w.cdir[k] = -w.cdir[k]; w.cleg[k] += w.cdir[k]; w.cwait[k] = FerryDwell; w.cu[k] = 0; }
+        else w.cleg[k] = next;
+    }
+    else { w.cx[k] += dx/dist*step; w.cy[k] += dy/dist*step; }
+    const double t = clampTo((w.cy[k]-routeY(k,0))/(routeY(k,last)-routeY(k,0)),0.0,1.0);
+    const double slip = SlipWest[k==1 ? 0 : 1];
+    w.cyaw[k] = (slip+(SlipEast-slip)*t)*Rad;
+    const double touch = aside < 12 && std::abs(ahead) < 0.5*(CivilLength[k]+Length)*0.9 ? 1.0 : 0.0;
+    if (touch > 0 && w.ctouch[k]==0) w.contacts += 1;
+    w.ctouch[k] = touch;
+}
+
 inline void civilTick(World& w, const State& s, const Coast& m)
 {
     const double h = WorldDt;
     const double vis = visibility(s);
     for (int k=0;k<MaxCivil;++k)
     {
+        if (cityFerry(k)) { ferryTick(w,s,k); continue; }
         const double count = RouteCount[k];
+        const bool big = bigShip(k);
         const bool sails = civilSails(s,k);
         // Leisure craft that may not sail head back to the first point of their route and wait.
-        if (!sails && w.cdir[k] > 0 && w.cleg[k] > 0 && w.cwait[k] <= 0 && k!=0 && k!=1) { w.cdir[k] = -1; w.cleg[k] = bigger(0.0,w.cleg[k]-1); w.cwait[k] = 0; }
+        if (!sails && w.cdir[k] > 0 && w.cleg[k] > 0 && w.cwait[k] <= 0 && !big) { w.cdir[k] = -1; w.cleg[k] = bigger(0.0,w.cleg[k]-1); w.cwait[k] = 0; }
         const double leg = w.cleg[k];
-        const double tx = routeX(k,leg), ty = routeY(k,leg);
+        // Everybody keeps to the starboard side of the fairway line, so vessels pass port to port.
+        double tx = routeX(k,leg), ty = routeY(k,leg);
+        const double prior = leg-w.cdir[k];
+        if (leg > 0 && leg < count-1 && prior >= 0 && prior < count)
+        {
+            const double ux = tx-routeX(k,prior), uy = ty-routeY(k,prior), ul = bigger(norm2d(ux,uy),1.0);
+            tx -= uy/ul*CivilKeep[k]; ty += ux/ul*CivilKeep[k];
+        }
         const double dx = tx-w.cx[k], dy = ty-w.cy[k];
         const double dist = norm2d(dx,dy);
         double want = std::atan2(dy,dx);
@@ -296,19 +390,21 @@ inline void civilTick(World& w, const State& s, const Coast& m)
         if (vis < 800) speed *= 0.6;
         // Slow down for the waypoint so small craft do not orbit it.
         speed *= clampTo(dist/(4.0*CivilLength[k]+40.0),0.3,1.0);
+        // A long hull first swings, then gathers way.
+        if (big) speed *= clampTo(1.25-std::abs(wrapPi(want-w.cyaw[k])),0.12,1.0);
         // Waiting at the ends of a route, and in port while it may not sail.
         if (w.cwait[k] > 0)
         {
             w.cwait[k] -= h;
             speed = 0;
         }
-        else if (dist < 25)
+        else if (dist < (big ? 45 : 25))
         {
             const double next = leg + w.cdir[k];
             if (next < 0 || next >= count)
             {
                 w.cdir[k] = -w.cdir[k];
-                w.cwait[k] = k==1 ? 60 : k==3 && next >= count ? 1800 : 240;
+                w.cwait[k] = k==3 && next >= count ? 1800 : 240;
                 if (!sails) w.cwait[k] = 600;
             }
             else w.cleg[k] = next;
@@ -323,24 +419,36 @@ inline void civilTick(World& w, const State& s, const Coast& m)
                                            : (range < 320 && std::abs(bearing) < 70*Rad ? 1.0 : 0.0);
         if (give > 0 && w.cgive[k]==0) w.warnings += 1;
         w.cgive[k] = give;
-        if (give > 0) { want = w.cyaw[k] + 35*Rad; speed *= 0.5; }
+        const double aside = range*std::abs(std::sin(bearing)), along = range*std::cos(bearing);
+        // Small craft turn away. A large ship cannot leave the channel: it slows down, or stops behind the ship.
+        if (give > 0 && !big) { want = w.cyaw[k] + 35*Rad; speed *= 0.5; }
+        if (big && along > 0 && range < 520 && aside < 30) speed *= range < 300 ? 0.0 : 0.4;
+        else if (give > 0) speed *= 0.75;
+        if (big)
+            for (int j=0;j<MaxCivil;++j)
+            {
+                // No overtaking in the channel, and a city ferry under way has the right to clear the lane.
+                if (j==k || !(bigShip(j) || cityFerry(j)) || (cityFerry(j) && w.cwait[j] > 0)) continue;
+                const double qx = w.cx[j]-w.cx[k], qy = w.cy[j]-w.cy[k], off = wrapPi(std::atan2(qy,qx)-w.cyaw[k]), gap = norm2d(qx,qy);
+                if (std::abs(off) < 70*Rad && gap < 420 && gap*std::abs(std::sin(off)) < (cityFerry(j) ? 60 : 30) && speed > 0.6*w.cu[j]) speed = cityFerry(j) ? 0.3*speed : 0.6*w.cu[j];
+            }
         // Five short blasts when the ship stays very close, a long blast every 2 min in fog.
         w.chorn[k] = bigger(0.0,w.chorn[k]-h);
-        if (w.chorn[k]==0 && w.cu[k] > 0.5 && ((give > 0 && range < 160) || vis < 1000))
+        if (w.chorn[k]==0 && w.cu[k] > 0.5 && ((give > 0 && range < (big && aside > 30 ? 0 : 160)) || vis < 1000))
         {
             w.horns += 1;
             w.chorn[k] = vis < 1000 ? 120 : 30;
         }
         const double turn = clampTo(wrapPi(want-w.cyaw[k]),-CivilTurn[k]*Rad*h,CivilTurn[k]*Rad*h);
         w.cyaw[k] = wrapPi(w.cyaw[k]+turn);
-        w.cu[k] = approach(w.cu[k],speed,(k==0 ? 0.08 : 0.35)*h);
+        w.cu[k] = approach(w.cu[k],speed,(big ? 0.08 : 0.35)*h);
         const double nx = w.cx[k] + w.cu[k]*std::cos(w.cyaw[k])*h;
         const double ny = w.cy[k] + w.cu[k]*std::sin(w.cyaw[k])*h;
         // Never steer onto land: hold position and turn toward the route instead.
         if (wet(m,nx,ny)) { w.cx[k] = nx; w.cy[k] = ny; }
         else { w.cu[k] = 0; w.cyaw[k] = wrapPi(w.cyaw[k]+clampTo(wrapPi(std::atan2(dy,dx)-w.cyaw[k]),-0.05,0.05)); }
         // Contact with the ship: counted once per encounter.
-        const double touch = range < 0.5*(CivilLength[k]+Length)*0.55 ? 1.0 : 0.0;
+        const double touch = aside < 0.08*CivilLength[k]+4 && std::abs(along) < 0.5*(CivilLength[k]+Length)*0.9 ? 1.0 : 0.0;
         if (touch > 0 && w.ctouch[k]==0) w.contacts += 1;
         w.ctouch[k] = touch;
     }

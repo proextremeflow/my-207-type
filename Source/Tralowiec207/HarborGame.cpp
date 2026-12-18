@@ -167,13 +167,16 @@ void AHarborController::BeginPlay()
     if (!IsLocalController()) return;
     SetInputMode(FInputModeGameOnly());
     LoadSettings();
+    if (FParse::Value(FCommandLine::Get(),TEXT("Level="),QualityLevel)) { QualityLevel=FMath::Clamp(QualityLevel,0,3); bAutoQuality=false; }      // for measurements
     ApplyQuality();
     ApplyVideo();
     SelectProfile(ProfileIndex);
     BasePaint=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Baltic/M_Coast"));
     SetupPort();
+    MenuScene();
     Present();
     if (FParse::Param(FCommandLine::Get(),TEXT("BalticReview"))) ReviewIndex=0;
+    if (FParse::Param(FCommandLine::Get(),TEXT("CityReview"))) CityShot=0;
     bPerfRun=FParse::Param(FCommandLine::Get(),TEXT("PerfRun"));
     if (FParse::Param(FCommandLine::Get(),TEXT("MenuTest"))) TestFrame=0;
 }
@@ -213,7 +216,7 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     LaunchMission=0;
     LaunchPreset=Preset;
     bOperator=false;
-    LookPad=0.f;
+    ResetLook();
     bControlsPage=false;
     bCalibrate=false;
     bChart=false;
@@ -224,6 +227,7 @@ void AHarborController::StartAttempt(bool bShowDemo,int32 Preset)
     Magnification=1;
     LookDegrees=0;
     RadarRange=750;
+    if (Preset==1) LookYaw=50;          // the voyage opens with Stawa Młyny beside the ship
 }
 
 void AHarborController::StartMission(int32 Mission,int32 Preset)
@@ -262,6 +266,9 @@ void AHarborController::LoadSettings()
     GConfig->GetInt(Section,TEXT("FieldAdd"),FieldAdd,GGameUserSettingsIni);
     GConfig->GetInt(Section,TEXT("CameraMotion"),CameraMotion,GGameUserSettingsIni);
     GConfig->GetInt(Section,TEXT("Volume"),Volume,GGameUserSettingsIni);
+    GConfig->GetInt(Section,TEXT("MouseRate"),MouseRate,GGameUserSettingsIni);
+    GConfig->GetBool(Section,TEXT("MouseInvert"),bMouseInvert,GGameUserSettingsIni);
+    MouseRate=FMath::Clamp(MouseRate,20,300);
     RenderScale=RenderScale ? FMath::Clamp(RenderScale,50,100) : 0;
     FieldAdd=FMath::Clamp(FieldAdd,0,25);
     CameraMotion=FMath::Clamp(CameraMotion,0,100);
@@ -287,6 +294,8 @@ void AHarborController::SaveSettings() const
     GConfig->SetInt(Section,TEXT("FieldAdd"),FieldAdd,GGameUserSettingsIni);
     GConfig->SetInt(Section,TEXT("CameraMotion"),CameraMotion,GGameUserSettingsIni);
     GConfig->SetInt(Section,TEXT("Volume"),Volume,GGameUserSettingsIni);
+    GConfig->SetInt(Section,TEXT("MouseRate"),MouseRate,GGameUserSettingsIni);
+    GConfig->SetBool(Section,TEXT("MouseInvert"),bMouseInvert,GGameUserSettingsIni);
     for (int32 I=0;I<2;++I)
     {
         GConfig->SetFloat(Section,*FString::Printf(TEXT("PadDead%d"),I),PadAxis[I].Dead,GGameUserSettingsIni);
@@ -344,7 +353,7 @@ void AHarborController::ReadGamepad(double& Traverse,bool& bFire)
     if (!Sim.coastalMode && Pressed(EKeys::Gamepad_FaceButton_Top)) { bGunner=!bGunner; bChart=false; bOperator=false; TimeFactor=1; Magnification=1; LookDegrees=0; }
     if (Pressed(EKeys::Gamepad_Special_Left)) bChart=!bChart;
     if (Pressed(EKeys::Gamepad_LeftThumbstick)) Magnification=Magnification==1 ? 2 : Magnification==2 ? 4 : 1;
-    if (Pressed(EKeys::Gamepad_RightThumbstick)) { LookDegrees=0; LookPad=0.f; }
+    if (Pressed(EKeys::Gamepad_RightThumbstick)) ResetLook();
     if (!Sim.coastalMode && !bTriggers && Pressed(EKeys::Gamepad_DPad_Left)) { bOperator=!bOperator; bGunner=false; bChart=false; }
     if (!bTriggers && Pressed(EKeys::Gamepad_DPad_Right)) { ViewIndex=ViewIndex==1 ? 2 : 1; bOperator=false; }
     if (bGunner)
@@ -353,7 +362,12 @@ void AHarborController::ReadGamepad(double& Traverse,bool& bFire)
         bFire|=IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
         if (Pressed(EKeys::Gamepad_FaceButton_Bottom)) Harbor::shoot(Sim);
     }
-    else LookPad=FMath::Clamp(LookPad+Look*2.f,-180.f,180.f);
+    else
+    {
+        LookPad=FRotator::NormalizeAxis(LookPad+Look*2.f);
+        const float Nod=Shape(GetInputAnalogKeyState(EKeys::Gamepad_RightY),PadAxis[1]);
+        if (Nod!=0) LookPitch=FMath::Clamp(LookPitch+Nod*1.2,-60.,28.);
+    }
 }
 
 void AHarborController::PlayerTick(float DeltaSeconds)
@@ -362,19 +376,30 @@ void AHarborController::PlayerTick(float DeltaSeconds)
     if (!IsLocalController() || !Camera207) return;
     if (bPerfRun) PerfTick(DeltaSeconds);
     if (ReviewIndex>=0) ReviewStep(DeltaSeconds);
+    if (CityShot>=0) CityReviewStep(DeltaSeconds);
     if (TestFrame>=0) MenuTestStep();
+    const double Aimed=MouseLook(DeltaSeconds);
     if (!bMenu && WasInputKeyJustPressed(EKeys::F11)) bInstruments=!bInstruments;
-    if (Sim.voyage && ViewIndex==1 && !bOperator && !bGunner && !bDeckWalk && !bChart && !bPhoto)
+    if (!bMenu && Sim.voyage && ViewIndex==1 && !bOperator && !bGunner && !bDeckWalk && !bChart && !bPhoto)
     {
         if (WasInputKeyJustPressed(EKeys::F12)) { bOrbit=!bOrbit; OrbitTarget=bOrbit?67.:0.; }
         if (bOrbit && !bPausedSim) OrbitTarget+=5.*DeltaSeconds;
         OrbitYaw=FMath::FixedTurn(OrbitYaw,OrbitTarget,DeltaSeconds*45.);
     }
     auto Pressed=[this](const FKey& Key){ return WasInputKeyJustPressed(Key); };
-    if (bPhoto || (Sim.coastalMode && !bPausedSim && Sim.phase==Harbor::Sailing && Pressed(EKeys::J)))
+    if (bPhoto || (!bMenu && Sim.coastalMode && !bPausedSim && Sim.phase==Harbor::Sailing && Pressed(EKeys::J)))
     {
         PhotoStep(DeltaSeconds);
         return;
+    }
+    if (bMenu && Sim.voyage)                // the town behind the menu lives on, the ship lies still
+    {
+        Carry+=FMath::Min(.1,double(DeltaSeconds));
+        for (;Carry>=Harbor::Dt;Carry-=Harbor::Dt)
+        {
+            Sim.time+=Harbor::Dt;
+            Harbor::worldTick(WorldState,Sim,Region);
+        }
     }
     if (MenuStep(DeltaSeconds) || bPausedSim || (bMenu && bAbout)) { Present(); return; }
     if (bMenu && !bControlsPage && !bCalibrate)
@@ -465,8 +490,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
         {
             // Stern, bridge wing, bridge room (4), back to stern.
             if (!bGunner && !bChart) ViewIndex=ViewIndex==1 ? 2 : ViewIndex==2 ? 4 : 1;
-            LookDegrees=0;
-            LookPad=0.f;
+            ResetLook();
             Magnification=1;
             bGunner=false;
             bChart=false;
@@ -482,7 +506,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             if (Pressed(EKeys::U)) LookDegrees=FMath::Max(-180,LookDegrees-30);
             if (Pressed(EKeys::O)) LookDegrees=FMath::Min(180,LookDegrees+30);
             if (Pressed(EKeys::F)) Magnification=Magnification==1 ? 2 : Magnification==2 ? 4 : 1;
-            if (Pressed(EKeys::Y)) { LookDegrees=0; Magnification=1; }
+            if (Pressed(EKeys::Y)) { ResetLook(); Magnification=1; }
         }
         if (Pressed(EKeys::N))
         {
@@ -502,8 +526,8 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             if (Pressed(EKeys::Two)) Harbor::radioCall(Campaign,Sim,2);
             if (Pressed(EKeys::Three)) Harbor::radioCall(Campaign,Sim,3);
         }
-        if (Pressed(EKeys::Seven)) { bDeckWalk=!bDeckWalk; DeckX=-15.4; DeckY=0; DeckYaw=0; bGunner=false; bOperator=false; bChart=false; Magnification=1; }
-        if (bDeckWalk && Pressed(EKeys::Y)) DeckYaw=0;
+        if (Pressed(EKeys::Seven)) { bDeckWalk=!bDeckWalk; DeckX=-15.4; DeckY=0; DeckYaw=0; bGunner=false; bOperator=false; bChart=false; Magnification=1; ResetLook(); }
+        if (bDeckWalk && Pressed(EKeys::Y)) { DeckYaw=0; LookPitch=0; }
         if (!Sim.coastalMode && Pressed(EKeys::Eight)) { bOperator=!bOperator; bGunner=false; bChart=false; LookDegrees=0; }
         if (!Sim.coastalMode && Pressed(EKeys::G))
         {
@@ -542,6 +566,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
                               -int32(IsInputKeyDown(EKeys::Left) || IsInputKeyDown(EKeys::J)) : 0;
         bool bFire=bAim && (IsInputKeyDown(EKeys::SpaceBar) || IsInputKeyDown(EKeys::LeftMouseButton));
         ReadGamepad(Traverse,bFire);
+        Traverse=FMath::Clamp(Traverse+Aimed,-1.,1.);
         if (bAim && (Pressed(EKeys::SpaceBar) || Pressed(EKeys::LeftMouseButton))) Harbor::shoot(Sim);
         Carry+=FMath::Min(0.25, double(DeltaSeconds))*TimeFactor;
         while (Carry>=Harbor::Dt && Sim.phase<Harbor::Berth)

@@ -532,7 +532,122 @@ return k.x*k.x*k.y*(Fall.z<.4?.8:.5)*smoothstep(.9,2.6,d)*(1-smoothstep(9,13,d))
 """)
     g.save(EMISSIVE_COLOR='Color',OPACITY='Fade',WORLD_POSITION_OFFSET='Drift')
 
+# Facades and pavings of the town. The pattern number comes with the mesh (Tools/city_mesh.py).
+town = noise+"""
+struct BalticTown {
+    float3 C,E; float R; BalticNoise bn;
+    float box(float2 f,float2 ext,float2 e) { float2 d=smoothstep(ext+e,ext-e,abs(f)); return d.x*d.y; }
+    void run(float3 paint,float2 uv,int k,float seed,float4 A,float4 B,float3 p,float dist,float3 sky,float own) {
+        C=paint; E=0; R=.78; float night=pow(1-saturate(sky.x),2);
+        float far=smoothstep(150,900,dist);
+        float stain=bn.f(float2(p.x+p.y,p.z*.35)*.21);
+        if (k==1||k==2||k==3||k==17) {
+            float2 bay=k==1||k==17?float2(2.9,3.):(k==2?float2(3.1,2.85):float2(3.6,3.15));
+            float2 cell=floor(uv), f=frac(uv)-.5, e=(.006+dist*.00045)/bay;
+            float r=bn.h(cell+seed*91), r2=bn.h(cell*1.7+seed*37+5);
+            float2 size=k==2?float2(.315,.245):(k==3?float2(.42,.36):float2(.185,.255));
+            float shop=(k==1||k==17)&&seed>.62&&cell.y==0?1:0; if (shop) size=float2(.38,.33);
+            f.y-=.02;
+            float open=box(f,size,e);
+            float surround=box(f,size+float2(.04,.035),e)-open;
+            float below=box(f-float2(0,-size.y-.03),float2(size.x+.05,.02),e);
+            C*=lerp(.86+.28*(k==17?A.r:A.b),1,far)*(.84+.3*stain);
+            if (k==17) C*=.8+.4*A.r;
+            if (k!=3) C=lerp(C,k==17?float3(.62,.58,.50):saturate(C*1.28+.05),surround*.75);
+            C*=1-.45*below;
+            if (k==2) C*=1-.28*(1-box(f+float2(0,.02),float2(.492,.49),e*.6))*(1-far);   // joints between the slabs
+            C*=lerp(1,.72+.28*smoothstep(0,.5,uv.y),step(uv.y,.5));
+            // Frame bars, then curtain or dark room behind the pane.
+            float2 g=f/size; float w=k==3?.02:.05;
+            float bars=1-saturate(max(1-smoothstep(w,w+e.x*3,abs(abs(g.x)-(k==1||k==17?0:.33))),max(1-smoothstep(w,w+e.y*3,abs(g.y-.35)),smoothstep(.90-e.x*3,.90,max(abs(g.x),abs(g.y))))));
+            bars=lerp(bars,.82,smoothstep(120,420,dist));
+            float curtain=step(.35,r2)*(k==3?.35:1)*smoothstep(.30+.5*r,.34+.5*r,abs(g.x))+step(.86,r2)*step(0,g.y);
+            float3 room=lerp(float3(.018,.023,.028),float3(.34,.33,.30),saturate(curtain)*.62);
+            float3 pane=lerp(k==3?float3(.12,.13,.13):float3(.70,.69,.66),room,bars);
+            C=lerp(C,pane,open); R=lerp(.86,.07,open*bars);
+            float lit=step(k==3?.66:.60,r)*open*bars;
+            float3 lamp=r2<.07?float3(.50,.66,1):lerp(float3(1,.42,.12),float3(1,.64,.30),r2);
+            E=lamp*lit*(.35+.9*frac(r*7.7))*(.55+.45*saturate(g.y+1))*(1-.4*saturate(curtain))*night*(shop?2.4:1.15);
+        } else if (k==18) {
+            float2 cell=floor(uv), f=frac(uv)-.5; float2 e=(.006+dist*.00045)/float2(6,7);
+            float rib=abs(frac(uv.x*24)-.5)*2; C*=lerp(.80+.34*smoothstep(.2,.8,rib),1,smoothstep(40,160,dist))*(.78+.4*stain);
+            float r=bn.h(cell+seed*53), band=box(f-float2(0,.30),float2(.47,.075),e), gate=step(.72,r)*box(f-float2(0,-.22),float2(.34,.28),e);
+            C=lerp(C,float3(.10,.13,.14),band); C=lerp(C,C*.45+.12,gate)*(1-.3*gate*step(.86,frac(uv.y*14)));
+            R=lerp(.52,.12,band); E=float3(1,.80,.52)*band*step(.4,r)*night*1.2;
+        } else if (k==4) { C*=lerp(.62+.76*A.r,1,far)*(.82+.32*stain); R=.88; }
+        else if (k==5) { C*=lerp(.50+A.g,1,far)*(.74+.5*bn.f(uv*.35+seed*40)); R=.80; }
+        else if (k==6) { C*=lerp(.78+.36*smoothstep(.1,.4,abs(frac(uv.x*2.2)-.5)),1,smoothstep(40,200,dist))*(.85+.28*stain); R=.45; }
+        else if (k==7) { C*=(.70+.60*B.a)*(.78+.42*bn.f(p.xy*.11+p.z*.4)); R=.88; }
+        else if (k==8) { C*=(.66+.68*B.r)*(.80+.36*bn.f(p.xy*.09)); R=.90-.35*smoothstep(.75,1,sky.z); }
+        else if (k==9) { C*=(.60+.80*B.g)*(.84+.3*bn.f(p.xy*.13)); R=.88-.3*smoothstep(.75,1,sky.z); }
+        else if (k==10) { R=.05; }
+        else if (k==11) { R=.06; float r=frac(seed*13.7+.21); E=lerp(float3(1,.66,.34),float3(1,.86,.66),r)*step(.28,r)*night*2.1; }
+        else if (k==12) { R=.4; E=paint*(.10+9*night); }
+        else if (k==13) { C*=(.45+1.1*A.a)*(.7+.6*bn.f(p.xy*.5+p.z)); R=.92-.45*(1-smoothstep(.3,1.3,p.z)); C*=lerp(.42,1,smoothstep(.25,1.2,p.z)); }
+        else if (k==14) { C*=.90+.16*bn.f(uv*.6); R=.30; }
+        else if (k==15) { C*=(.55+.9*B.b)*(.62+.76*bn.f(p.xy*.045)); C=lerp(C,C*float3(1.25,1.08,.72),saturate(bn.f(p.xy*.021+9)*1.6-.5)); R=.95; }
+        else if (k==16) { C*=(.86+.28*A.b)*(.86+.26*bn.f(p.xy*.10))*lerp(.56,1,smoothstep(.15,.9,p.z)); R=lerp(.45,.96,smoothstep(.15,.8,p.z)); }
+        else if (k==19) {
+            const float3 q[10]={float3(.78,.79,.78),float3(.78,.79,.78),float3(.42,.44,.46),float3(.42,.44,.46),float3(.02,.02,.025),float3(.05,.055,.06),float3(.035,.075,.20),float3(.33,.02,.02),float3(.12,.15,.17),float3(.40,.36,.28)};
+            C=paint*q[min(9,(int)(own*10))]; R=.24;
+        } else C*=.86+.24*stain;
+    }
+} bt;
+"""
+
+def city():
+    """Every house, street, quay, ship and car of the harbour, in one opaque material."""
+    g=Graph('M_City',used_with_instanced_static_meshes=True,used_with_nanite=True)
+    g.env()
+    g.add('Paint',u.MaterialExpressionVertexColor)
+    g.add('At',u.MaterialExpressionTextureCoordinate,coordinate_index=0)
+    g.add('Kind',u.MaterialExpressionTextureCoordinate,coordinate_index=1)
+    g.add('Own',u.MaterialExpressionPerInstanceRandom)
+    g.vec('Turf',(1,1,1))                          # season: tint of the grass
+    g.add('Snow',u.MaterialExpressionScalarParameter,parameter_name='Snow',default_value=0)
+    g.add('Nrm',u.MaterialExpressionVertexNormalWS)
+    for name in ('CityA','CityB'): g.tex(name)
+    head=town+"""
+int k=(int)round(Kind.x); float3 p=Pos*.01, n=Nrm; float dist=length(Pos-Eye)*.01;
+bool wall=k==1||k==2||k==3||k==17;            // these count bays and storeys, so the photograph follows the world
+float2 t=normalize(float2(-n.y,n.x)+1e-4), m=wall?float2(dot(p.xy,t),p.z):At;
+float size=k==5||k==9?2:(k==8||k==7||k==13||k==15?4:3);
+float4 A=Texture2DSample(CityA,CityASampler,m/size), B=Texture2DSample(CityB,CityBSampler,m/size);
+bt.run(pow(abs(Paint),2.2),At,k,Kind.y,A,B,p,dist,Weather,Own);
+if (k==15) bt.C*=Turf;
+if (k==5||k==15||k==16) bt.C=lerp(bt.C,float3(.74,.78,.84)*(.8+.3*bt.bn.f(p.xy*.2)),Snow*(k==16?saturate(p.z-1):.85));
+"""
+    args='Paint At Kind Own Nrm Pos Eye Weather CityA CityB Turf Snow'
+    g.code('Albedo',4,args,head+'return float4(bt.C,bt.R);')
+    g.code('Glow',3,args,head+'return bt.E;')
+    g.code('Skin',3,'Albedo','return saturate(Albedo.rgb);',-700)
+    g.code('Rough',1,'Albedo','return clamp(Albedo.a,.05,1);',-700)
+    g.save(BASE_COLOR='Skin',ROUGHNESS='Rough',EMISSIVE_COLOR='Glow')
+
+def people():
+    """Walkers. The mesh stores the first harmonic of its walk, so no skeleton has to be evaluated."""
+    g=Graph('M_People',used_with_instanced_static_meshes=True,used_with_nanite=True)
+    g.add('Paint',u.MaterialExpressionVertexColor)
+    for i in range(4): g.add('U%d'%i,u.MaterialExpressionTextureCoordinate,coordinate_index=i)
+    g.add('Own',u.MaterialExpressionPerInstanceRandom)
+    g.add('Sec',u.MaterialExpressionTime)
+    g.add('Pace',u.MaterialExpressionPerInstanceCustomData,data_index=0,const_default_value=0)     # 0 stands, 1 walks
+    g.code('Step',3,'U0 U1 U2 Own Sec Pace',"""
+float s,c; sincos(6.2832*(Sec*.92+Own*7),s,c);
+float3 o=float3(U0.xy,U1.x)*c+float3(U1.y,U2.xy)*s; o.y=-o.y;
+return o*100*Pace;
+""")
+    g.turn('Move','Step','INSTANCE','WORLD')
+    g.code('Skin',3,'Paint U3 Own',"""
+float3 c=pow(abs(Paint),2.2); int k=(int)round(U3.x);
+const float3 q[8]={float3(.75,.74,.70),float3(.05,.09,.20),float3(.42,.05,.05),float3(.09,.10,.11),float3(.55,.40,.10),float3(.10,.26,.22),float3(.55,.22,.28),float3(.28,.42,.55)};
+if (k>0) c=lerp(c,q[(int)(frac(Own*(k==1?13.7:29.3))*7.99)],.8);
+return c;
+""")
+    g.code('Dull',1,'Own','return .82;')
+    g.save(BASE_COLOR='Skin',ROUGHNESS='Dull',WORLD_POSITION_OFFSET='Move')
+
 only=set(filter(None,__import__('os').environ.get('BALTIC_ONLY','').split(',')))
-for make in (sky,water,wake,ship,ensign,display,foliage,surface,rain):
+for make in (sky,water,wake,ship,ensign,display,foliage,surface,rain,city,people):
     if not only or make.__name__ in only: make()
 u.log('Baltic materials finished')

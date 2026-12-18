@@ -260,11 +260,15 @@ function graphics(){
   // Civilian craft: simple procedural silhouettes, no real ship plans.
   const civilLook=[
     {hull:[.93,.94,.95],band:[.16,.3,.55],top:[.97,.97,.96],w:24,h:9,deck:[.62,.66,18]},
-    {hull:[.2,.42,.34],band:[.95,.82,.25],top:[.92,.92,.88],w:13,h:3,deck:[.5,.8,4]},
+    {hull:[.95,.95,.94],band:[.15,.27,.48],top:[.2,.5,.35],w:16,h:4,deck:[.45,.8,4]},
     {hull:[.96,.96,.97],band:[.2,.25,.32],top:[.94,.94,.94],w:3.6,h:1.4,deck:[.35,.45,1.6],mast:13},
     {hull:[.18,.32,.55],band:[.85,.2,.15],top:[.9,.9,.86],w:5.6,h:2.4,deck:[.3,.25,3]},
     {hull:[.95,.95,.96],band:[.75,.15,.15],top:[.96,.96,.96],w:8,h:2.6,deck:[.6,.7,3.4]},
-    {hull:[.9,.9,.88],band:[.1,.35,.6],top:[.94,.94,.94],w:3.2,h:1.2,deck:[.35,.45,1.4],mast:11}];
+    {hull:[.9,.9,.88],band:[.1,.35,.6],top:[.94,.94,.94],w:3.2,h:1.2,deck:[.35,.45,1.4],mast:11},
+    {hull:[.11,.21,.34],band:[.95,.95,.95],top:[.75,.36,.22],w:22,h:8,deck:[.62,.86,7]},
+    {hull:[.17,.35,.29],band:[.55,.2,.16],top:[.85,.83,.76],w:23,h:8.5,deck:[.5,.6,3]},
+    {hull:[.95,.95,.94],band:[.15,.27,.48],top:[.2,.5,.35],w:16,h:4,deck:[.45,.8,4]},
+    {hull:[.88,.42,.14],band:[.95,.95,.95],top:[.94,.5,.2],w:4.6,h:2,deck:[.35,.7,2.2]}];
   function civil(arr,glow,s,night){
     for(let k=0;k<MaxCivil;k++){
       const L=CivilLength[k],look=civilLook[k],yaw=world.cyaw[k],x=world.cx[k],y=-world.cy[k],z=waveAt(s,world.cx[k],world.cy[k]);

@@ -80,8 +80,8 @@ void AHarborController::PresentOcean()
     const bool bSea=Sim.voyage!=0;
     const double D=Sim.windFrom+Harbor::Pi,W=Harbor::waveOmega(Sim),K=Harbor::waveNumber(Sim);
     const double Amp=bSea ? .5*Harbor::waveHeight(Sim) : 0;
-    const double Wind=bMenu ? 2.2 : FMath::Max(1.4,bSea ? Harbor::windSpeed(Sim) : Sim.wind+1.6);
-    const double Time=bMenu ? GetWorld()->GetTimeSeconds() : Sim.time;
+    const double Wind=bMenu && !bSea ? 2.2 : FMath::Max(1.4,bSea ? Harbor::windSpeed(Sim) : Sim.wind+1.6);
+    const double Time=bMenu && !bSea ? GetWorld()->GetTimeSeconds() : Sim.time;
     Four(WaterMat,TEXT("WaveA"),FMath::Cos(D),FMath::Sin(D),K,FMath::Fmod(W*Time,2*Harbor::Pi));
     Four(WaterMat,TEXT("WaveB"),FMath::Cos(D+.35),FMath::Sin(D+.35),1.8769*K,FMath::Fmod(1.37*W*Time+1.3,2*Harbor::Pi));
     Four(WaterMat,TEXT("SeaShape"),Amp,FMath::Min(.010,.0014+.0011*Wind),FMath::Sqrt(.003+.00512*Wind)/.26,0);
@@ -118,9 +118,9 @@ void AHarborController::PresentOcean()
     }
     for (int32 I=0;bSea && I<Harbor::MaxCivil;++I)
     {
-        const double L=Harbor::CivilLength[I];
+        const double L=Harbor::CivilLength[I]*(Harbor::cityFerry(I) && WorldState.cdir[I]<0 ? -1 : 1);     // the city ferries never turn round
         Stroke(3+I,{WorldState.cx[I]-.48*L*FMath::Cos(WorldState.cyaw[I]),WorldState.cy[I]-.48*L*FMath::Sin(WorldState.cyaw[I])},
-               FMath::Clamp(.09*L,.8,9.),FMath::Clamp(WorldState.cu[I]/6.,0.,.95),FMath::Clamp(WorldState.cu[I]/5.,0.,1.));
+               FMath::Clamp(.09*FMath::Abs(L),.8,9.),FMath::Clamp(WorldState.cu[I]/6.,0.,.95),FMath::Clamp(WorldState.cu[I]/5.,0.,1.));
     }
     for (;Slot<7;++Slot) Four(WakeMat,*FString::Printf(TEXT("B%d"),Slot),0,1,0,0);
     const int32 Next=1-WakeFront;

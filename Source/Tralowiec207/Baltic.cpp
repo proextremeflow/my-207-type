@@ -84,7 +84,7 @@ void AHarborController::BuildBaltic()
     // The sea below the horizon returns little light. Without this the hull glows from underneath.
     Fill->bLowerHemisphereIsBlack=true;
     Fill->LowerHemisphereColor=FLinearColor(.030f,.044f,.046f);
-    Fill->Intensity=1.f;
+    Fill->Intensity=1.3f;
     Fill->RegisterComponent();
     if (auto* Key=Cast<UDirectionalLightComponent>(Suns[0].Get()))
     {
@@ -172,6 +172,7 @@ void AHarborController::UpdateBaltic()
             M->SetVectorParameterValue(TEXT("BowDir"),Bow);
         }
     }
+    if (CityMat) CityMat->SetVectorParameterValue(TEXT("Weather"),Weather);
     // The renderer reddens and dims the sun through the atmosphere, so its own colour stays white.
     const FVector Moon=FVector(-.39,-.89,.42).GetSafeNormal();
     Suns[0]->SetWorldRotation((-Sun).Rotation());
@@ -334,6 +335,7 @@ void AHarborController::BuildQuays(AActor* Parent,bool bCity)
         }
         return;
     }
+    if (bCityReady) return;         // City.cpp has the real quays, cranes and lamps
     // A row of broadleaf trees behind the quays.
     // The test against the navigation polygon keeps these visual additions on dry land.
     FRandomStream Grove(317);

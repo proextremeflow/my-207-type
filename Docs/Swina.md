@@ -10,7 +10,7 @@ Zasięg i ogólne relacje przestrzenne porównano z [Google Maps](https://www.go
 
 [OpenFreeMap](https://openfreemap.org/) © [OpenMapTiles](https://openmaptiles.org/) Data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
-© OpenStreetMap contributors. Dane geograficzne dostępne na [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Pochodna baza geometrii gry jest udostępniona na tych samych warunkach w postaci [Swina.nav](../Content/Data/Swina.nav) i [Swina.map3](../Content/Data/Swina.map3) wraz ze [skryptem konwersji](../Tools/build_region.py) i [odczytem warstw](../Tools/region.py). Przy dystrybucji zachować informację o źródle i licencji oraz dostęp do danych pochodnych.
+© OpenStreetMap contributors. Dane geograficzne dostępne na [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Pochodna baza geometrii gry jest udostępniona na tych samych warunkach w postaci [Swina.nav](../Content/Data/Swina.nav), [Swina.map3](../Content/Data/Swina.map3), [Swina.city](../Content/Data/Swina.city) oraz [wybranych danych miasta](../Art/City/swinoujscie.json) wraz ze [skryptem konwersji](../Tools/build_region.py) i [odczytem warstw](../Tools/region.py). Przy dystrybucji zachować informację o źródle i licencji oraz dostęp do danych pochodnych.
 
 Użyto wydania kafli OpenFreeMap `20261214_190122_pt`. Data paczki nie określa daty pomiaru każdego obiektu. Linie wody, lasów i piasku pochodzą z poziomu 12. Dawna warstwa przemysłowa jest pomijana przy rysowaniu. Budynki i pomosty z poziomu 14 ograniczono do dwóch skupisk miejskich. Przekształcenie do metrów ma początek w 53,93° N i 14,28° E oraz stałe współczynniki 111 300 i 65 500 m na stopień. Gra ma konwencję X na północ, Y na wschód.
 
@@ -28,6 +28,15 @@ Po zainstalowaniu zależności opisanych niżej, w Bash z katalogu projektu. Pol
 ```bash
 git show 916e38d:Content/Data/Swina.map3 | python3 Tools/postcard.py
 python3 Tests/check.py
+```
+
+## Odtworzenie miasta dla UE
+
+`Art/City/swinoujscie.json` zawiera wybrane obrysy budynków, drogi, drzewa i nabrzeża z OpenStreetMap. Ponowne pobranie wymaga `Tools/city_data.py`. Siatki i rozmieszczenie powstają w Blenderze 5.3, a import wykonuje `Tools/import_ship.py` w edytorze UE.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P Tools/build_city.py
+blender -b --factory-startup --python-exit-code 1 -P Tools/build_harbour.py -- <katalog z modelami CC0>
 ```
 
 ## Odtworzenie danych

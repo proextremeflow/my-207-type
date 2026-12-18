@@ -14,6 +14,9 @@ Ze źródeł grę uruchamia `Start.cmd` z katalogu projektu. Wymaga UE 5.8, MSVC
 | R w menu | Własna próba cumowania |
 | Enter w menu | Podświetlony wiersz |
 | Esc lub przycisk Menu na padzie | Pauza i ustawienia |
+| Ruch myszy w rejsie | Obrót widoku dookoła okrętu lub z mostka |
+| Kółko myszy | Odległość kamery, a w lornetce powiększenie |
+| Środkowy przycisk myszy lub Y | Widok na wprost |
 | V | Kolejne kamery, w tym widok z mostka |
 | F12 w widoku zza rufy podczas rejsu | Włącz lub zatrzymaj oblot |
 | F11 w rejsie | Przełącz między małym a pełnym panelem przyrządów |
@@ -42,11 +45,17 @@ Po zmianie źródła materiałów można odtworzyć zasoby w `Content/Baltic`. W
 & E:/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe "$PWD/Tralowiec207.uproject" -run=pythonscript "-script=`"$PWD/Tools/baltic_materials.py`"" -unattended -NoLiveCoding -NullRHI -NoXGEController -NoRemoteShaderCompile -nosound -nosplash -stdout "-abslog=$PWD/Saved/Logs/My207-materials.log"
 ```
 
+## Test miasta i wydajności
+
+`-CityReview` zapisuje szesnaście kadrów `City_*.png` ze stałych miejsc, a `-Shots=1,5` wybiera z nich tylko podane. `-Level=0` do `-Level=3` wymusza jakość. Przebieg pomiarowy przyjmuje też `-PerfStages=6+7` i `-PerfWindow=10`.
+
 ## Weryfikacja
 
 Stan z 18 grudnia 2026 r.
 
 - C++ i JavaScript. `Tests/check.py` przeszedł w całości pod Windows z adapterem MSVC i Node. Pokaz cumowania trwał 43,38 s i zakończył się wynikiem 87,71/100.
 - WebGL. Przeszły testy `browser.py`, `release.py`, `bridge_ui.py`, `interior_ui.py` i `postcard.py` w Chrome przez Playwright. Podgląd ma własny kod renderowania.
-- UE 5.8.4. Cel edytora się kompiluje, a test menu `-MenuTest` (klawiatura, mysz, pad) przeszedł 23 z 23 kroków. Samodzielny pakiet Win64 Shipping z D3D12 zapisał szesnaście ujęć 1920 × 1080. Ujęcia nowego modelu obejrzano w wersji z edytora, a z pakietu wyrywkowo. Nie wykonano przejścia pełnej kampanii.
-- Wydajność w 2560 × 1440, ustawienia Epic, Ryzen 7 9800X3D i RTX 5070 Ti. Średnio od 80 do 112 kl./s, 99% klatek krótszych niż 15 ms. Przed przebudową grafiki było od 147 do 166 kl./s. Pomiar obejmuje wszystkie zmiany grafiki, nie sam model okrętu.
+- UE 5.8.4. Cel edytora się kompiluje, a test menu `-MenuTest` (klawiatura, mysz, pad) przeszedł 28 z 28 kroków. Samodzielny pakiet Win64 Shipping z D3D12 zapisał szesnaście ujęć 1920 × 1080. Ujęcia nowego modelu obejrzano w wersji z edytora, a z pakietu wyrywkowo. Nie wykonano przejścia pełnej kampanii.
+- Wydajność pakietu Shipping z miastem, 2560 × 1440, Ryzen 7 9800X3D i RTX 5070 Ti, trzy miejsca przy brzegu. Najwyższa jakość od 104 do 111 kl./s, wysoka od 140 do 151, niska od 377 do 390. Słabszych kart nie sprawdzono fizycznie.
+- Dźwięk pakietu nagrano bezpośrednio z procesu gry: łącznie ponad 90 s na trzech poziomach jakości, bez przerw i trzasków.
+- Stabilność. UE 5.8.4 zawieszał kartę graficzną przy starcie na najwyższej jakości (8 z 24 uruchomień). Wyłączenie `r.Shadow.Virtual.NonNanite.UseHZB` usunęło błąd: 84 kolejne uruchomienia pakietu bez awarii.

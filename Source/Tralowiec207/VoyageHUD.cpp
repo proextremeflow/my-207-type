@@ -202,7 +202,7 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
     if (!PC.bChart && !PC.bGunner)
     {
         Box(901,474,364,54);
-        Say(FString::Printf(TEXT("Widok   %+.0f°     /     Lornetka ×%d"),double(PC.LookDegrees),PC.Magnification),918,486,Snow);
+        Say(FString::Printf(TEXT("Widok   %+.0f°     /     Lornetka ×%d"),PC.ViewTurn(),PC.Magnification),918,486,Snow);
     }
     Box(12,546,1256,163);
     Say(FString::Printf(TEXT("LOG   %+.1f w.      SONDA SIM   %.1f m      OBRÓT   %+.2f°/s      STER   %+.1f°"),

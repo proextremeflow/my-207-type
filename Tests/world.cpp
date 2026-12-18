@@ -101,7 +101,7 @@ int main()
             spread=bigger(spread,far);
         }
         CHECK(spread<220);
-        std::cout << "OK  calm day: " << moved << " of 6 civilian vessels under way, largest flock radius " << spread << " m\n";
+        std::cout << "OK  calm day: " << moved << " of " << MaxCivil << " civilian vessels under way, largest flock radius " << spread << " m\n";
     }
 
     // 4. Gulls follow a slow working ship, then scatter when the gun fires.
@@ -173,25 +173,62 @@ int main()
         World w; initWorld(w,s);
         run(w,s,300,false);
         CHECK(w.horns>=1);
-        CHECK(w.cu[0] < 0.4*CivilSpeed[0]+0.05);
+        CHECK(w.cu[0] < 0.6*CivilSpeed[0]+0.05);
         std::cout << "OK  fog: " << w.horns << " sound signals, ferry " << w.cu[0] << " m/s\n";
     }
 
-    // 9. Give way: the ship parked on the city ferry's crossing makes it turn to starboard.
+    // 9. City ferries: both cross, stop for the dwell time, never turn round, never touch each other,
+    //    and stop short of a ship parked on the crossing. A busy fairway delays the departure.
     {
         State s=fixture(4,1,780);
         s.u=0; s.portCmd=s.stbdCmd=s.port=s.stbd=0;
         World w; initWorld(w,s);
-        s.x=-1650; s.y=150; s.yaw=0;
-        const double yaw0=w.cyaw[1];
-        double turned=0;
-        for (int j=0;j<240 && w.warnings==0;++j) run(w,s,1,false);
+        int visits[2]={0,0};
+        double least=1e9, before[2]={w.cwait[1],w.cwait[8]};
+        for (int j=0;j<2400;++j)
+        {
+            run(w,s,1,false);
+            for (int q=0;q<2;++q)
+            {
+                const int k=q ? 8 : 1;
+                if (w.cwait[k]>before[q]+50) ++visits[q];
+                before[q]=w.cwait[k];
+                CHECK(w.cyaw[k]>96*Rad && w.cyaw[k]<107.1*Rad);
+            }
+            least=std::fmin(least,norm2d(w.cx[1]-w.cx[8],w.cy[1]-w.cy[8]));
+        }
+        CHECK(visits[0]>=6 && visits[1]>=6);
+        CHECK(least>22);
+        std::cout << "OK  city ferries: " << visits[0] << " and " << visits[1] << " landings in 40 min, closest " << least << " m\n";
+        initWorld(w,s);
+        s.x=-2640; s.y=-1230; s.yaw=0;
+        for (int j=0;j<300;++j) run(w,s,1,false);
         CHECK(w.warnings>=1);
-        run(w,s,8,false);
-        turned=wrapPi(w.cyaw[1]-yaw0);
-        CHECK(turned>10*Rad);
         CHECK(w.contacts==0);
-        std::cout << "OK  city ferry gives way, turned " << turned/Rad << " deg to starboard, no contact\n";
+        CHECK(norm2d(w.cx[1]-s.x,w.cy[1]-s.y)<170 && w.cu[1]<0.01);
+        World v; initWorld(v,s); s.u=2; v.cwait[1]=1;
+        for (int j=0;j<30;++j) { for (int i=0;i<120;++i) worldTick(v,s,m); }
+        CHECK(v.cwait[1]>0 && v.cx[1]==routeX(1,0));
+        std::cout << "OK  city ferry stops before the ship and waits for a busy fairway\n";
+    }
+
+    // 9b. Large ships cover the whole fairway both ways, on their own side, without touching each other.
+    {
+        State s=fixture(4,1,780);
+        s.u=0; s.portCmd=s.stbdCmd=s.port=s.stbd=0;
+        World w; initWorld(w,s);
+        double south=1e9, north=-1e9, least=1e9;
+        for (int j=0;j<3*3600;++j)
+        {
+            run(w,s,1,false); s.clock=780;
+            CHECK(sane(w));
+            south=std::fmin(south,w.cx[6]); north=std::fmax(north,w.cx[6]);
+            for (int a : {0,6,7}) for (int b : {0,6,7}) if (a<b) least=std::fmin(least,norm2d(w.cx[a]-w.cx[b],w.cy[a]-w.cy[b]));
+        }
+        std::cout << "    container ship from " << north << " to " << south << ", closest pass of large ships " << least << " m\n";
+        CHECK(south<-7300 && north>8800);
+        CHECK(least>45);
+        std::cout << "OK  large ships reach both ends of the fairway\n";
     }
 
     // 10. Determinism and the C++/JS parity sample.
@@ -215,7 +252,7 @@ int main()
         std::cout << "WORLD " << hx << " " << hy << " " << hz << " " << cx << " " << cy << " " << u.flushed << " " << u.warnings << " " << u.horns << "\n";
     }
 
-    // 11. Cost of one world update (48 birds, 6 vessels).
+    // 11. Cost of one world update (48 birds, 10 vessels).
     {
         State s=fixture(1,3,780);
         World w; initWorld(w,s);

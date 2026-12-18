@@ -24,7 +24,7 @@ enum EEntry : int32
     Entry_Resume, Entry_Save, Entry_Restart, Entry_Home,
     Entry_Weather, Entry_Targets, Entry_Wind,
     Entry_Quality, Entry_Window, Entry_Size, Entry_Scale, Entry_VSync, Entry_Limit, Entry_Fov, Entry_Motion,
-    Entry_Volume, Entry_Radio, Entry_Pad, Entry_Profile,
+    Entry_Volume, Entry_Radio, Entry_Pad, Entry_Profile, Entry_Town, Entry_Mouse, Entry_MouseY,
     Entry_Place=100, Entry_Mission=200, Entry_Story=300
 };
 constexpr float RowLeft=49, RowWidth=412, ValueLeft=268;
@@ -51,7 +51,7 @@ TArray<FIntPoint> ScreenSizes()
 
 float FHarborMenuRow::Top(int32 Page,int32 Index)
 {
-    return (Page==MenuHome ? 238.f : 214.f)+31.f*Index;
+    return Page==MenuHome ? 213.f+30.f*Index : 214.f+31.f*Index;
 }
 
 TArray<FHarborMenuRow> AHarborController::MenuRows() const
@@ -72,6 +72,7 @@ TArray<FHarborMenuRow> AHarborController::MenuRows() const
     {
     case MenuHome:
         Add(Entry_Continue,TEXT("Kontynuuj"),TEXT("U"));
+        Add(Entry_Town,TEXT("Świnoujście, Stawa Młyny"),TEXT("1"));
         Add(Entry_Postcard,TEXT("Pocztówka z wybrzeża"),TEXT("P"));
         Add(Entry_Night,TEXT("Powrót o 23.00"),TEXT("H"));
         Add(Entry_Campaign,TEXT("Kampania"),TEXT("A"));
@@ -144,6 +145,8 @@ TArray<FHarborMenuRow> AHarborController::MenuRows() const
         Set(Entry_Motion,TEXT("Ruch kamery"),FString::Printf(TEXT("%d %%"),CameraMotion));
         Set(Entry_Volume,TEXT("Głośność"),FString::Printf(TEXT("%d %%"),Volume));
         Set(Entry_Radio,TEXT("Język UKF"),bEnglishRadio ? TEXT("English") : TEXT("Polski"));
+        Set(Entry_Mouse,TEXT("Czułość myszy"),FString::Printf(TEXT("%d %%"),MouseRate));
+        Set(Entry_MouseY,TEXT("Mysz w pionie"),bMouseInvert ? TEXT("Odwrócona") : TEXT("Normalna"));
         Add(Entry_Pad,TEXT("Kalibracja gamepada"),TEXT("F10"));
         Add(Entry_Back,TEXT("Wróć"));
         break;
@@ -207,6 +210,8 @@ void AHarborController::MenuAdjust(int32 Id,int32 Step)
     case Entry_Motion: CameraMotion=(CameraMotion/25+Step+5)%5*25; break;
     case Entry_Volume: Volume=FMath::Clamp(Volume+10*Step,0,100); break;
     case Entry_Radio: bEnglishRadio=!bEnglishRadio; break;
+    case Entry_Mouse: MouseRate=FMath::Clamp(MouseRate+20*Step,20,300); break;
+    case Entry_MouseY: bMouseInvert=!bMouseInvert; break;
     default: return;
     }
     if (bScreen && G) { G->ApplySettings(false); G->SaveSettings(); }
@@ -223,6 +228,7 @@ void AHarborController::MenuAccept(int32 Id)
     {
     case Entry_Continue: LoadVoyage(true); break;
     case Entry_Load: LoadVoyage(false); break;
+    case Entry_Town: StartAttempt(false,1); break;
     case Entry_Postcard: StartCampaign(Harbor::Postcard); break;
     case Entry_Night: StartCampaign(Harbor::NightReturn); break;
     case Entry_Campaign: OpenMenu(MenuCampaign); break;
@@ -264,9 +270,10 @@ void AHarborController::LeaveToMenu()
     if (!bMenu && !bDemo && Sim.phase<Harbor::Berth) SaveVoyage(true);
     bMenu=true;
     bPausedSim=bAbout=bControlsPage=bCalibrate=false;
-    Sim=Harbor::State{};
     CampaignId=0;
+    MenuScene();
     OpenMenu(MenuHome);
+    MenuCursor=1;
 }
 
 // Returns true when the menu used the input of this frame.
@@ -349,7 +356,7 @@ bool AHarborController::MenuStep(float DeltaSeconds)
 // Scripted runs must not react to a gamepad that the person uses in another program.
 bool AHarborController::InputKey(const FInputKeyEventArgs& Params)
 {
-    const bool bScripted=TestFrame>=0 || ReviewIndex>=0 || bPerfRun;
+    const bool bScripted=TestFrame>=0 || ReviewIndex>=0 || CityShot>=0 || bPerfRun;
     return bScripted && !bInjecting ? true : Super::InputKey(Params);
 }
 
@@ -368,7 +375,7 @@ void AHarborController::MenuTestStep()
             {TEXT("krzyżak w górę zmienia wiersz"),EKeys::Gamepad_DPad_Up,[this]{ return MenuCursor==1; }},
             {TEXT("A otwiera kampanię"),EKeys::A,Page(MenuCampaign)},
             {TEXT("Esc wraca"),EKeys::Escape,Page(MenuHome)},
-            {TEXT("mysz otwiera ustawienia"),EKeys::LeftMouseButton,Page(MenuSettings),9},
+            {TEXT("mysz otwiera ustawienia"),EKeys::LeftMouseButton,Page(MenuSettings),10},
             {TEXT("strzałka zmienia wartość"),EKeys::Left,[this]{ return Volume==90; },8},
             {TEXT("krzyżak przywraca wartość"),EKeys::Gamepad_DPad_Right,[this]{ return Volume==100; },8},
             {TEXT("B na padzie wraca"),EKeys::Gamepad_FaceButton_Right,Page(MenuHome)},
@@ -381,6 +388,11 @@ void AHarborController::MenuTestStep()
             {TEXT("przycisk Menu na padzie wznawia"),EKeys::Gamepad_Special_Right,[this]{ return !bMenu && !bPausedSim; }},
             {TEXT("P zatrzymuje"),EKeys::P,Page(MenuPause)},
             {TEXT("M wraca do menu"),EKeys::M,Page(MenuHome)},
+            {TEXT("1 zaczyna rejs przy Stawie Młyny"),EKeys::One,[this]{ return !bMenu && Sim.voyage==1 && !bShowMouseCursor; }},
+            {TEXT("kółko myszy przybliża kamerę"),EKeys::MouseScrollUp,[this]{ return ChaseZoom<.95; }},
+            {TEXT("środkowy przycisk patrzy na wprost"),EKeys::MiddleMouseButton,[this]{ return LookYaw==0; }},
+            {TEXT("Esc zatrzymuje ten rejs"),EKeys::Escape,Page(MenuPause)},
+            {TEXT("M wraca do menu z miasta"),EKeys::M,Page(MenuHome)},
             {TEXT("2 zaczyna rejs w porcie"),EKeys::Two,[this]{ return !bMenu && Sim.voyage==2; }},
             {TEXT("Esc zatrzymuje rejs"),EKeys::Escape,Page(MenuPause)},
             {TEXT("C pokazuje sterowanie"),EKeys::C,[this]{ return bControlsPage && bPausedSim; }},

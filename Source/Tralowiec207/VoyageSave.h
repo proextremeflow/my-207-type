@@ -17,7 +17,7 @@ struct VoyageSave
     int preset=0;
 };
 static_assert(std::is_trivially_copyable_v<VoyageSave>);
-constexpr std::uint32_t SaveSchema=0x4e470001u;
+constexpr std::uint32_t SaveSchema=0x4e470002u;
 constexpr int SaveBytes=sizeof(VoyageSave)+8;
 inline std::uint32_t saveHash(const std::uint8_t* bytes, int size)
 {
