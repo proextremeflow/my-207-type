@@ -69,7 +69,7 @@ int main()
     verify(s.phase==Sailing && s.v<.02 && s.worst>0,"Soft contact absorbed");
     s=basin(); s.time=Limit-.001; tick(s);verify(s.phase==Timeout,"Time limit");
     s=basin(); s.x=83.01;tick(s);verify(s.phase==Outside,"Area boundary");
-    s=basin(); s.y=-4.5;sendLines(s);s.v=-2;run(s,120);
+    s=basin(); s.y=-4.5;sendLines(s);s.hauling=LinesFast;s.v=-2;run(s,120);
     verify(s.phase==Parted,"Excess rope tension");
     s=State{};
     for(int i=0;i<21601 && s.phase<Berth;++i){ demoInput(s); tick(s); }

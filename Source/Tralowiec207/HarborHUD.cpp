@@ -52,7 +52,7 @@ void AHarborHUD::DrawHUD()
             Label(TEXT("Alternatywna panorama miasta. Mapa służy wyłącznie do gry."),85,414,1.13f,Gold);
             Label(TEXT("© OpenStreetMap contributors · ODbL 1.0 · OpenFreeMap © OpenMapTiles"),85,472,1.06f,Paper);
             Label(TEXT("Inspiracje turystyczne · Visit Świnoujście    /    Źródła i licencje · SOURCES.md"),85,506,1.06f,Paper);
-            Label(TEXT("Muzyka · „Sailing Away” Shane Ivers, silvermansound.com, CC BY 4.0 (skrócona)"),85,574,1.06f,Paper);
+            Label(TEXT("Muzyka · „Ocean Music Pack” leohpaz, opengameart.org, CC BY 4.0 (zmontowana z dwóch części)"),85,574,1.06f,Paper);
             Label(TEXT("Podziękowania dla twórców otwartych map i osób testujących grę."),85,540,1.06f,Paper);
             Label(TEXT("Enter  /  Esc     Wróć"),85,615,1.2f,Mint);
             return;
@@ -78,6 +78,7 @@ void AHarborHUD::DrawHUD()
     Label(FString::Printf(TEXT("Prędkość    %.2f w.    |    %.0f s"),Harbor::sog(S)/Harbor::Knot,S.time),35,65,1.21f,Paper);
     Label(FString::Printf(TEXT("Kąt    %+.1f°    |    Ster    %+.0f°"),S.yaw/Harbor::Rad,S.rudder/Harbor::Rad),35,94,1.21f,Paper);
     Label(FString::Printf(TEXT("L    %+.0f %%       P    %+.0f %%"),100*S.portCmd,100*S.stbdCmd),35,123,1.18f,Paper);
+    EngineBars(S,366,16);
     Label(FString::Printf(TEXT("Obrót    %+.2f°/s"),S.r/Harbor::Rad),35,151,1.12f,Paper);
     Panel(954,16,308,176);
     Label(TEXT("NABRZEŻE    /    PB"),970,29,1.32f,Gold);
@@ -101,7 +102,7 @@ void AHarborHUD::DrawHUD()
     }
     Panel(18,596,1244,108);
     const TCHAR* Guide[]={
-        TEXT("SPACJA   Podaj obie cumy"),
+        TEXT("SPACJA   Podaj cumy (dziobowa, rufowa i dwa szpringi)"),
         S.x<0 ? TEXT("Podejście  •  Wyrównaj śródokręcie z białą kreską (±4 m).") :
                 TEXT("Cel za rufą  •  Wróć do białej kreski (±4 m)."),
         TEXT("Ustaw kadłub równolegle. Dopuszczalny kąt do 6°."),
@@ -115,8 +116,30 @@ void AHarborHUD::DrawHUD()
             S.bowForce/1000,S.sternForce/1000,S.held);
     }
     Label(Hint,36,607,1.40f,Mint);
-    Label(TEXT("W/S  Obie maszyny     Q/Z  Lewa     E/C  Prawa     X  Stop     A/D  Ster     Spacja  Cumy"),36,646,1.15f,Paper);
+    Label(TEXT("Q/Z  Lewa maszyna +/−     E/C  Prawa maszyna +/−     W/S  Obie     X  Stop     A/D  Ster     Spacja  Cumy"),36,646,1.15f,Paper);
     Label(TEXT("V  Widok     P  Pauza     R  Nowa próba     T  Pokaz     M  Menu"),36,675,1.08f,Gold);
+}
+
+// Two engine telegraphs side by side: the bar is the order, the line across it is the shaft.
+void AHarborHUD::EngineBars(const Harbor::State& S,float X,float Y)
+{
+    const float K=FMath::Min(Canvas->SizeX/1280.f,Canvas->SizeY/720.f);
+    const float L=(Canvas->SizeX-1280*K)*.5f, T=(Canvas->SizeY-720*K)*.5f;
+    auto Box=[&](float A,float B,float W,float H,FLinearColor C) { DrawRect(C,L+(X+A)*K,T+(Y+B)*K,W*K,H*K); };
+    Box(0,0,128,176,FLinearColor(.008f,.026f,.047f,.85f));
+    for (int32 I=0;I<2;++I)
+    {
+        const double Order=I ? S.stbdCmd : S.portCmd, Shaft=I ? S.stbd : S.port;
+        const FLinearColor Side=I ? FLinearColor(.10f,.75f,.32f,1) : FLinearColor(.86f,.12f,.10f,1);
+        const float A=22+50*I, Mid=92, Half=58;
+        DrawText(I ? TEXT("P") : TEXT("L"),Side,L+(X+A+10)*K,T+(Y+7)*K,GEngine->GetMediumFont(),1.15f*K,false);
+        Box(A,Mid-Half,34,2*Half,FLinearColor(.03f,.06f,.09f,1));
+        const float Size=float(FMath::Abs(Order))*Half;
+        Box(A,Order>0 ? Mid-Size : Mid,34,Size,Side);
+        Box(A-3,Mid-1,40,2,FLinearColor(.6f,.7f,.75f,1));
+        Box(A-5,Mid-float(Shaft)*Half-1.5f,44,3,FLinearColor(.95f,.97f,1,1));
+        DrawText(FString::Printf(TEXT("%+.0f"),100*Order),FLinearColor(.91f,.96f,.99f,1),L+(X+A+1)*K,T+(Y+154)*K,GEngine->GetSmallFont(),1.2f*K,false);
+    }
 }
 
 // Controls page and gamepad calibration, both reachable from the menu.
@@ -149,12 +172,12 @@ void AHarborHUD::DrawPanels(const AHarborController& PC)
             TEXT("L3 / R3           Lornetka / na wprost"),TEXT("View / Menu       Mapa / pauza")};
         for (int32 I=0;I<int32(UE_ARRAY_COUNT(Left));++I) Say(Left[I],52,84+27*I,Paper,1.02f);
         for (int32 I=0;I<int32(UE_ARRAY_COUNT(Right));++I) Say(Right[I],680,84+28*I,I ? Paper : Gold,1.02f);
-        Say(TEXT("Pocztówka i nocny rejs"),680,458,Gold,1.1f);
-        Say(TEXT("Ins  Pora roku    PgUp/Dn  Czas    End  Mgła"),680,490,Paper);
-        Say(TEXT("J  Aparat     WASD  Ruch     Q/E  Wysokość"),680,522,Paper);
-        Say(TEXT("Strzałki  Obrót     −/=  Kąt     [ ]  Ekspozycja"),680,554,Paper);
-        Say(TEXT("Enter  Zapis PNG     J  Wróć     L  VTS PL/EN"),680,586,Paper);
-        Say(TEXT("F9  Zapisz rejs     7  Spacer po pokładzie"),680,618,Paper);
+        Say(TEXT("Pocztówka i nocny rejs"),680,486,Gold,1.1f);
+        Say(TEXT("Ins  Pora roku    PgUp/Dn  Czas    End  Mgła"),680,516,Paper);
+        Say(TEXT("J  Aparat     WASD  Ruch     Q/E  Wysokość"),680,546,Paper);
+        Say(TEXT("Strzałki  Obrót     −/=  Kąt     [ ]  Ekspozycja"),680,576,Paper);
+        Say(TEXT("Enter  Zapis PNG     J  Wróć     L  VTS PL/EN"),680,606,Paper);
+        Say(TEXT("F9  Zapisz rejs     7  Spacer po pokładzie"),680,636,Paper);
         return;
     }
     Say(TEXT("GAMEPAD     /     Esc  wróć"),48,36,Gold,1.4f);

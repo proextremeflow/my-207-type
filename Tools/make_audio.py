@@ -110,7 +110,22 @@ x = x[max(0, loud[0]-1500):loud[-1]+9000][:int(7*R)]
 x[:400] *= np.linspace(0, 1, 400); x[-20000:] *= np.linspace(1, 0, 20000)
 save('S_Syrena', x, peak=.85)
 
-M = 32000                                                  # menu music, shortened, with a quiet end so it can repeat
-x = load('sailing-away.mp3', 0, 140, M, mono=False)
-x[:M//4] *= np.linspace(0, 1, M//4)[:, None]; x[-7*M:] *= np.linspace(1, 0, 7*M)[:, None]**1.5
+# Rescue helicopter: four blades at 290 rpm beat the air about 19 times a second, over gears and turbines.
+T = 4; t = np.arange(T*R)/R; beats = 77
+beat = np.maximum(0, np.cos(2*np.pi*beats*t/T))**5
+tail = .5+.5*np.cos(2*np.pi*beats*4*t/T+.7)
+whine = sum(a*np.sin(2*np.pi*round(f*T)*t/T+i) for i, (f, a) in enumerate(((612, .5), (1224, .22), (2410, .16), (3630, .07))))
+save('S_Smiglowiec', noise(T, band(45, 260, 1.3))*(.25+1.5*beat)+.5*noise(T, band(260, 1500, 1.2))*(.35+.9*beat)+.18*noise(T, band(900, 4200, .8))*(.6+.4*tail)+.10*whine, rms=.13)
+
+# Menu: an open sea, then a naval call to stations from the same suite, joined under a cross-fade. A quiet end lets it repeat.
+M = 32000
+def cut(x):                                                # without the silence at both ends
+    loud = np.nonzero(np.abs(x).max(axis=1) > .004)[0]; return x[loud[0]:loud[-1]+1]
+def even(x, level): return x*level/np.sqrt((x**2).mean())
+calm, march = even(cut(load('01_exploring_the_ocean.wav', rate=M, mono=False)), .10), even(cut(load('07_ready_cannons_and_fire.wav', rate=M, mono=False)), .13)
+def join(a, b, s):
+    n = int(s*M); w = np.linspace(0, np.pi/2, n)[:, None]
+    return np.concatenate([a[:-n], a[-n:]*np.cos(w)+b[:n]*np.sin(w), b[n:]])
+x = join(join(calm, march, 2.5), march, .04)
+x[:M//4] *= np.linspace(0, 1, M//4)[:, None]; x[-4*M:] *= np.linspace(1, 0, 4*M)[:, None]**1.5
 save('S_Muzyka', np.concatenate([x, np.zeros((M, x.shape[1]))]), peak=.8, rate=M)

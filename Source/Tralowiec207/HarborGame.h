@@ -67,6 +67,9 @@ struct FCityFleet
     void Show();
 };
 
+// Spray.cpp: one cloud of drops in the air, in metres.
+struct FSprayPuff { FVector At, V; double Size, Life, Alpha, Age, Seed; };
+
 UCLASS()
 class TRALOWIEC207_API AHarborGameMode : public AGameModeBase
 {
@@ -287,8 +290,34 @@ private:
     FVector BlastAt = FVector::ZeroVector;
     // Ocean.cpp: camera-centred surface and the persistent wake map.
     void BuildOcean();
+    void BuildCoastMap();
+    UPROPERTY() TObjectPtr<class UTexture2D> CoastMap;
+    FVector4 CoastAt{0,0,0,0};
     void PresentOcean();
     UPROPERTY() TObjectPtr<AActor> OceanActor;
+    // Crew.cpp
+    void BuildCrew();
+    void PresentCrew();
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> CrewGroups;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ropes;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Cords;
+    UPROPERTY() TObjectPtr<USceneComponent> HeliRoot;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> HeliParts;       // body, rotor, tail rotor, stretcher
+    UPROPERTY() TObjectPtr<UAudioComponent> HeliSound;
+    bool CrewShown[10]={};
+    FVector HeliAt=FVector(1e6,0,0);
+    double HeliYaw=0,HeliTilt=0,HeliTime=0,RotorTurn=0,WashDue=0;
+    // Spray.cpp
+    void BuildSpray();
+    void PresentSpray(double Day);
+    bool Ashore(double X,double Y) const;
+    void Puff(FVector At,FVector V,double Size,double Life,double Alpha);
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SprayCards;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> SprayMat;
+    TArray<FSprayPuff> Puffs;
+    TArray<FVector4> Walls;             // breakwater points and their way out to the sea
+    TArray<double> WallRest;
+    double SprayTime=0,BowSink=0,BowDue=0,DriftDue=0;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> OceanRings;
     UPROPERTY() TArray<TObjectPtr<UTextureRenderTarget2D>> WakeMaps;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WakeMat;
@@ -394,6 +423,7 @@ public:
 private:
     UPROPERTY() TObjectPtr<UFont> Typeface;
     void Caption(const FString& Value,float X,float Y,float Pixels,FLinearColor Color,bool Heavy=false);
+    void EngineBars(const Harbor::State& S,float X,float Y);
     void DrawNavigation(const AHarborController& PC);
     void DrawVoyage(const AHarborController& PC);
     void DrawPanels(const AHarborController& PC);

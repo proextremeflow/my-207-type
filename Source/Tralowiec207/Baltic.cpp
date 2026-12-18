@@ -240,6 +240,7 @@ void AHarborController::UpdateBaltic()
     RainCards->SetVisibility(Count>0 && !InBridge());
     RainMat->SetVectorParameterValue(TEXT("Fall"),FLinearColor(Harbor::windX(Sim)*.039,Harbor::windY(Sim)*.039,Snow?.16:1.));
     RainMat->SetVectorParameterValue(TEXT("Color"),FLinearColor(.56f,.71f,.81f)*(.18f+.65f*Day));
+    PresentSpray(Day);
 }
 
 void AHarborController::BuildQuays(AActor* Parent,bool bCity)

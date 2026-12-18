@@ -137,6 +137,11 @@ void AHarborController::SetupPort()
 
         Lines.Add(Block({0,0,0},{1,.062,.062},FColor(244,215,154)));
     }
+    for (double X : {-4.0,4.0})                 // bollards of the two springs
+    {
+        Block({X,Harbor::PierY,1.56},{.45,.42,.55},Tar);
+        Block({X,Harbor::PierY,1.87},{.70,.55,.16},Amber);
+    }
     for (int32 I=-4; I<=4; ++I)
     {
         const FColor Warehouse=I%2==0?Steel:FColor(108,75,64);
@@ -151,6 +156,7 @@ void AHarborController::SetupPort()
     Keel->RegisterComponent();
     bShipReady=BuildVessel();
     bRegionReady=BuildRegion();
+    BuildCrew();
     BuildQuays(Stage.Get(),false);
     if (bRegionReady) BuildQuays(Terrain.Get(),true);
     if (!bRegionReady) UE_LOG(LogTemp,Error,TEXT("Missing or invalid Swina.map3 / Swina.nav"));
@@ -496,7 +502,7 @@ void AHarborController::PlayerTick(float DeltaSeconds)
             bChart=false;
             bOperator=false;
         }
-        else ViewIndex=(ViewIndex+1)%3;
+        else ViewIndex=(ViewIndex+1)%4;
     }
     if (!bMenu && !bPausedSim && Sim.voyage && Sim.phase==Harbor::Sailing)
     {
@@ -605,6 +611,7 @@ void AHarborController::Present()
     if (Sim.voyage)
     {
         PresentVoyage();
+        PresentCrew();
         auto* Lens=Camera207->GetCameraComponent();
         if (FieldAdd && Magnification==1 && !bGunner) Lens->SetFieldOfView(Lens->FieldOfView+FieldAdd);
         UpdateBaltic();
@@ -621,7 +628,7 @@ void AHarborController::Present()
         const FVector A(Harbor::pointX(Sim,X,Y),Harbor::pointY(Sim,X,Y),bBow?2.45:1.82);
         const FVector B(bBow?Harbor::Bollard:-Harbor::Bollard,Harbor::PierY,1.81);
         UStaticMeshComponent* Rope=Lines[I].Get();
-        Rope->SetVisibility(Sim.hauling>0 && Sim.phase!=Harbor::Parted);
+        Rope->SetVisibility(CrewGroups.IsEmpty() && Sim.hauling>0 && Sim.phase!=Harbor::Parted);
         Rope->SetWorldLocationAndRotation(Cm((A+B)*.5),(B-A).Rotation());
         Rope->SetWorldScale3D(FVector((B-A).Size(),.075,.075));
     }
@@ -638,6 +645,12 @@ void AHarborController::Present()
         Aim=Origin+FVector(0,1.7,1);
         Eye=Aim+FVector(-20,0,73);
     }
+    else if (ViewIndex==3)
+    {
+        // From the quay, over the shoulder of the party at the head rope.
+        Eye=FVector(23.5,5.6,3.6);
+        Aim=FVector(FMath::Clamp(Sim.x+9,2.,14.),Sim.y+2,2.2);
+    }
     else if (ViewIndex==1)
     {
         Eye=Origin+Heading.RotateVector(FVector(-45,-15,22));
@@ -648,6 +661,8 @@ void AHarborController::Present()
         Eye=Origin+Heading.RotateVector(FVector(7.7,3.14,5.82));
         Aim=Origin+Heading.RotateVector(FVector(24,6.6,1.4));
     }
+    if (CityShot>=0) { Eye=ReviewEye; Aim=ReviewAt; Camera207->GetCameraComponent()->SetFieldOfView(ReviewFov); }
     Camera207->SetActorLocationAndRotation(Cm(Eye),(Aim-Eye).Rotation());
+    PresentCrew();
     UpdateBaltic();
 }

@@ -61,9 +61,23 @@ Wszystkie liczby z ostatniej tabeli to hipotezy do strojenia. Również opory, w
 | split | Postój, lewa +40%, prawa −40% | Po 30 s obrót +15,59°, przesunięcie wzdłuż osi basenu 6,73 m |
 | turn | 2,5 w., obie +20%, pełne żądanie steru w prawo | Po 30 s zmiana kursu +35,43° |
 | wind | Z postoju, wiatr 4 m/s ku kei, prąd wzdłużny 0,065 m/s | Po 30 s dryf poprzeczny 1,01 m |
-| demo | Pokaz z menu, spokojny basen | Sukces po ok. 43,38 s, ocena 88/100 |
+| demo | Pokaz z menu, spokojny basen | Sukces po ok. 47,33 s, ocena 89/100. Od 18 grudnia 2026 r. cuma działa dopiero 4,5 s po poleceniu, bo załoga rzuca rzutkę i zakłada ucho na poler (`LinesFast` w `HarborSim.h`). Wcześniej było to 43,38 s |
 
 Najpierw warto dopasować swobodny wybieg i czas zatrzymania, następnie różnicę w działaniu maszyn, później odpowiedź steru i dryf. Dla każdej próby należy zachować warunki początkowe i jeden odrębny przebieg do niezależnego porównania. Dane referencyjne powinny być publiczne lub dopuszczone do wykorzystania. Bez pomiarów poprawny test regresji świadczy tylko o powtarzalności kodu.
+
+## Dwie maszyny
+
+Każda śruba ma własny rozkaz i własny wał. Klawisze Q i Z zmieniają lewą maszynę, E i C prawą, a W i S obie naraz. Na padzie służy do tego krzyżak z LB lub RB. Lewa naprzód i prawa wstecz obracają okręt w prawo prawie w miejscu, co pokazuje próba `split`. Dwa wskaźniki na ekranie pokazują rozkaz (kolorowy słupek) i rzeczywiste obroty wału (biała kreska), które dochodzą do rozkazu z opóźnieniem.
+
+## Cumowanie
+
+Polecenie „Cumy” podaje cztery liny: dziobową, rufową i dwa szpringi. Załoga rzuca rzutkę, cumownicy na kei wybierają ją razem z cumą i zakładają ucho na poler. Dopiero po 4,5 s liny zaczynają trzymać. Siły liczą się dla dwóch lin, dziobowej i rufowej. Szpringi są widoczne, ale nie działają na ruch okrętu.
+
+## Fala na Zatoce Pomorskiej
+
+Wysokość znacząca fali na otwartej wodzie wynosi `5·tanh(0,018·B²)` metra, czyli 2,9 m przy 6 i 4,7 m przy 10 stopniach Beauforta. Okres rośnie od 2,6 do 9,1 s. Punktem odniesienia są pomiary boi pod Lubiatowem, gdzie największa wysokość znacząca wyniosła 5,03 m, a pojedyncza fala 7,18 m. Za falochronami i w głębi Świny wysokość maleje zgodnie z `shelterAt`.
+
+Przybój jest tylko obrazem i liczy go materiał wody. Fala, której wysokość zbliża się do głębokości, staje się stroma, łamie się i biegnie na plażę z pianą. Dno przy plaży opada o 1,7 m na 100 m. Przy falochronach woda się pieni i bije w górę. Bryzgi tworzy `Spray.cpp`. Symulacja ruchu okrętu ich nie uwzględnia.
 
 ## Rejs w wersji 0.2
 

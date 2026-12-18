@@ -2,6 +2,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Kismet/KismetRenderingLibrary.h"
@@ -23,18 +24,26 @@ const FCoat Coats[]={
     {TEXT("orange"),FColor(232,92,20),.62f,0,0,9},{TEXT("green"),FColor(34,140,62),.6f,.02f,0,0},{TEXT("rail"),FColor(158,168,171),.42f,.22f,0,0},
     {TEXT("yellow"),FColor(226,190,52),.42f,.02f,0,0},{TEXT("blue"),FColor(26,74,168),.4f,.02f,0,0},{TEXT("canvas"),FColor(110,96,74),.93f,0,0,9},
     {TEXT("hood"),FColor(112,130,138),.07f,0,0,0},{TEXT("rope"),FColor(178,158,124),.95f,0,0,9},{TEXT("rust"),FColor(120,62,44),.9f,.1f,0,0},
+    {TEXT("hawser"),FColor(214,142,108),.95f,0,0,9},
     {TEXT("lamp"),FColor(255,226,186),.4f,0,5,8},{TEXT("lens"),FColor(188,204,212),.1f,.55f,.1f,8},
     {TEXT("navred"),FColor(255,30,18),.2f,0,14,8},{TEXT("navgreen"),FColor(30,255,120),.2f,0,14,8},
-    {TEXT("floor"),FColor(40,45,49),.72f,0,0,9},{TEXT("ceiling"),FColor(192,197,194),.8f,0,0,0},{TEXT("wall"),FColor(164,172,168),.62f,0,0,0},
-    {TEXT("door"),FColor(138,148,146),.5f,.05f,0,0},{TEXT("console"),FColor(50,58,63),.56f,.1f,0,9},{TEXT("key"),FColor(148,164,168),.5f,0,.25f,0},
+    {TEXT("floor"),FColor(58,66,66),.72f,0,0,9},{TEXT("ceiling"),FColor(176,181,172),.8f,0,0,0},{TEXT("wall"),FColor(146,160,146),.62f,0,0,0},
+    {TEXT("door"),FColor(116,132,120),.5f,.05f,0,0},{TEXT("console"),FColor(74,86,88),.5f,.1f,0,9},{TEXT("key"),FColor(148,164,168),.5f,0,.25f,0},
     {TEXT("keydark"),FColor(20,24,27),.6f,0,0,0},{TEXT("gauge"),FColor(14,34,40),.16f,0,.8f,0},{TEXT("seat"),FColor(30,35,40),.7f,0,0,9},
-    {TEXT("wood"),FColor(104,70,44),.42f,0,0,0},{TEXT("paper"),FColor(226,219,200),.9f,0,0,0}};
+    {TEXT("wood"),FColor(126,80,46),.42f,0,0,0},{TEXT("paper"),FColor(226,219,200),.9f,0,0,0}};
 }
 
 UMaterialInterface* AHarborController::ShipCoat(FName Slot)
 {
     if (const auto* Hit=ShipCoats.Find(Slot)) return Hit->Get();
-    UMaterialInterface* Parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Baltic/M_Ship"));
+    // Surfaces of the bridge room carry photographs: slot, texture, metres per repeat, tone, relief.
+    struct FPrint { const TCHAR* Slot; const TCHAR* Map; float Size,Tone,Relief; };
+    const FPrint Prints[]={{TEXT("floor"),TEXT("Floor"),1.2f,.9f,1.f},{TEXT("wall"),TEXT("Metal"),2.1f,.28f,.8f},{TEXT("ceiling"),TEXT("Metal"),2.4f,.22f,.7f},
+        {TEXT("door"),TEXT("Metal"),1.5f,.4f,1.f},{TEXT("console"),TEXT("Metal"),1.3f,.7f,.8f},{TEXT("seat"),TEXT("Leather"),.35f,.8f,1.3f},
+        {TEXT("wood"),TEXT("Wood"),.9f,1.2f,1.f},{TEXT("paper"),TEXT("Wood"),1.f,0.f,0.f}};
+    const FPrint* Print=nullptr;
+    for (const FPrint& P : Prints) if (Slot==P.Slot) Print=&P;
+    UMaterialInterface* Parent=LoadObject<UMaterialInterface>(nullptr,Print ? TEXT("/Game/Baltic/M_Room") : TEXT("/Game/Baltic/M_Ship"));
     UMaterialInstanceDynamic* M=UMaterialInstanceDynamic::Create(Parent,this);
     FCoat Coat{TEXT(""),FColor(150,150,150),.5f,0,0,0};
     bool bKnown=false;
@@ -43,6 +52,12 @@ UMaterialInterface* AHarborController::ShipCoat(FName Slot)
     M->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(Coat.Tint));
     M->SetVectorParameterValue(TEXT("Finish"),FLinearColor(Coat.Rough,Coat.Metal,Coat.Glow));
     M->SetScalarParameterValue(TEXT("TypeID"),Coat.Type);
+    if (Print)
+    {
+        M->SetTextureParameterValue(TEXT("Detail"),LoadObject<UTexture>(nullptr,*FString::Printf(TEXT("/Game/Baltic/Tex/T_Room%s"),Print->Map)));
+        M->SetVectorParameterValue(TEXT("Print"),FLinearColor(Print->Size,Print->Tone,Print->Relief));
+        M->SetScalarParameterValue(TEXT("IsChart"),Slot==TEXT("paper") ? 1.f : 0.f);
+    }
     ShipCoats.Add(Slot,M);
     return M;
 }
@@ -157,7 +172,7 @@ void AHarborController::PresentShip()
     {
         Lamp->SetVisibility(bRoom);
         Lamp->SetLightColor(LampTint);
-        Lamp->SetIntensity(bDim ? .25f : FMath::Lerp(.8f,9.f,Day));
+        Lamp->SetIntensity(bDim ? .25f : FMath::Lerp(.8f,5.f,Day));
     }
     if (!bRoom) return;
     auto Lever=[](UStaticMeshComponent* C,double Value) { if (C) C->SetRelativeRotation(FRotator(-Value*40,0,0)); };

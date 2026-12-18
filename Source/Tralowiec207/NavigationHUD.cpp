@@ -104,6 +104,7 @@ void AHarborHUD::DrawNavigation(const AHarborController& PC)
     Box(30,662,501,36,Navy);
     Caption(FString::Printf(TEXT("L  %+.0f %%     P  %+.0f %%      Ster  %+.0f°      Widok  %+.0f°     ×%d"),
         100*S.portCmd,100*S.stbdCmd,S.rudder/Harbor::Rad,PC.ViewTurn(),PC.Magnification),45,671,14,Salt,true);
+    EngineBars(S,206,474);
     Box(734,662,516,36,Navy);
     Caption(TEXT("V  Widok     F12  Orbita     Tab  Mapa     F11  Przyrządy     9  Ukryj     M  Menu"),748,672,13,Salt);
 }

@@ -105,7 +105,7 @@ class Graph:
 # Harbor::waveAt, so the hull rides the visible surface. Shorter waves only add shape.
 waves = """
 struct BalticWaves {
-    float3 Off; float2 Grad; float Crest;
+    float3 Off; float2 Grad; float Crest; float Part;
     void one(float2 p,float2 d,float k,float ph,float a,float q,float w) {
         float s,c; sincos(ph-k*dot(p,d),s,c); a*=w;
         Off+=float3(d*(-q*a*c),a*s);
@@ -114,7 +114,7 @@ struct BalticWaves {
     }
     void sum(float2 p,float dist,float4 A,float4 B,float4 Sea,float clock,float lo,float hi) {
         Off=0; Grad=0; Crest=0;
-        float k=A.z, len=6.2832/max(k,1e-4), amp=Sea.x;
+        float k=A.z, len=6.2832/max(k,1e-4), amp=Sea.x*Part;
         if (amp>1e-4) {
             one(p,A.xy,k,A.w,amp*.69,.62,1-smoothstep(lo*len,hi*len,dist));
             one(p,B.xy,B.z,B.w,amp*.31,.62,1-smoothstep(lo*len*.53,hi*len*.53,dist));
@@ -124,7 +124,7 @@ struct BalticWaves {
                 float kk=k/ratio[i], L=len*ratio[i], s,c; sincos(spin[i],s,c);
                 float2 d=float2(A.x*c-A.y*s,A.x*s+A.y*c);
                 float keep=Crest;
-                one(p,d,kk,sqrt(9.81*kk)*clock+i*2.1,amp*.2*ratio[i]*(1+.35*sin(i*1.7)),.8,1-smoothstep(lo*L,hi*L,dist));
+                one(p,d,kk,sqrt(9.81*kk)*clock+i*2.1,amp*(i<2?.22:.22+.24*saturate(Sea.x*.6-.2))*ratio[i]*(1+.35*sin(i*1.7)),.8,1-smoothstep(lo*L,hi*L,dist));
                 if (i>2) Crest=lerp(keep,Crest,.25);     // short waves only roughen the breaking line
             }
         }
@@ -134,11 +134,68 @@ struct BalticWaves {
             float s,c; sincos(j*1.3-.9,s,c);
             float2 d=float2(A.x*c-A.y*s,A.x*s+A.y*c); float kk=6.2832/L2[j];
             float calm=Crest;
-            one(p,d,kk,sqrt(9.81*kk)*clock+j,Sea.y*L2[j],.7,1-smoothstep(lo*L2[j],hi*L2[j],dist));
+            one(p,d,kk,sqrt(9.81*kk)*clock+j,Sea.y*L2[j]*(.35+.65*saturate(Part*3)),.7,1-smoothstep(lo*L2[j],hi*L2[j],dist));
             Crest=calm;      // ripples never break
         }
     }
 } bw;
+"""
+
+# The shore. Coast holds the signed distance to the shoreline and the shelter of Harbour::shelterAt, 12 m per texel.
+# On the shoals the wave feels the bottom: it slows down, turns its crest along the beach, breaks where its height
+# reaches seven tenths of the depth and runs up the sand as foam. Breakwaters stand in deep water and only cut it.
+shore = """
+struct BalticShore {
+    float D,Lee,Hard,Break,H; float2 To;
+    void find(Texture2D Map,SamplerState S,float4 At,float2 p,float4 Sea,float2 wind) {
+        D=1000; Lee=1; To=0; Hard=0; Break=0; H=2*Sea.x;
+        if (At.z<=0) return;
+        float2 uv=float2((p.y-At.y)*At.w,(p.x-At.x)*At.z);
+        if (any(saturate(uv)!=uv)) return;
+        float2 c=Map.SampleLevel(S,uv,0).xy; D=c.x; Lee=c.y;
+        float2 e=float2(14*At.w,14*At.z);
+        To=float2(Map.SampleLevel(S,uv+float2(0,e.y),0).x-Map.SampleLevel(S,uv-float2(0,e.y),0).x,
+                  Map.SampleLevel(S,uv+float2(e.x,0),0).x-Map.SampleLevel(S,uv-float2(e.x,0),0).x)/28;
+        Hard=smoothstep(-1060,-940,p.x)*smoothstep(-620,-540,p.y)*(1-smoothstep(1300,1380,p.y));
+        Hard=max(Hard,1-smoothstep(.3,.5,Lee));
+        H*=Lee*lerp(.4,1,smoothstep(-.6,.4,dot(-To,wind)));
+        Break=(1-Hard)*smoothstep(.32,.72,H/depth(D));
+    }
+    float depth(float d) { return .22+.017*max(d,0); }
+    // How much of the open-sea wave train is left here.
+    float part() {
+        float wall=lerp(min(1,1.25/max(H*.62,.01)),1,smoothstep(4,70,D));
+        return Lee*lerp((1-Break)*smoothstep(2,60,D),wall,Hard)*smoothstep(-7,1,D);
+    }
+    float phase(float2 p,float d,float w,float t) {
+        float run=2/(.017*3.132)*(sqrt(depth(d))-.469);
+        float ragged=.55*sin(p.x*.071+1.1*sin(p.y*.051))+.45*sin(p.y*.083-p.x*.038)+1.5*sin(p.x*.021+1.3*sin(p.y*.013))+1.2*sin(p.y*.029-.9*sin(p.x*.017));
+        return w*(t+run)+ragged;
+    }
+    float crest(float2 p,float d,float w,float t) {
+        float a=phase(p,d,w,t), top=min(H*1.15,.72*depth(d));
+        float set=.60+.22*sin(a*.143+p.x*.006-p.y*.009)+.18*sin(p.x*.047+a*.31)*sin(p.y*.041-a*.23);
+        a+=.85*sin(a);                                   // a steep face towards the beach, a long back
+        float s=.5+.5*cos(a);
+        return top*set*(s*s*(1.5-.5*s)-.34);
+    }
+    float lift(float2 p,float w,float t) { return Break>0 ? Break*crest(p,D,w,t)*smoothstep(-9,0,D) : 0; }
+    // The water keeps below the ground behind the shoreline, whatever the sea does.
+    float sink() { return 1.3*saturate(-D/9-.35); }
+    float slope(float2 p,float w,float t) { return Break>0 ? Break*(crest(p,D+.6,w,t)-crest(p,D-.6,w,t))/1.2 : 0; }
+    // Foam: a white roller on the face, its carpet behind, a lace edge on the sand.
+    float foam(float2 p,float w,float t,float4 n) {
+        // Against stone there is no beach to run up: the sea churns white along the foot of the wall.
+        float churn=Hard*smoothstep(.45,1.9,H)*exp(-max(D-3.5,0)/(3+3.4*H))*(.6+.9*n.r)*(.72+.28*sin(w*t+p.x*.11-p.y*.07));
+        if (Break<=0) return saturate(churn);
+        float a=phase(p,D,w,t), since=frac(a/6.2832+.06);
+        // A breaker tears into pieces along its crest. In a gale the water between them stays white.
+        float storm=smoothstep(1,3.6,H), torn=smoothstep(.30-.22*storm,.66-.25*storm,n.g+.28*sin(a*.31+p.x*.023+p.y*.019));
+        float roll=smoothstep(0,.05,since)*exp(-since*(5.2-2.2*storm))*torn;
+        float carpet=(.24+.36*storm)*exp(-since*1.1)*(.35+.9*n.r);
+        return churn+Break*saturate(1.15*roll+carpet+.30*exp(-max(D,0)/5))*smoothstep(.10,.5,H);
+    }
+} bs;
 """
 
 # Bow wave and the trough along the sides, in ship coordinates (metres).
@@ -191,25 +248,30 @@ def water():
     for name in ('WaveA','WaveB','SeaShape','Clock'):
         g.add(name,u.MaterialExpressionVectorParameter,parameter_name=name,default_value=u.LinearColor(1,0,0,0))
     # Four-component parameters reach custom code through an append of RGB and A.
-    for name in ('WaveA','WaveB','SeaShape','Clock','WakeAt'):
+    g.add('Coast',u.MaterialExpressionTextureObjectParameter,parameter_name='Coast',texture=u.load_asset('/Engine/EngineResources/Black'),sampler_type=SAMPLER)
+    g.add('CoastAt',u.MaterialExpressionVectorParameter,parameter_name='CoastAt',default_value=u.LinearColor(0,0,0,0))
+    for name in ('WaveA','WaveB','SeaShape','Clock','WakeAt','CoastAt'):
         j=g.add(name+'4',u.MaterialExpressionAppendVector,-1700)
         assert library.connect_material_expressions(g.inputs[name],'',j,'A') and library.connect_material_expressions(g.inputs[name],'A',j,'B'),name
     # Clock: simulated seconds, engine time when it was set, simulation rate. Keeps motion vectors right.
-    g.code('Lift',3,'Flat Eye Sec WaveA4 WaveB4 SeaShape4 Clock4 ShipPos BowDir SeaState',waves+bow+"""
+    g.code('Lift',3,'Flat Eye Sec WaveA4 WaveB4 SeaShape4 Clock4 ShipPos BowDir SeaState Coast CoastAt4',waves+shore+bow+"""
 float2 p=Flat.xy*.01; float dist=length(Flat-Eye)*.01;
 float dt=(Sec-Clock4.y)*Clock4.z; float4 A=WaveA4,B=WaveB4;
 A.w+=sqrt(9.81*max(A.z,0))*dt; B.w+=1.37*sqrt(9.81*max(A.z,0))*dt;
+bs.find(Coast,CoastSampler,CoastAt4,p,SeaShape4,A.xy); bw.Part=bs.part();
 bw.sum(p,dist,A,B,SeaShape4,Clock4.x+dt,4,11);
-float3 o=bw.Off; o.z+=bb.lift(p,ShipPos,BowDir.xy,SeaState.y)*(1-smoothstep(120,220,dist));
+float3 o=bw.Off; o.z+=bs.lift(p,sqrt(9.81*max(A.z,0)),Clock4.x+dt)*(1-smoothstep(700,1500,dist))-bs.sink(); o.z+=bb.lift(p,ShipPos,BowDir.xy,SeaState.y)*(1-smoothstep(120,220,dist));
 return o*100;
 """,-1500)
-    g.code('Surface',4,'Flat Eye Sec WaveA4 WaveB4 SeaShape4 Clock4 ShipPos BowDir SeaState Ocean Foam Wake WakeAt4',waves+bow+"""
+    g.code('Surface',4,'Flat Eye Sec WaveA4 WaveB4 SeaShape4 Clock4 ShipPos BowDir SeaState Ocean Foam Wake WakeAt4 Coast CoastAt4',waves+shore+bow+"""
 float2 p=Flat.xy*.01; float3 ray=(Flat-Eye)*.01; float dist=length(ray);
 float dt=(Sec-Clock4.y)*Clock4.z; float4 A=WaveA4,B=WaveB4;
 A.w+=sqrt(9.81*max(A.z,0))*dt; B.w+=1.37*sqrt(9.81*max(A.z,0))*dt;
 float t=Clock4.x+dt;
+bs.find(Coast,CoastSampler,CoastAt4,p,SeaShape4,A.xy); bw.Part=bs.part();
 bw.sum(p,dist,A,B,SeaShape4,t,40,170);
-float2 grad=bw.Grad;
+float ws=sqrt(9.81*max(A.z,0));
+float2 grad=bw.Grad+bs.To*bs.slope(p,ws,t)*(1-smoothstep(250,900,dist));
 float e=.6, near=1-smoothstep(120,220,dist);
 if (near>0) grad+=near*float2(bb.lift(p+float2(e,0),ShipPos,BowDir.xy,SeaState.y)-bb.lift(p-float2(e,0),ShipPos,BowDir.xy,SeaState.y),
                               bb.lift(p+float2(0,e),ShipPos,BowDir.xy,SeaState.y)-bb.lift(p-float2(0,e),ShipPos,BowDir.xy,SeaState.y))/(2*e);
@@ -236,16 +298,23 @@ float wash=exp(-pow(max(0,y-beam)*1.15,2))*smoothstep(-21,-12,x)*(1-smoothstep(1
 float arm=exp(-pow((y-(1.2+.34*max(0,18.6-x)))*(.72-.006*max(0,10-x)),2))*smoothstep(-46,12,x)*(1-smoothstep(16,19.5,x));
 float4 f0=Texture2DSample(Foam,FoamSampler,p/19+bw.Off.xy*.03);
 float4 f1=Texture2DSample(Foam,FoamSampler,p/5.3-float2(t*.006,t*.004));
-float4 f2=Texture2DSample(Foam,FoamSampler,q/float2(70,24)-float2(t*.012,0));
+float4 f2=Texture2DSample(Foam,FoamSampler,q/float2(88,15)-float2(t*.012,0));
 // Breakers are long along the crest and torn along the wind.
 float4 f3=Texture2DSample(Foam,FoamSampler,q/float2(31,83)-float2(t*.011,0));
-float breaking=.92*smoothstep(.12,.46,bw.Crest*(.45+1.3*f3.g))*smoothstep(.20,.60,SeaState.x)*smoothstep(.25,.75,f2.g+.35*SeaState.x);
-float gale=smoothstep(.55,1,SeaState.x)*smoothstep(.55,.95,f2.a)*.42;
+// Share of white water after Monahan: 0.00000384 U^3.41, with U the wind in m/s.
+float U=.836*pow(10*SeaState.x,1.5), share=saturate(3.84e-6*pow(U,3.41))*saturate(.15+bs.Lee);
+float steep=bw.Crest/max(A.z*SeaShape4.x*bs.Lee,1e-3);
+float top=lerp(1.75,.36,sqrt(saturate(share/.28)));
+float breaking=smoothstep(top,top+.75,steep*(.55+.5*f2.g)+1.3*(f3.g-.5))*smoothstep(.0004,.004,share)*(.30+.75*f1.g)*(.52+.75*f0.r);
+// Behind the crest old foam thins out, in a gale the wind draws it into streaks.
+float old=smoothstep(top-1.0,top+.5,steep+1.3*(f2.r-.5))*saturate(share*5);
+float gale=smoothstep(.02,.22,share)*smoothstep(.40,.80,f2.a)*.46+.34*old;
 float cover=saturate(breaking+gale+speed*(1.05*wash+.75*arm)+trail.r);
+cover=max(cover*lerp(1,.5,bs.Break),bs.foam(p,ws,t,Texture2DSample(Foam,FoamSampler,p/float2(118,97)+float2(t*.0015,0))));
 float lace=saturate(.62*f1.r+.38*f0.r+.22*f1.b);
 float4 f4=Texture2DSample(Foam,FoamSampler,p/1.9+float2(t*.011,-t*.007));
 lace=saturate(lace*.82+(.34*f4.r+.12*f4.b)*(1-smoothstep(40,130,dist)));
-float foam=smoothstep(.04,.95,cover*1.30-(1-lace)*.92);
+float foam=smoothstep(.04,1.05,cover*1.30-(1-lace)*1.02);
 foam=lerp(foam,cover*.42,smoothstep(90,900,dist));      // sub-pixel foam far away becomes a tint
 return float4(grad,foam,trail.g);
 """,-1200)
@@ -259,7 +328,7 @@ r.z=r.z<k ? k*exp(min(0,(r.z-k)/k))+.012 : r.z+.012;
 return v.z>.01 ? normalize(v+normalize(r)) : n;
 """,-800)
     g.code('White',1,'Surface','return saturate(Surface.z);',-800)
-    g.code('Deep',3,'Surface','return lerp(float3(.30,.36,.37),float3(.83,.88,.89),saturate(Surface.z*1.5));',-800)
+    g.code('Deep',3,'Surface','return lerp(float3(.30,.36,.37),float3(.83,.88,.89),pow(saturate(Surface.z*1.12),.8));',-800)
     # Slopes lost to distance return as roughness, so the far sea keeps its broad sun glitter.
     g.code('Finish',1,'Surface Flat Eye SeaShape4',"""
 float dist=length(Flat-Eye)*.01, lost=smoothstep(8,900,dist);
@@ -267,8 +336,13 @@ float mss=.0009+.05*SeaShape4.z*SeaShape4.z*lost;
 return clamp(lerp(pow(2*mss,.25)*.86,.62,saturate(Surface.z)),.045,.8);
 """,-800)
     # Baltic water: green-brown coastal absorption. Units are 1/cm. Aerated wake scatters more.
-    g.code('Scatter',3,'Surface','return float3(.00011,.00025,.00022)*(1+2.6*saturate(Surface.w)+5*saturate(Surface.z));',-800)
-    g.code('Absorb',3,'Surface','return float3(.0098,.0036,.0047);',-800)
+    # Surf stirs up the sand, so the shoals turn from olive to a milky beige as the sea grows.
+    g.code('Silt',1,'Flat Coast CoastAt4 SeaShape4 WaveA4',shore+"""
+bs.find(Coast,CoastSampler,CoastAt4,Flat.xy*.01,SeaShape4,WaveA4.xy);
+return (1-bs.Hard)*smoothstep(190,0,bs.D)*(.25+.75*smoothstep(.3,2.4,bs.H))*step(1e-9,CoastAt4.z);
+""",-1000)
+    g.code('Scatter',3,'Surface Silt','return lerp(float3(.00017,.00022,.00015),float3(.0021,.00185,.00135),Silt)*(1+2.6*saturate(Surface.w)+5*saturate(Surface.z));',-800)
+    g.code('Absorb',3,'Surface Silt','return lerp(float3(.0082,.0056,.0098),float3(.0016,.0020,.0040),Silt);',-800)
     g.code('Phase',1,'Surface','return .25;',-800)
     g.code('Under',3,'Surface','return 1;',-800)
     out=g.add('Volume',u.MaterialExpressionSingleLayerWaterMaterialOutput,-400)
@@ -388,6 +462,27 @@ if (TypeID==2) {
 return lit;
 """,-700)
     g.save(BASE_COLOR='Albedo',ROUGHNESS='Smooth',METALLIC='Metal',EMISSIVE_COLOR='Glow',NORMAL='Nrm')
+
+def room():
+    """Surfaces of the bridge room from CC0 photographs; the mesh stores metres in its UV."""
+    g=Graph('M_Room')
+    g.add('TexCoord0',u.MaterialExpressionTextureCoordinate)
+    g.add('Detail',u.MaterialExpressionTextureObjectParameter,parameter_name='Detail',texture=assets.load_asset(folder+'/Tex/T_RoomMetal'),sampler_type=SAMPLER)
+    g.add('Chart',u.MaterialExpressionTextureObjectParameter,parameter_name='Chart',texture=assets.load_asset(folder+'/Tex/T_RoomChart'),sampler_type=SAMPLER)
+    g.vec('Color',(.5,.5,.5))
+    g.vec('Finish',(.5,0,0))        # roughness, metalness, emission
+    g.vec('Print',(1,1,1))          # metres per repeat, strength of the tone, strength of the relief
+    g.scalar('IsChart',0)
+    g.code('Tex',4,'TexCoord0 Detail Print','return Texture2DSample(Detail,DetailSampler,TexCoord0/Print.x);')
+    g.code('Skin',3,'Tex Color Print TexCoord0 Chart IsChart',"""
+if (IsChart>.5) return pow(saturate(Texture2DSample(Chart,ChartSampler,float2((TexCoord0.x-4.065)/.55>2?0:(1-TexCoord0.y-.75)/.8,(TexCoord0.x-4.065)/.55)).rgb),2.2)*.92;
+return saturate(Color*(1+(Tex.a*2-1)*Print.y));
+""",-700)
+    g.code('Nrm',3,'Tex Print','float2 n=(Tex.rg*2-1)*Print.z; return normalize(float3(n,1));',-700)
+    g.code('Smooth',1,'Tex Finish','return clamp(Finish.x+(Tex.b-.5)*.35,.08,.97);',-700)
+    g.code('Metal',1,'Finish','return Finish.y;',-700)
+    g.code('Glow',3,'Finish Color','return Finish.z*Color;',-700)
+    g.save(BASE_COLOR='Skin',NORMAL='Nrm',ROUGHNESS='Smooth',METALLIC='Metal',EMISSIVE_COLOR='Glow')
 
 def ensign():
     g=Graph('M_Flag',two_sided=True,shading_model=u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
@@ -532,6 +627,28 @@ return k.x*k.x*k.y*(Fall.z<.4?.8:.5)*smoothstep(.9,2.6,d)*(1-smoothstep(9,13,d))
 """)
     g.save(EMISSIVE_COLOR='Color',OPACITY='Fade',WORLD_POSITION_OFFSET='Drift')
 
+def spray():
+    """Clouds of drops thrown up by the bow and the breakwaters, see Spray.cpp."""
+    g=Graph('M_Spray',shading_model=u.MaterialShadingModel.MSM_UNLIT,two_sided=True,
+            blend_mode=u.BlendMode.BLEND_TRANSLUCENT,used_with_instanced_static_meshes=True)
+    g.add('TexCoord0',u.MaterialExpressionTextureCoordinate)
+    g.add('Alpha',u.MaterialExpressionPerInstanceCustomData,data_index=0,const_default_value=0)
+    g.add('Seed',u.MaterialExpressionPerInstanceCustomData,data_index=1,const_default_value=0)
+    g.add('Pos',u.MaterialExpressionWorldPosition)
+    g.add('Eye',u.MaterialExpressionCameraPositionWS)
+    g.add('Soft',u.MaterialExpressionDepthFade,fade_distance_default=45)
+    g.vec('Color',(.6,.65,.68))
+    g.tex('Foam')
+    g.code('Cloud',1,'TexCoord0 Alpha Seed Foam Pos Eye Soft',"""
+float2 q=TexCoord0, o=float2(frac(Seed*.731),frac(Seed*.417)); float d=length(q*2-1);
+// Torn cloud drawn out along the throw, with a grain of drops.
+float a=Texture2DSample(Foam,FoamSampler,q*float2(.23,.17)+o).g, b=Texture2DSample(Foam,FoamSampler,q*float2(.83,.5)+o.yx).g;
+float s=Texture2DSample(Foam,FoamSampler,q*float2(.6,.22)+o).a, g=Texture2DSample(Foam,FoamSampler,q*float2(.9,.6)+o).b;
+float k=smoothstep(0,.7,(1-d)*1.2+(.5*a+.3*b+.2*s-.56)*1.9-.12)*smoothstep(0,.35,1-d)*(.5+.6*s)*(.8+.9*(g-.35));
+return saturate(Alpha*k)*Soft*smoothstep(1.2,5,length(Pos-Eye)*.01);
+""")
+    g.save(EMISSIVE_COLOR='Color',OPACITY='Cloud')
+
 # Facades and pavings of the town. The pattern number comes with the mesh (Tools/city_mesh.py).
 town = noise+"""
 struct BalticTown {
@@ -586,7 +703,7 @@ struct BalticTown {
         else if (k==13) { C*=(.45+1.1*A.a)*(.7+.6*bn.f(p.xy*.5+p.z)); R=.92-.45*(1-smoothstep(.3,1.3,p.z)); C*=lerp(.42,1,smoothstep(.25,1.2,p.z)); }
         else if (k==14) { C*=.90+.16*bn.f(uv*.6); R=.30; }
         else if (k==15) { C*=(.55+.9*B.b)*(.62+.76*bn.f(p.xy*.045)); C=lerp(C,C*float3(1.25,1.08,.72),saturate(bn.f(p.xy*.021+9)*1.6-.5)); R=.95; }
-        else if (k==16) { C*=(.86+.28*A.b)*(.86+.26*bn.f(p.xy*.10))*lerp(.56,1,smoothstep(.15,.9,p.z)); R=lerp(.45,.96,smoothstep(.15,.8,p.z)); }
+        else if (k==16) { C*=(.86+.28*A.b)*(.86+.26*bn.f(p.xy*.10))*lerp(float3(.50,.53,.60),float3(1,1,1),smoothstep(.2,1.1,p.z)); R=lerp(.45,.96,smoothstep(.15,.8,p.z)); }
         else if (k==19) {
             const float3 q[10]={float3(.78,.79,.78),float3(.78,.79,.78),float3(.42,.44,.46),float3(.42,.44,.46),float3(.02,.02,.025),float3(.05,.055,.06),float3(.035,.075,.20),float3(.33,.02,.02),float3(.12,.15,.17),float3(.40,.36,.28)};
             C=paint*q[min(9,(int)(own*10))]; R=.24;
@@ -632,22 +749,25 @@ def people():
     g.add('Own',u.MaterialExpressionPerInstanceRandom)
     g.add('Sec',u.MaterialExpressionTime)
     g.add('Pace',u.MaterialExpressionPerInstanceCustomData,data_index=0,const_default_value=0)     # 0 stands, 1 walks
+    g.add('Team',u.MaterialExpressionPerInstanceCustomData,data_index=1,const_default_value=0)     # 0 ship, 1 shore
+    # A pace below zero is a place in the cycle set by the game: -1 the start, -2 the end.
     g.code('Step',3,'U0 U1 U2 Own Sec Pace',"""
-float s,c; sincos(6.2832*(Sec*.92+Own*7),s,c);
+float s,c; sincos(6.2832*(Pace<0 ? -1-Pace : Sec*.92+Own*7),s,c); if (Pace<0) Pace=1;
 float3 o=float3(U0.xy,U1.x)*c+float3(U1.y,U2.xy)*s; o.y=-o.y;
 return o*100*Pace;
 """)
     g.turn('Move','Step','INSTANCE','WORLD')
-    g.code('Skin',3,'Paint U3 Own',"""
+    g.code('Skin',3,'Paint U3 Own Team',"""
 float3 c=pow(abs(Paint),2.2); int k=(int)round(U3.x);
 const float3 q[8]={float3(.75,.74,.70),float3(.05,.09,.20),float3(.42,.05,.05),float3(.09,.10,.11),float3(.55,.40,.10),float3(.10,.26,.22),float3(.55,.22,.28),float3(.28,.42,.55)};
-if (k>0) c=lerp(c,q[(int)(frac(Own*(k==1?13.7:29.3))*7.99)],.8);
+if (k>2) { if (Team>.5) c=k==3?float3(.62,.72,.02):k==4?float3(.80,.52,.03):float3(.045,.05,.055); }
+else if (k>0) c=lerp(c,q[(int)(frac(Own*(k==1?13.7:29.3))*7.99)],.8);
 return c;
 """)
     g.code('Dull',1,'Own','return .82;')
     g.save(BASE_COLOR='Skin',ROUGHNESS='Dull',WORLD_POSITION_OFFSET='Move')
 
 only=set(filter(None,__import__('os').environ.get('BALTIC_ONLY','').split(',')))
-for make in (sky,water,wake,ship,ensign,display,foliage,surface,rain,city,people):
+for make in (sky,water,wake,ship,room,ensign,display,foliage,surface,rain,spray,city,people):
     if not only or make.__name__ in only: make()
 u.log('Baltic materials finished')

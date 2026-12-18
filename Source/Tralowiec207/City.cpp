@@ -542,6 +542,7 @@ void AHarborController::PresentCity()
             }
             Bathers.Put(I,Pose,0);
         }
+        Bathers.Show();
         BeachUpdate=-1;
     }
     if (Guests && Sim.time>=BeachUpdate)
@@ -685,7 +686,31 @@ void AHarborController::CityReviewStep(float Dt)
         {TEXT("13_Promenada"),{-1180,60,10},{-1060,-160,4},58,650,2,190,0},
         {TEXT("14_WejscieZMorza"),{330,-225,9},{-420,-60,8},50,1000,3,190,0},
         {TEXT("15_Jesien"),{-1250,60,9},{-1500,-300,10},60,960,4,290,0},
-        {TEXT("16_Ladowanie"),{-2672,-861,7},{-2699,-851,2},70,700,2,190,5}};
+        {TEXT("16_Ladowanie"),{-2672,-861,7},{-2699,-851,2},70,700,2,190,5},
+        {TEXT("17_PlazaSztorm"),{-805,-1120,6},{-780,-1350,0},62,780,10,190,0},
+        {TEXT("18_PlazaPrzyboj"),{-805,-1120,6},{-780,-1350,0},62,780,5,190,0},
+        {TEXT("19_MlynySztorm"),{-345,-62,9},{-424,-170,5},60,780,10,190,0},
+        {TEXT("20_MorzeSztorm"),{2500,-900,9},{2800,-1300,0},65,780,10,190,0},
+        {TEXT("21_PlazaZMorza"),{-430,-1500,14},{-900,-1560,8},60,780,2,190,0},
+        {TEXT("22_PlazaZGory"),{-520,-1250,150},{-980,-1650,0},62,780,8,190,0},
+        {TEXT("23_Morze5"),{2500,-900,9},{2800,-1300,0},65,780,5,190,0},
+        // The ship itself: eye and target are relative to it, ahead and to starboard.
+        {TEXT("24_OkretSztorm"),{44,30,6},{4,0,4},52,780,9,190,6},
+        {TEXT("25_OkretDziob"),{30,-17,5},{14,0,3},55,780,7,190,6},
+        {TEXT("26_OkretMorze4"),{-50,38,11},{0,0,5},50,900,4,190,6},
+        {TEXT("27_OkretBurta"),{6,-62,7},{0,0,6},50,900,2,190,6},
+        {TEXT("28_CumyRzut"),{23.5,5.6,3.6},{11,-1,2.2},58,760,1,190,101},
+        {TEXT("29_CumyPoler"),{21,6.4,3.4},{13,.2,1.9},52,760,1,190,103},
+        {TEXT("30_CumyCztery"),{30,9,9},{0,-1,1},58,760,1,190,110},
+        {TEXT("31_Pomost"),{9.5,-6.5,9.6},{3.4,0,7.2},48,780,3,190,6},
+        {TEXT("32_Tral"),{-27,8.5,6.2},{-14.5,.5,2.6},50,780,3,190,7},
+        {TEXT("33_Smiglowiec"),{-34,26,12},{-13,0,15},62,780,4,190,8},
+        {TEXT("34_Podjecie"),{-25,10,5},{-15,.6,5.5},56,780,4,190,8},
+        {TEXT("35_SmiglowiecBlisko"),{0,19,18},{-14,0,21},50,900,3,190,8},
+        {TEXT("36_Mostek"),{5.1,.25,5.75},{8.2,0,5.25},84,780,1,190,9},
+        {TEXT("37_MostekTyl"),{7.0,.2,6.0},{4.2,-.3,5.2},84,780,1,190,9},
+        {TEXT("38_DziobFala"),{27,-13,4},{14,0,3},58,780,8,190,10},
+        {TEXT("39_FalochronFala"),{-458,-232,7},{-432,-168,3},72,780,10,190,0}};
     if (CityShots.IsEmpty())
     {
         FString List;
@@ -715,6 +740,24 @@ void AHarborController::CityReviewStep(float Dt)
         if (V.Ferry==1) { Dock(1,1,84); Dock(8,0,60); }
         if (V.Ferry==2) { Dock(1,0,55); Dock(8,0,86); }
         if (V.Ferry==3) { Dock(1,0,0); W.cwait[1]=0; W.cx[1]=-2650; W.cy[1]=-1150; W.cleg[1]=4; W.cyaw[1]=105*Harbor::Rad; W.cu[1]=5.4; }
+        if (V.Ferry>=6 && V.Ferry<100) { Sim.x=2500; Sim.y=-900; Sim.yaw=Sim.windFrom+.35; Sim.u=6.5; Sim.portCmd=Sim.stbdCmd=Sim.port=Sim.stbd=.75; }
+        if (V.Ferry>=100)
+        {
+            StartAttempt(false,0);
+            Harbor::setClock(Sim,V.Clock);
+            Sim.day=V.Day;
+            bClean=true;
+            Sim.x=0; Sim.y=-4.6; Sim.yaw=0; Sim.u=0;
+            Harbor::sendLines(Sim);
+        }
+        if (V.Ferry==9) ViewIndex=4;
+        if (V.Ferry==7) { Sim.u=3; Sim.portCmd=Sim.stbdCmd=.3; Sim.gear=Harbor::GearDeploying; Sim.gearOut=.2; }
+        if (V.Ferry==8)
+        {
+            Sim.mission=8; Sim.u=2.5; Sim.portCmd=Sim.stbdCmd=.3; CampaignId=7;
+            Campaign.stage=4; Campaign.heliX=Harbor::pointX(Sim,-14,0); Campaign.heliY=Harbor::pointY(Sim,-14,0); Campaign.heliZ=20;
+            Campaign.heliYaw=Sim.yaw; Campaign.hoist=CityShots[CityShot]==32 ? 5 : 22;
+        }
         if (V.Ferry==5) { Dock(8,1,54); Dock(1,1,60); }
     }
     ReviewEye=V.Eye; ReviewAt=V.At; ReviewFov=V.Fov;
@@ -724,8 +767,22 @@ void AHarborController::CityReviewStep(float Dt)
         ReviewAt=FVector(WorldState.cx[6],WorldState.cy[6],8);
         ReviewEye=ReviewAt+FVector(105*C+95*S,105*S-95*C,4);
     }
+    if (V.Ferry>=6 && V.Ferry<100)
+    {
+        const double C=FMath::Cos(Sim.yaw),S=FMath::Sin(Sim.yaw);
+        auto Beside=[&](const FVector& P) { return FVector(Sim.x+P.X*C-P.Y*S,Sim.y+P.X*S+P.Y*C,P.Z); };
+        ReviewEye=Beside(V.Eye); ReviewAt=Beside(V.At);
+    }
     ReviewClock+=Dt;
-    if (ReviewClock<(CityShot==0 ? 7.:5.)) return;
+    // The mooring shots wait for their moment: seconds after the order.
+    if (V.Ferry>=100 ? Sim.hauling<V.Ferry-100 || ReviewClock<.5 : ReviewClock<(CityShot==0 ? 7.:5.)) return;
+    if (V.Ferry==10 && Puffs.Num()<90 && ReviewClock<25) return;        // wait for the bow to fall into a wave
+    if (CityShots[CityShot]==38 && ReviewClock<40)                       // wait for a sea to hit the stones
+    {
+        int32 Near=0;
+        for (const FSprayPuff& P : Puffs) Near+=P.At.Z>3 && FVector::DistSquared2D(P.At,ReviewAt)<FMath::Square(45.);
+        if (Near<14) return;
+    }
     FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("City_%s.png"),V.Name),false,false,false);
     ++CityShot;
     ReviewClock=0;

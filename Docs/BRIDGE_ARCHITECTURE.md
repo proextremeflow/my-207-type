@@ -32,7 +32,7 @@ The bridge changes the ship only through commands that already exist: `portCmd`,
 
 ## Telegraph and model compatibility
 
-The keyboard has always changed each engine command in steps of 0.2 between −1 and 1. That is 11 positions per engine, which map directly to the 11 telegraph orders from full astern (−5) to full ahead (+5). No new engine model was added. Shaft response, thrust and the docking demo (43.38 s, 88/100) are unchanged.
+The keyboard has always changed each engine command in steps of 0.2 between −1 and 1. That is 11 positions per engine, which map directly to the 11 telegraph orders from full astern (−5) to full ahead (+5). No new engine model was added. Shaft response, thrust and the docking demo (43.38 s, 88/100 at that time) were unchanged.
 
 ## Interiors, first-person movement and VR (prepared, not implemented)
 

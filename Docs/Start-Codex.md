@@ -17,7 +17,7 @@ Bieżący stan opisuje [CODEX_HANDOFF.md](CODEX_HANDOFF.md). Pierwsza sesja na P
 
 - [ ] `Tralowiec207Editor Win64 Development` kompiluje się i uruchamia bez błędu ładowania modułu.
 - [ ] Play tworzy basen i okręt. W grze kadłub ma około 3847 cm długości, dziób jest skierowany w +X, nabrzeże znajduje się po prawej.
-- [ ] `T` kończy się komunikatem o zacumowaniu po około 43,4 s czasu symulacji i wynikiem 88/100. Przebieg jest zgodny przy 30, 60 i 120 FPS.
+- [ ] `T` kończy się komunikatem o zacumowaniu po około 47,3 s czasu symulacji i wynikiem 89/100. Przebieg jest zgodny przy 30, 60 i 120 FPS.
 - [ ] Klawisze Q/Z oraz E/C działają niezależnie. X nie zatrzymuje kadłuba natychmiast. Po zwolnieniu A/D ster wraca do zera.
 - [ ] Obie cumy są widoczne po podaniu. Kolizja kończy próbę. R zeruje stan, a M przywraca menu.
 - [ ] Kamera na prawym skrzydle nie przenika przez model. Po ewentualnej zmianie geometrii należy sprawdzić również widoki z rufy i z góry.

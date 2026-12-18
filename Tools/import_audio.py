@@ -3,7 +3,7 @@ from pathlib import Path
 import unreal as u
 
 ROOT = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'BuildLocal/Audio'
-LOOPS = {'S_Woda', 'S_Wiatr', 'S_Przyboj', 'S_Maszyny', 'S_Port', 'S_Muzyka'}
+LOOPS = {'S_Woda', 'S_Wiatr', 'S_Przyboj', 'S_Maszyny', 'S_Port', 'S_Muzyka', 'S_Smiglowiec'}
 tools, assets = u.AssetToolsHelpers.get_asset_tools(), u.EditorAssetLibrary
 for wav in sorted(ROOT.glob('S_*.wav')):
     task = u.AssetImportTask()

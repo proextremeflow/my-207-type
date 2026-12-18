@@ -31,6 +31,13 @@ Ze źródeł grę uruchamia `Start.cmd` z katalogu projektu. Wymaga UE 5.8, MSVC
 - Projekt działa na D3D12 z Shader Model 6, bo tego wymaga Nanite. Starsza ścieżka D3D11 (SM5) pokazuje uproszczone siatki zastępcze.
 - Scena powstaje po włączeniu Play na mapie Entry. W kodzie `Baltic.cpp` znajdują się m.in. światła, mgła, postprocessing i detale nabrzeży. Zabudowa portu i roślinność są uproszczone, część obiektów się powtarza. Dane mapy i licencje opisuje `Docs/SOURCES.md`.
 
+## Załoga, sztorm i śmigłowiec
+
+- `Crew.cpp` ustawia marynarzy. Przy cumowaniu jedni pracują na pokładzie, drudzy na kei. Na morzu obserwatorzy z lornetkami stoją na otwartym pomoście nad sterówką, a przy trale pracuje grupa na rufie. Postacie mają dziesięć póz z `Tools/build_crew.py`.
+- Misja MAYDAY pokazuje podjęcie rannego: śmigłowiec w zawisie nad rufą, ratownik na linie, nosze i załoga na pokładzie. Śmigłowiec wzorowano na ogólnym wyglądzie maszyn ratowniczych lotnictwa morskiego. Oznaczenia są fikcyjne.
+- `Spray.cpp` tworzy bryzgi spod dziobu, przy falochronach i pył wodny zrywany z fal od około 8 stopni Beauforta.
+- Mostek używa materiału `M_Room` z teksturami metalu, skóry, drewna i wykładziny. Mapa na stole powstaje z `Swina.nav` i nie służy do nawigacji.
+
 ## Odtworzenie testu obrazu
 
 Po kompilacji celu edytora wywołaj w PowerShell z katalogu projektu poniższe polecenie. W razie innej lokalizacji UE zmień ścieżkę programu. Test zapisuje szesnaście plików `Baltic_*.png` w katalogu Screenshots oddzielnego profilu, po czym zamyka grę.
@@ -47,15 +54,15 @@ Po zmianie źródła materiałów można odtworzyć zasoby w `Content/Baltic`. W
 
 ## Test miasta i wydajności
 
-`-CityReview` zapisuje szesnaście kadrów `City_*.png` ze stałych miejsc, a `-Shots=1,5` wybiera z nich tylko podane. `-Level=0` do `-Level=3` wymusza jakość. Przebieg pomiarowy przyjmuje też `-PerfStages=6+7` i `-PerfWindow=10`.
+`-CityReview` zapisuje trzydzieści dziewięć kadrów `City_*.png` ze stałych miejsc, a `-Shots=1,5` wybiera z nich tylko podane. `-Level=0` do `-Level=3` wymusza jakość. Przebieg pomiarowy przyjmuje też `-PerfStages=6+7` i `-PerfWindow=10`.
 
 ## Weryfikacja
 
 Stan z 18 grudnia 2026 r.
 
-- C++ i JavaScript. `Tests/check.py` przeszedł w całości pod Windows z adapterem MSVC i Node. Pokaz cumowania trwał 43,38 s i zakończył się wynikiem 87,71/100.
+- C++ i JavaScript. `Tests/check.py` przeszedł w całości pod Windows z adapterem MSVC i Node. Pokaz cumowania trwa 47,33 s i kończy się wynikiem 88,64/100.
 - WebGL. Przeszły testy `browser.py`, `release.py`, `bridge_ui.py`, `interior_ui.py` i `postcard.py` w Chrome przez Playwright. Podgląd ma własny kod renderowania.
 - UE 5.8.4. Cel edytora się kompiluje, a test menu `-MenuTest` (klawiatura, mysz, pad) przeszedł 28 z 28 kroków. Samodzielny pakiet Win64 Shipping z D3D12 zapisał szesnaście ujęć 1920 × 1080. Ujęcia nowego modelu obejrzano w wersji z edytora, a z pakietu wyrywkowo. Nie wykonano przejścia pełnej kampanii.
-- Wydajność pakietu Shipping z miastem, 2560 × 1440, Ryzen 7 9800X3D i RTX 5070 Ti, trzy miejsca przy brzegu. Najwyższa jakość od 104 do 111 kl./s, wysoka od 140 do 151, niska od 377 do 390. Słabszych kart nie sprawdzono fizycznie.
+- Wydajność pakietu Shipping z miastem, 2560 × 1440, Ryzen 7 9800X3D i RTX 5070 Ti, miasto i otwarte morze. Najwyższa jakość od 96 do 104 kl./s, wysoka od 145 do 159, niska od 363 do 406, w tym sztorm 10 B na otwartym morzu. Słabszych kart nie sprawdzono fizycznie.
 - Dźwięk pakietu nagrano bezpośrednio z procesu gry: łącznie ponad 90 s na trzech poziomach jakości, bez przerw i trzasków.
-- Stabilność. UE 5.8.4 zawieszał kartę graficzną przy starcie na najwyższej jakości (8 z 24 uruchomień). Wyłączenie `r.Shadow.Virtual.NonNanite.UseHZB` usunęło błąd: 84 kolejne uruchomienia pakietu bez awarii.
+- Stabilność. UE 5.8.4 zawieszał kartę graficzną przy starcie na najwyższej jakości (8 z 24 uruchomień). Wyłączenie `r.Shadow.Virtual.NonNanite.UseHZB` usunęło błąd: 84 kolejne uruchomienia pakietu bez awarii. Pakiet z załogą i sztormem uruchomiono kolejne 24 razy na najwyższej jakości, także bez awarii.

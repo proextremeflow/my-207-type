@@ -119,7 +119,7 @@ void AHarborController::UpdateCoastalScene()
         Mark->SetVisibility(bShow);
         if (bShow) Mark->SetWorldLocation(At*100);
     }
-    TaskMarkers.Last()->SetVisibility(Sim.mission==8 && Campaign.stage>=3);
+    TaskMarkers.Last()->SetVisibility(Sim.mission==8 && Campaign.stage>=3 && HeliParts.IsEmpty());
     if (Sim.mission==8) TaskMarkers.Last()->SetWorldLocation(FVector(Campaign.heliX,Campaign.heliY,Campaign.heliZ)*100);
     // Simulate every puff, thin only the presentation.
     if (SmokePuffs->GetInstanceCount()) SmokePuffs->ClearInstances();

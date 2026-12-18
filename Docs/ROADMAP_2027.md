@@ -7,7 +7,7 @@ Terminy są kolejnością prac. Wydanie zależy od wyników prób na PC. Stan z 
 | Kolejność | Zakres | Warunek przejścia dalej |
 | --- | --- | --- |
 | 1 | Natywny cel edytora i Win64 Shipping | Play i samodzielny MY207.exe uruchamiają menu, wczytują trzy pliki danych i tworzą okręt |
-| 2 | Brak regresji dotychczasowych misji i sterowania | Pokaz 88/100, 7 startów, 6 scenariuszy klasycznych i 10 pozycji kampanii, rzeczywisty pad, wznowienie po restarcie |
+| 2 | Brak regresji dotychczasowych misji i sterowania | Pokaz 89/100, 7 startów, 6 scenariuszy klasycznych i 10 pozycji kampanii, rzeczywisty pad, wznowienie po restarcie |
 | 3 | Menu, trzy profile, zapis ręczny i automatyczny | Rozłączne wyniki i pliki, poprawna kopia przy uszkodzonym zapisie. Weryfikacja ekranu O grze |
 | 4 | Miasto, pory roku, ptaki i dźwięk | Czytelne sylwetki z wody, skala jakości, sezonowe życie plaży, przestrzenny odsłuch, brak regresji fizyki |
 | 5 | Pocztówka i Powrót do Świnoujścia | PNG bez HUD, bezpieczne wznowienie, cała nocna trasa z komunikatem końcowym |

@@ -192,6 +192,8 @@ inline int gate(const State& s)
     if (std::abs(s.portCmd)+std::abs(s.stbdCmd) > 0.01) return 5;
     return 0;
 }
+// The heaving line has to fly over and the eye has to lie on the bollard before a hawser can pull.
+constexpr double LinesFast = 4.5;
 inline void sendLines(State& s)
 {
     if (s.voyage || s.phase != Sailing || gate(s) != 0) return;
@@ -221,18 +223,29 @@ inline double gustFactor(const State& s)
 // Wind blows from windFrom (0 north, 90 deg east). Harbor and voyage share the formula.
 inline double windX(const State& s) { return -windSpeed(s)*gustFactor(s)*std::cos(s.windFrom); }
 inline double windY(const State& s) { return -windSpeed(s)*gustFactor(s)*std::sin(s.windFrom); }
-// Breakwaters, river and lagoon reduce waves. The docking basin is always sheltered.
-inline double shelter(const State& s)
+inline double ramp(double n, double lo, double hi)
 {
-    if (!s.voyage) return 0.25;
-    if (s.x < -13660.0) return 0.55;
-    if (s.x < -1150.0) return 0.3;
-    if (s.x < 150.0) return 0.6;
-    return 1.0;
+    const double t = clampTo((n-lo)/(hi-lo),0.0,1.0);
+    return t*t*(3.0-2.0*t);
 }
-// Probable wave height in metres, close to the usual Beaufort table: 0.09 m at 1, 9 m at 10.
-inline double waveHeight(const State& s) { return 0.09*s.sea*s.sea*shelter(s); }
-inline double wavePeriod(const State& s) { return 3.2 + 0.85*s.sea; }
+// Share of the open-sea wave left at a place: 1 outside, less behind the breakwaters, almost
+// nothing in the river, a little more on the lagoon. Smooth, so a wave never changes in one step.
+inline double shelterAt(double x, double y)
+{
+    const double river = 0.09 + 0.13*ramp(x,-2300.0,-1100.0) + 0.30*ramp(x,-1150.0,-250.0) + 0.48*ramp(x,-250.0,700.0);
+    const double lagoon = 0.22*(1.0-ramp(x,-13800.0,-13000.0));
+    const double beach = ramp(x,-1250.0,-950.0)*(1.0-ramp(y,-760.0,-430.0));
+    const double east = ramp(x,-2300.0,-1900.0)*ramp(y,1280.0,1700.0);
+    return river + lagoon + (1.0-river)*bigger(beach,east);
+}
+// The docking basin is always sheltered.
+inline double shelter(const State& s) { return s.voyage ? shelterAt(s.x,s.y) : 0.25; }
+// Significant wave height of the open bay. It follows the Beaufort table in light winds, then the short
+// fetch and the shallow bottom of the southern Baltic hold it back: 2.9 m at 6, 4.7 m at 10.
+inline double openWave(const State& s) { return 5.0*std::tanh(0.018*s.sea*s.sea); }
+inline double waveHeight(const State& s) { return openWave(s)*shelter(s); }
+// Baltic storm waves are short and steep, about 9 s at the strongest.
+inline double wavePeriod(const State& s) { return 2.6 + 0.65*s.sea; }
 inline double waveOmega(const State& s) { return 2.0*Pi/wavePeriod(s); }
 inline double waveNumber(const State& s) { return waveOmega(s)*waveOmega(s)/Gravity; }
 // Two deterministic wave trains travel downwind. The renderers use the same surface.
@@ -243,7 +256,7 @@ inline double waveAt(const State& s, double x, double y)
     const double k = waveNumber(s);
     const double a = w*s.time - k*(x*std::cos(d) + y*std::sin(d));
     const double b = 1.37*w*s.time - 1.8769*k*(x*std::cos(d+0.35) + y*std::sin(d+0.35)) + 1.3;
-    return 0.5*waveHeight(s)*(0.69*std::sin(a) + 0.31*std::sin(b));
+    return 0.5*openWave(s)*(s.voyage ? shelterAt(x,y) : 0.25)*(0.69*std::sin(a) + 0.31*std::sin(b));
 }
 inline double waveBody(const State& s, double a, double b) { return waveAt(s,pointX(s,a,b),pointY(s,a,b)); }
 // Representative days are also the save format. Old July/December saves still work.
@@ -466,7 +479,7 @@ inline void tick(State& s)
             const double ny = (PierY-pointY(s,a,b))/len;
             const double rate = -nx*speedX(s,a,b) - ny*speedY(s,a,b);
             const double target = norm2d(Bollard-BowX,PierY+Beam*0.5-b)-0.07;
-            const double rest = approach(bow ? s.bowRest : s.sternRest,target,0.16*Dt);
+            const double rest = s.hauling<LinesFast ? len : approach(bow ? s.bowRest : s.sternRest,target,0.16*Dt);
             // Slack rope cannot push the hull or exert a damping force.
             const double t = len > rest ? bigger(0.0,44000.0*(len-rest)+41000.0*rate) : 0.0;
             if (bow) { s.bowRest = rest; s.bowForce = t; }
@@ -480,7 +493,7 @@ inline void tick(State& s)
         }
         const bool calm = sog(s)<0.12 && closing(s)<0.10 && std::abs(s.r)<0.3*Rad;
         const bool aligned = std::abs(s.x)<1.2 && std::abs(s.yaw)<3.0*Rad && bigger(bowGap(s),sternGap(s))<1.65;
-        s.held = calm && aligned && s.hauling>3.0 ? s.held+Dt : 0.0;
+        s.held = calm && aligned && s.hauling>LinesFast+3.0 ? s.held+Dt : 0.0;
         if (s.held >= 3.0)
         {
             s.phase = Berth;

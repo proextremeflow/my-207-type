@@ -83,6 +83,16 @@ void AHarborController::CoastalAudio()
         }
         else if (Goal[I]==0 && Bed->IsPlaying()) Bed->Stop();
     }
+    // The helicopter is heard from its place, long before it is over the deck.
+    if (!HeliSound) HeliSound=Voice(TEXT("S_Smiglowiec"),1500);
+    const bool bRotor=bRun && Sim.mission==8 && Campaign.stage>=3 && Campaign.stage<=5;
+    if (bRotor)
+    {
+        HeliSound->SetWorldLocation(FVector(Campaign.heliX,Campaign.heliY,Campaign.heliZ)*100);
+        HeliSound->SetVolumeMultiplier(float(.8*(InBridge() ? .45 : 1)));
+        if (!HeliSound->IsPlaying()) HeliSound->Play();
+    }
+    else if (HeliSound->IsPlaying()) HeliSound->FadeOut(1.5f,0);
     if (!bRun || !bSea) { NextGull=Sim.time+1; for (int32 I=0;I<Harbor::MaxCivil;++I) HornClock[I]=WorldState.chorn[I]; return; }
 
     // Signals of other vessels. The world starts a 30 or 120 s clock with every one of them.

@@ -209,15 +209,15 @@ void AHarborHUD::DrawVoyage(const AHarborController& PC)
             S.u/Harbor::Knot,Harbor::echo(S,Map),S.r/Harbor::Rad,S.rudder/Harbor::Rad),29,556,Green,1.23f);
     Say(FString::Printf(TEXT("LEWA   %+.0f %%    wał %+.0f %%       PRAWA   %+.0f %%    wał %+.0f %%"),
             100*S.portCmd,100*S.port,100*S.stbdCmd,100*S.stbd),29,588,Snow,1.17f);
-    if (bBridge && !PC.bChart)
+    if (!PC.bChart)
     {
-        // Separate shaft feedback and demand markers on the fictional NG console.
+        // Each shaft has its own bar: green or amber is the shaft, the tall mark is the order.
         for (int32 I=0;I<2;++I)
         {
             const float X=I==0 ? 920.f : 1130.f;
             const float Achieved=float(I==0 ? S.port : S.stbd);
             const float Demand=float(I==0 ? S.portCmd : S.stbdCmd);
-            Say(I==0 ? TEXT("NG   /   LEWA") : TEXT("NG   /   PRAWA"),X-80,558,Green,.94f);
+            Say(I==0 ? TEXT("LEWA   Q / Z") : TEXT("PRAWA   E / C"),X-80,558,Green,.94f);
             Box(X-80,591,160,6,Grid);
             Box(X+80*FMath::Min(Achieved,0.f),591,80*FMath::Abs(Achieved),6,Achieved<0 ? Gold : Green);
             Line(X,587,X,601,Snow);

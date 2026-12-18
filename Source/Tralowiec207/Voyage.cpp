@@ -150,6 +150,8 @@ bool AHarborController::BuildRegion()
         Floats.Add(Block({X-.55,Y,3.8},{.2,3,3},FColor::White,Terrain.Get()));
     }
     BuildWeather();
+    BuildCoastMap();
+    BuildSpray();
     BuildCity();
     BuildCoastalScene();
     Tracer=Block({0,0,0},{1,.14,.14},FColor(255,218,85),Terrain.Get());

@@ -7,10 +7,10 @@ The keyboard layout of 0.2 is unchanged. The new keys use positions that were fr
 | Key | Action | Since |
 | --- | --- | --- |
 | W / S | Both engines one step ahead / astern | 0.2 |
-| Q / Z, E / C | Port / starboard engine one step | 0.2 |
+| Q / Z, E / C | Port / starboard engine one step. UE shows a bar for each engine: colour is the order, the white line is the shaft | 0.2 |
 | X | Both engines to zero, the ship keeps its way | 0.2 |
 | A / D, ← / → | Helm; in the gun view ← / → train the mount | 0.2 |
-| V | Stern / bridge view; returns from chart, gun and operator view | 0.2 |
+| V | Stern / bridge view; returns from chart, gun and operator view. While docking in UE also a view from the quay, with the line handlers | 0.2 |
 | U / O / Y | Look left / right / ahead | 0.2 |
 | **Mouse** | UE: look around the ship or from the bridge; in the gun view, aim. Speed and inverted pitch are in the settings | 0.5 |
 | **Mouse wheel** | UE: camera distance; with binoculars, zoom | 0.5 |

@@ -88,6 +88,7 @@ def eastern(x, y):
 
 def west_mole(x, y): return -720 < x < -395 and -200 < y < -40
 def east_mole(x, y): return -1020 < x < 240 and -160 < y < 330
+def seaside(x, y): return x > -1000 and y < -760      # the bathing beach west of the breakwater
 BERTHS = [(-2537, -1578.5), (-2536.5, -1493.5), (-2695.7, -852), (-2718.7, -859)]
 
 # --- buildings ----------------------------------------------------------------------------------
@@ -349,6 +350,19 @@ def inland_side(a, b, c, d):
     L = hypot(c-a, d-b); n = (-(d-b)/L, (c-a)/L); x, y = (a+c)/2, (b+d)/2
     return n if not wet(x+n[0]*1.2, y+n[1]*1.2) else (-n[0], -n[1])
 
+def sandy(a, b, c, d):
+    x, y, n = (a+c)/2, (b+d)/2, inland_side(a, b, c, d)
+    return not west_mole(x, y) and not east_mole(x, y) and (seaside(x, y) or cover('sand', x+n[0]*7, y+n[1]*7))
+# Neighbouring strips of the beach share one direction at their common corner, so no wedge stays open.
+bends = defaultdict(list)
+for e in edges:
+    if hypot(e[2]-e[0], e[3]-e[1]) >= .5 and SOUTH-99 < e[0] < NORTH+99 and WEST-99 < e[1] < EAST+99 and sandy(*e):
+        for p in (e[:2], e[2:]): bends[p].append(inland_side(*e))
+def bend(p):
+    n = bends[p]; x, y = sum(q[0] for q in n), sum(q[1] for q in n); L = hypot(x, y) or 1
+    k = 1/max(.55, (x*n[0][0]+y*n[0][1])/L)
+    return x/L*k, y/L*k
+
 for a, b, c, d in edges:
     L = hypot(c-a, d-b)
     x, y = (a+c)/2, (b+d)/2
@@ -358,12 +372,16 @@ for a, b, c, d in edges:
     P = lambda s, t, z: (a+ux*s+n[0]*t, b+uy*s+n[1]*t, z)              # s along the edge, t inland
     out = (-n[0], -n[1], 0)
     mole = west_mole(x, y) or east_mole(x, y)
-    if not mole and cover('sand', x+n[0]*7, y+n[1]*7):      # the beach slopes into the sea
-        for s0 in range(0, int(L)+1, 12):
-            s1 = min(L, s0+12)
-            if s1-s0 < .3: continue
-            for (t0, z0), (t1, z1), tone in (((5, 2.16), (-.25, 2.13), 'e9d6ad'), ((-.25, 2.13), (-13, .25), 'e9d6ad'), ((-13, .25), (-26, -.9), 'e9d6ad')):
-                m.face([P(s0-.6, t0, z0), P(s1+.6, t0, z0), P(s1+.6, t1, z1), P(s0-.6, t1, z1)], (0, 0, 1), tone, SAND)
+    if sandy(a, b, c, d):                                                      # the beach slopes into the sea
+        na, nb = bend((a, b)), bend((c, d))
+        B = lambda s, t, z: (a+ux*s+(na[0]*(1-s/L)+nb[0]*s/L)*t, b+uy*s+(na[1]*(1-s/L)+nb[1]*s/L)*t, z)
+        k = max(1, round(L/12))
+        for i in range(k):
+            s0, s1 = L*i/k, L*(i+1)/k
+            # The sand of the map keeps some distance from the water here and there.
+            deep = [48, 2.13] if all(not wet(*B((s0+s1)/2, t, 0)[:2]) for t in (12, 30, 48)) and cover('sand', *B((s0+s1)/2, 58, 0)[:2]) else [5, 2.16]
+            for (t0, z0), (t1, z1) in ((deep, (4.9, 2.16)), ((5, 2.16), (-.25, 2.13)), ((-.25, 2.13), (-13, .25)), ((-13, .25), (-26, -.9)), ((-26, -.9), (-75, -3.2))):
+                if t0-t1 > .2: m.face([B(s0, t0, z0), B(s1, t0, z0), B(s1, t1, z1), B(s0, t1, z1)], (0, 0, 1), 'e9d6ad', SAND)
         last = None
         continue
     if mole or (not east and -1380 < x < -700 and y > -330) or x > -1250 and east:
@@ -494,6 +512,46 @@ for a, b, c, d, n, L, port in quay:
         s += 18
 
 # --- greenery ------------------------------------------------------------------------------------
+# --- dunes ----------------------------------------------------------------------------------------
+# Behind the sand lies a belt of dunes with marram grass and low bushes, then the promenade and the park.
+# Steps of 6 m from the nearest sand, spread outwards over the land.
+D, dune = 6, {}
+front = [(i, j) for i in range(-1300//D, -300//D) for j in range(WEST//D, -800//D) if cover('sand', i*D, j*D)]
+for q in front: dune[q] = 0
+while front:
+    i, j = front.pop(0)
+    if dune[i, j] >= 34: continue
+    for q in ((i+1, j), (i-1, j), (i, j+1), (i, j-1)):
+        if q not in dune and not wet(q[0]*D, q[1]*D): dune[q] = dune[i, j]+1; front.append(q)
+def sand_gap(x, y): return dune.get((int(round(x/D)), int(round(y/D))), 99)*D
+BELT = 9
+def mound(i, j):
+    k = dune.get((i, j))
+    if k == 0: return 2.04                                  # under the edge of the sand
+    if k is None or k > BELT or shore(i*D, j*D, 60) < 56 or occupied(i*D, j*D, 3) or on_street(i*D, j*D, 2.5): return None
+    ridge = sin(pi*(k+.3)/(BELT+.6))
+    return 1.50+(.62 if k < 2 else .1)+ridge*(1.5+1.1*sin(i*.83+1.7*sin(j*.31))+.8*sin(j*.57+i*.21))
+tufts = 0
+for (i, j), k in sorted(dune.items()):
+    if k > BELT or max(dune.get((i+u, j+v), 99) for u in (0, 1) for v in (0, 1)) < 1: continue
+    q = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]; z = [mound(*t) for t in q]
+    if None in z: continue
+    m = cell(i*D, j*D); bare = rng.random() < (.55 if k < 3 else .10)
+    for a, b, c in ((0, 1, 2), (0, 2, 3)):
+        m.face([(q[t][0]*D, q[t][1]*D, z[t]) for t in (a, b, c)], (0, 0, 1), 'e9d6ad' if bare else rng.choice(('a5a06c', '9c9a66', 'b0a878')), SAND if bare else GRASS)
+    for _ in range(0 if k < 1 else 3 if k < 3 else 6):
+        u, v = rng.random(), rng.random()
+        x, y = (i+u)*D, (j+v)*D
+        h = (z[0]*(1-u)+z[1]*u)*(1-v)+(z[3]*(1-u)+z[2]*u)*v-.12
+        for _ in range(7):                                # marram: stiff blades bent by the sea wind
+            a, tall, w = rng.uniform(0, 2*pi), rng.uniform(.55, 1.05), rng.uniform(.05, .09)
+            r = rng.uniform(0, .38); ox, oy = x+r*cos(a), y+r*sin(a); lx, ly = .34*tall*cos(a)-.22*tall, .34*tall*sin(a)
+            tone = rng.choice(('8f9a5c', 'a3a468', 'b9b07c', '7f8c54'))
+            for s in (1, -1):
+                m.face([(ox-w*sin(a), oy+w*cos(a), h), (ox+w*sin(a), oy-w*cos(a), h), (ox+lx, oy+ly, h+tall)], (s*cos(a), s*sin(a), .3), tone, PLAIN)
+        tufts += 1
+print('CITY dunes', len([k for k in dune.values() if k <= BELT]), 'tufts', tufts)
+
 trees, step, gx = 0, 8.5, SOUTH
 while gx < NORTH:
     gy = WEST
@@ -504,15 +562,23 @@ while gx < NORTH:
         far = shore(x, y, 320)
         if far < 7 or far >= 320 or cover('sand', x, y) or west_mole(x, y) or east_mole(x, y): continue
         wood = cover('wood', x, y)
+        gap = sand_gap(x, y)
         park = not eastern(x, y) and -2180 < x < -860 and -1900 < y < -240
         chance = .8 if wood else .62 if park else .13 if y < 620 else .5
         if far > 130: chance *= .55 if wood or park else .8
+        bush = gap <= BELT*D
+        if bush:                                             # sea buckthorn and wild rose on the dunes
+            if gap < 2*D: continue
+            chance = .16
+        elif gap < 130: chance *= .42                        # the promenade stays open towards the sea
         if rng.random() > chance or occupied(x, y, 4.5) or on_street(x, y, 1.7) or min(hypot(x-p[0], y-p[1]) for p in BERTHS) < 34: continue
         if any(hypot(x-p[0], y-p[1]) < 17 for p in used) or far < 17 and not (wood or park): continue
         if hypot(x+1547, y-260) < 24 or hypot(x+1692, y+423) < 22 or hypot(x+1452, y+314) < 9: continue
         kind = rng.choice((3, 4, 4)) if x > -1150 or wood and rng.random() < .45 else rng.randrange(3)
         tall = rng.uniform(9, 17) if wood or park else rng.uniform(5.5, 11.5)
-        things.append('tree %d %.1f %.1f %.2f %.1f' % (kind, x, y, 1.45, tall)); trees += 1
+        if bush: kind, tall = rng.randrange(3), rng.uniform(1.6, 3.2)
+        elif gap < 150: tall *= rng.uniform(.5, .85)         # trees by the sea stay low
+        things.append('tree %d %.1f %.1f %.2f %.1f' % (kind, x, y, 2.0 if bush else 1.45, tall)); trees += 1
     gx += step
 
 # Approach roads of the four ferry slips, traced over the streets of the map: slip first, town last.

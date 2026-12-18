@@ -16,10 +16,6 @@ PLAIN, HOUSE, PANEL, MODERN, BRICK, TILE, SHEET, CONCRETE, ASPHALT, PAVERS, GLAS
 
 METRES = (BRICK, TILE, SHEET, CONCRETE, ASPHALT, PAVERS, ROCK, GRASS, SAND)
 
-def plain(c):
-    """Screen colour to linear light, as glTF wants it. Unreal encodes it again into eight bits."""
-    return tuple(t/12.92 if t <= .04045 else ((t+.055)/1.055)**2.4 for t in c[:3])
-
 def rgb(h):
     return tuple(int(h[i:i+2], 16)/255 for i in (0, 2, 4))
 
@@ -133,7 +129,8 @@ class Mesh:
         flat = [t for uv, s in zip(self.uv, self.uv1) for _ in uv for t in (s[0], 1-s[1])]
         mesh.uv_layers.new(name='Kind').data.foreach_set('uv', flat)
         paint = mesh.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
-        paint.data.foreach_set('color', [t for uv, c in zip(self.uv, self.c) for _ in uv for t in (*plain(c), 1.)])
+        # Screen values go in as they are: M_City turns them into linear light itself.
+        paint.data.foreach_set('color', [t for uv, c in zip(self.uv, self.c) for _ in uv for t in (*c[:3], 1.)])
         mesh.color_attributes.active_color = paint
         mesh.polygons.foreach_set('use_smooth', self.smooth)
         if any(self.smooth):      # weld smooth neighbours only; flat faces keep their own corners

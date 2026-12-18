@@ -1,4 +1,5 @@
 #include "HarborGame.h"
+#include "UnrealClient.h"
 #include "AudioDevice.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -429,6 +430,8 @@ void AHarborController::MenuTestStep()
     if (S.Key.IsValid() && Phase==5) Press(S.Key,IE_Released);
     if (Phase==7)
     {
+        // Pictures of the game screens with their instruments.
+        if (Index==13 || Index==19 || Index==23 || Index==25) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Menu_%02d.png"),Index),true,false,false);
         const bool bOk=S.Check();
         TestPassed+=bOk;
         UE_LOG(LogTemp,Display,TEXT("MENU %s %s  (page %d row %d volume %d)"),bOk ? TEXT("PASS") : TEXT("FAIL"),S.Name,MenuPage,MenuCursor,Volume);

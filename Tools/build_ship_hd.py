@@ -329,6 +329,51 @@ for y, m in ((1.72, 'white'),):                                    # mug by the 
     ring(m, (7.5, y-.05, 5.04), (0, 1, 0), (0, 0, 1), .028, .007)
 for s in (-1, 1):                                                  # binoculars on the desk
     tube('black', (7.5, -1.72+s*.035, 5.03), (7.66, -1.72+s*.045, 5.035), .027, r2=.036)
+# Fittings of a working wheelhouse: cable runs, instruments, papers and safety gear.
+for i, (y, r, m) in enumerate(((1.55, .022, 'wall'), (1.48, .022, 'wall'), (1.40, .03, 'grey'), (-1.45, .03, 'wall'), (-1.53, .018, 'red'), (-1.59, .018, 'wall'))):
+    path(m, [(3.95, y, TOP-.1), (8.0, y, TOP-.1)], r)
+    for x in (4.5, 5.4, 6.3, 7.2): panel('rail', x, y, TOP-.1, .035, 2.6*r, 2.7*r, .003)
+for y in (1.4, -1.45): path('rubber', [(3.97, y, TOP-.1), (3.96, y, 5.9), (3.97, y+.06, 5.5)], .014)
+tube('grey', (7.0, .36, TOP), (7.0, .36, 6.06), .045); tube('black', (7.0, .36, 6.06), (6.93, .36, 5.98), .058, r2=.07)     # periscope of the magnetic compass
+ring('brass', (7.0, .36, 6.2), (1, 0, 0), (0, 1, 0), .05, .009)
+for s in (-1, 1):
+    for x in (6.23, 7.05):                                         # rivets of the window frames
+        for k in range(4): cyl('rail', x, s*2.036, 5.36+.2*k, .008, .012)
+    panel('grey', 5.38, s*2.0, 5.62, .18, .09, .26); ring('dark', (5.38, s*1.95, 5.67), (1, 0, 0), (0, 0, 1), .055, .006)   # loudspeaker
+    for k in range(5): panel('dark', 5.38, s*1.952, 5.54+.022*k, .1, .006, .006, 0)
+    panel('canvas', 5.62, s*1.99, 5.68, .1, .07, .78, .02)        # curtain drawn back
+panel('grey', 4.95, -1.98, 5.55, .2, .1, .24); path('black', [(4.88, -1.9, 5.62), (4.88, -1.86, 5.66), (5.02, -1.86, 5.66), (5.02, -1.9, 5.62)], .018)     # ship telephone
+path('rubber', [(4.88, -1.88, 5.6), (4.84, -1.87, 5.4), (4.93, -1.87, 5.33), (4.98, -1.9, 5.45)], .007)
+# Aft bulkhead: door, barometer, heel indicator, notice board, first aid.
+panel('door', 3.96, -.42, F+.95, .05, .54, 1.86)
+for z in (F+.3, F+1.6): panel('rail', 3.99, -.68, z, .03, .05, .12)
+ring('rail', (4.02, -.25, F+1.0), (0, 1, 0), (0, 0, 1), .085, .011)
+for a in range(3): tube('rail', (4.02, -.25, F+1.0), (4.02, -.25+.085*cos(a*2.094), F+1.0+.085*sin(a*2.094)), .006)
+ring('brass', (3.96, .52, 5.98), (0, 1, 0), (0, 0, 1), .1, .016); tube('white', (3.945, .52, 5.98), (3.957, .52, 5.98), .095); tube('black', (3.961, .52, 5.98), (3.961, .57, 6.03), .004)
+panel('brass', 3.95, .05, 5.78, .02, .3, .1, .006); tube('white', (3.962, -.07, 5.775), (3.962, .17, 5.775), .012)
+panel('wood', 3.95, 1.35, 5.78, .025, .86, .56); panel('canvas', 3.965, 1.35, 5.78, .012, .8, .5, 0)
+for y, z, w, h, m in ((1.6, 5.86, .21, .29, 'white'), (1.34, 5.82, .21, .29, 'light'), (1.08, 5.9, .15, .2, 'white'), (1.1, 5.66, .2, .14, 'yellow')): panel(m, 3.974, y, z, .003, w, h, 0)
+for k in range(9): panel('keydark', 3.9765, 1.6, 5.95-.022*k, .001, .15-.03*(k % 3), .006, 0)
+for k in range(7): panel('keydark', 3.9765, 1.34, 5.91-.026*k, .001, .16-.04*(k % 2), .006, 0)
+panel('white', 3.99, 1.92, 5.35, .12, .2, .28); panel('green', 4.052, 1.92, 5.35, .003, .12, .035, 0); panel('green', 4.053, 1.92, 5.35, .003, .035, .12, 0)
+# Switchboard face: meters, breakers with labels, pilot lamps.
+for j in range(3):
+    y = -.87-.24*j
+    panel('dark', 4.455, y, F+1.62, .02, .2, .2); panel('white', 4.467, y, F+1.64, .004, .16, .12, 0); tube('black', (4.471, y, F+1.59), (4.471, y+.03-.02*j, F+1.68), .003)
+for j in range(4):
+    for q in range(6):
+        panel('white', 4.457, -.82-.17*q, F+.555+.3*j, .004, .09, .018, 0); tube(('green', 'green', 'red', 'green')[(q*5+j*3) % 4], (4.45, -.82-.17*q, F+.6+.3*j), (4.466, -.82-.17*q, F+.6+.3*j), .011)
+# Chart table: lamp, parallel rule, dividers, pencils, pilot books on a fiddled shelf.
+cyl('black', 4.12, 1.76, F+.95, .05, .03); path('rail', [(4.12, 1.76, F+.95), (4.1, 1.74, F+1.25), (4.18, 1.6, F+1.38), (4.26, 1.48, F+1.33)], .009); tube('black', (4.27, 1.47, F+1.35), (4.3, 1.43, F+1.27), .025, r2=.06); tube('lamp', (4.299, 1.431, F+1.272), (4.302, 1.428, F+1.266), .045)
+for d in (0, .052): panel('yellow', 4.42, 1.2+d, F+.952, .035, .42, .006, .002)
+for s in (-1, 1): path('brass', [(4.3, .98, F+.958), (4.39, .98+s*.035, F+.955)], .004)
+for k, m in enumerate(('red', 'black', 'yellow')): tube(m, (4.56, 1.3+.03*k, F+.953), (4.58+.02*k, 1.46+.03*k, F+.953), .0045)
+panel('wood', 4.05, 1.2, F+1.28, .2, 1.2, .022); panel('wood', 4.145, 1.2, F+1.33, .015, 1.2, .04)
+for k in range(17):
+    h = .19+.04*((k*7) % 5)/4; panel(('blue', 'dark', 'canvas', 'grey', 'dark', 'white')[(k*5+k//4) % 6], 4.05, .66+.052*k, F+1.292+h/2, .15, .036+.01*(k % 3), h, .004)
+# The log sheet on the desk.
+panel('white', 7.56, .92, 5.004, .2, .15, .004, 0); path('rail', [(7.48, .92, 5.01), (7.48, .97, 5.012)], .006)
+for k in range(8): panel('keydark', 7.62-.018*k, .92, 5.0075, .004, .11, .001, 0)
 bridge_parts = islands[:]
 islands.clear()
 g['section'] = '11 Koło sterowe'

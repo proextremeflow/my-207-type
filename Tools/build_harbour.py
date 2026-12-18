@@ -584,7 +584,7 @@ def person(name, pack, height, girl=False):
         for l in p.loop_indices:
             v = mesh.loops[l].vertex_index; c, s = T(C[v]), T(S[v])
             for layer, uv in zip(sets, ((c[0], c[1]), (c[2], s[0]), (s[1], s[2]), (kinds[p.index], 0))): layer.data[l].uv = (uv[0], 1-uv[1])
-            paint.data[l].color = (*plain(cols[p.index]), 1)
+            paint.data[l].color = (*cols[p.index][:3], 1)
     obj = bpy.data.objects.new(name, mesh); bpy.context.scene.collection.objects.link(obj)
     bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.view_layer.objects.active = obj
     import bmesh        # the packs split every flat face: weld first, or the decimation tears the body apart

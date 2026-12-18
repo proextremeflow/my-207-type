@@ -59,7 +59,7 @@ Raport zawiera identyfikację CPU i GPU, rozdzielczość, poziom jakości, liczb
 
 - [ ] UBT, UHT, cook i start na komputerze bez edytora. W logach brak błędów danych okrętu i obu plików mapy.
 - [ ] Menu, O grze, trzy profile, ręczny zapis, autozapis, wyłączenie procesu, wczytanie i odzyskanie z kopii po uszkodzeniu roboczego zapisu testowego.
-- [ ] Pokaz T około 43,38 s i 88/100, cumowanie ręczne, sterowanie oddzielnymi wałami, kolizje, restart, F1–F6, starty 1–7, kampania 1–10.
+- [ ] Pokaz T około 47,33 s i 89/100, cumowanie ręczne, sterowanie oddzielnymi wałami, kolizje, restart, F1–F6, starty 1–7, kampania 1–10.
 - [ ] Lornetka, kamery, mapa, zmiana pory, mgły, wiatru, słyszalność mew i maszyn. Kalibracja rzeczywistego kontrolera, przywrócenie ustawień i automatyczna jakość.
 - [ ] Pocztówka i nocny rejs z czterema punktami. Wymiana PL/EN, brak ćwiczeń w pocztówce, zrzut bez HUD, powrót z aparatu i poprawna ekspozycja.
 - [ ] Pomiary 1440p oraz dodatkowa obserwacja plaży latem i zimą. Zapisać warunki, sterownik i p99.

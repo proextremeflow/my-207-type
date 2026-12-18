@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         press('v')
     assert check('camera===0')
     advance(50)
-    assert check('sim.phase===Berth && Math.abs(sim.score-87.7131064)<1e-6')
+    assert check('sim.phase===Berth && Math.abs(sim.score-88.6429752)<1e-6')
     print('Demo win',check('[sim.time,sim.score]'))
     press('m')
     page.set_viewport_size(dict(width=390,height=844))

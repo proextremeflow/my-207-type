@@ -36,7 +36,7 @@ for png in sorted((ROOT/'Textures').glob('T_*.png')):
 
 for glb in sorted((ROOT/'ShipHD').glob('SM_*.glb'))+sorted((ROOT/'City').glob('SM_*.glb')):
     town = glb.parent.name == 'City'
-    person = glb.stem.startswith('SM_Czlowiek')
+    person = glb.stem.startswith(('SM_Czlowiek', 'SM_Zaloga'))
     if not wanted(glb.stem): continue
     bring(glb, STAGING)
     found = [assets.load_asset(a) for a in assets.list_assets(STAGING, True)]

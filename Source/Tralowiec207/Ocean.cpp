@@ -1,7 +1,10 @@
 #include "HarborGame.h"
 #include "Camera/CameraActor.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Async/ParallelFor.h"
+#include "TextureResource.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -66,6 +69,72 @@ void AHarborController::BuildOcean()
     WakeMat=UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Baltic/M_Wake")),this);
 }
 
+// Distance to the shoreline (negative on land) and the shelter at that place, for the whole area.
+void AHarborController::BuildCoastMap()
+{
+    constexpr double Cell=12, Reach=520;
+    const int32 W=FMath::CeilToInt((Region.east-Region.west)/Cell), H=FMath::CeilToInt((Region.north-Region.south)/Cell);
+    if (Region.edges.empty() || W<2 || H<2) return;
+    TArray<float> Far;
+    Far.Init(float(Reach),W*H);
+    // Bands of rows run in parallel, each looks only at the edges near it.
+    constexpr int32 Rows=64;
+    ParallelFor((H+Rows-1)/Rows,[&](int32 Band)
+    {
+        const int32 First=Band*Rows, Last=FMath::Min(H,First+Rows);
+        for (const Harbor::Shore& E : Region.edges)
+        {
+            const double X0=FMath::Min(E.x,E.toX)-Reach, X1=FMath::Max(E.x,E.toX)+Reach;
+            const int32 I0=FMath::Max(First,int32((X0-Region.south)/Cell)), I1=FMath::Min(Last,int32((X1-Region.south)/Cell)+1);
+            if (I0>=I1) continue;
+            const int32 J0=FMath::Max(0,int32((FMath::Min(E.y,E.toY)-Reach-Region.west)/Cell)), J1=FMath::Min(W,int32((FMath::Max(E.y,E.toY)+Reach-Region.west)/Cell)+1);
+            const double DX=E.toX-E.x, DY=E.toY-E.y, K=1/FMath::Max(.01,DX*DX+DY*DY);
+            for (int32 I=I0;I<I1;++I)
+                for (int32 J=J0;J<J1;++J)
+                {
+                    const double X=Region.south+(I+.5)*Cell-E.x, Y=Region.west+(J+.5)*Cell-E.y;
+                    const double T=FMath::Clamp((X*DX+Y*DY)*K,0.,1.), A=X-T*DX, B=Y-T*DY, D=A*A+B*B;
+                    float& Best=Far[I*W+J];
+                    if (D<double(Best)*Best) Best=float(FMath::Sqrt(D));
+                }
+        }
+        // Land or water along each row: the shoreline changes it at every crossing.
+        TArray<double> Cross;
+        for (int32 I=First;I<Last;++I)
+        {
+            const double X=Region.south+(I+.5)*Cell;
+            Cross.Reset();
+            for (int32 K=0;K<Region.count(Region.band(X));++K)
+            {
+                const Harbor::Shore& E=Region.edge(Region.band(X),K);
+                if ((E.x>X)!=(E.toX>X)) Cross.Add(E.y+(X-E.x)*(E.toY-E.y)/(E.toX-E.x));
+            }
+            Cross.Sort();
+            int32 Passed=0;
+            for (int32 J=0;J<W;++J)
+            {
+                while (Passed<Cross.Num() && Cross[Passed]<=Region.west+(J+.5)*Cell) ++Passed;
+                if ((Cross.Num()-Passed)&1) Far[I*W+J]*=-1;
+            }
+        }
+    });
+    CoastMap=UTexture2D::CreateTransient(W,H,PF_G16R16F,TEXT("CoastMap"));
+    CoastMap->SRGB=false;
+    CoastMap->AddressX=CoastMap->AddressY=TA_Clamp;
+    CoastMap->Filter=TF_Bilinear;
+    FFloat16* Out=static_cast<FFloat16*>(CoastMap->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE));
+    for (int32 I=0;I<H;++I)
+        for (int32 J=0;J<W;++J)
+        {
+            *Out++=FFloat16(Far[I*W+J]);
+            *Out++=FFloat16(float(Harbor::shelterAt(Region.south+(I+.5)*Cell,Region.west+(J+.5)*Cell)));
+        }
+    CoastMap->GetPlatformData()->Mips[0].BulkData.Unlock();
+    CoastMap->UpdateResource();
+    WaterMat->SetTextureParameterValue(TEXT("Coast"),CoastMap);
+    CoastAt=FVector4(Region.south,Region.west,1/(H*Cell),1/(W*Cell));
+}
+
 void AHarborController::PresentOcean()
 {
     const FVector Camera=Camera207->GetActorLocation();
@@ -79,12 +148,14 @@ void AHarborController::PresentOcean()
     }
     const bool bSea=Sim.voyage!=0;
     const double D=Sim.windFrom+Harbor::Pi,W=Harbor::waveOmega(Sim),K=Harbor::waveNumber(Sim);
-    const double Amp=bSea ? .5*Harbor::waveHeight(Sim) : 0;
+    const double Amp=bSea ? .5*Harbor::openWave(Sim) : 0;
     const double Wind=bMenu && !bSea ? 2.2 : FMath::Max(1.4,bSea ? Harbor::windSpeed(Sim) : Sim.wind+1.6);
     const double Time=bMenu && !bSea ? GetWorld()->GetTimeSeconds() : Sim.time;
     Four(WaterMat,TEXT("WaveA"),FMath::Cos(D),FMath::Sin(D),K,FMath::Fmod(W*Time,2*Harbor::Pi));
     Four(WaterMat,TEXT("WaveB"),FMath::Cos(D+.35),FMath::Sin(D+.35),1.8769*K,FMath::Fmod(1.37*W*Time+1.3,2*Harbor::Pi));
     Four(WaterMat,TEXT("SeaShape"),Amp,FMath::Min(.010,.0014+.0011*Wind),FMath::Sqrt(.003+.00512*Wind)/.26,0);
+    // The docking basin is a scene of its own, away from the map of the coast.
+    Four(WaterMat,TEXT("CoastAt"),CoastAt.X,CoastAt.Y,bSea ? CoastAt.Z : 0,CoastAt.W);
     const bool bRuns=!bPausedSim && (bMenu || Sim.phase<Harbor::Berth);
     Four(WaterMat,TEXT("Clock"),Time,GetWorld()->GetTimeSeconds(),bRuns ? (bMenu ? 1 : TimeFactor) : 0,0);
 
