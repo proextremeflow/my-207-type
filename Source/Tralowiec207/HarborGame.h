@@ -299,6 +299,8 @@ private:
     void BuildCrew();
     void PresentCrew();
     UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> CrewGroups;
+    UPROPERTY() TArray<TObjectPtr<UStaticMesh>> CrewDress;      // every job in summer, then in winter dress
+    bool bCrewCold=false;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ropes;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Cords;
     UPROPERTY() TObjectPtr<USceneComponent> HeliRoot;

@@ -33,7 +33,7 @@ Ze źródeł grę uruchamia `Start.cmd` z katalogu projektu. Wymaga UE 5.8, MSVC
 
 ## Załoga, sztorm i śmigłowiec
 
-- `Crew.cpp` ustawia marynarzy. Przy cumowaniu jedni pracują na pokładzie, drudzy na kei. Na morzu obserwatorzy z lornetkami stoją na otwartym pomoście nad sterówką, a przy trale pracuje grupa na rufie. Postacie mają dziesięć póz z `Tools/build_crew.py`.
+- `Crew.cpp` ustawia marynarzy. Przy cumowaniu jedni pracują na pokładzie, drudzy na kei. Na morzu obserwatorzy z lornetkami stoją na otwartym pomoście nad sterówką, a przy trale pracuje grupa na rufie. Postacie mają dziesięć póz z `Tools/build_crew.py`. Latem noszą granatowe mundury i czapki z daszkiem, a zimą i poniżej 6°C czarne kurtki i czapki wełniane. Do tego pomarańczowe kamizelki i brązowe buty. Ratownik ze śmigłowca ma pomarańczowy kombinezon i biały kask.
 - Misja MAYDAY pokazuje podjęcie rannego: śmigłowiec w zawisie nad rufą, ratownik na linie, nosze i załoga na pokładzie. Śmigłowiec wzorowano na ogólnym wyglądzie maszyn ratowniczych lotnictwa morskiego. Oznaczenia są fikcyjne.
 - `Spray.cpp` tworzy bryzgi spod dziobu, przy falochronach i pył wodny zrywany z fal od około 8 stopni Beauforta.
 - Mostek używa materiału `M_Room` z teksturami metalu, skóry, drewna i wykładziny. Mapa na stole powstaje z `Swina.nav` i nie służy do nawigacji.
@@ -54,7 +54,7 @@ Po zmianie źródła materiałów można odtworzyć zasoby w `Content/Baltic`. W
 
 ## Test miasta i wydajności
 
-`-CityReview` zapisuje trzydzieści dziewięć kadrów `City_*.png` ze stałych miejsc, a `-Shots=1,5` wybiera z nich tylko podane. `-Level=0` do `-Level=3` wymusza jakość. Przebieg pomiarowy przyjmuje też `-PerfStages=6+7` i `-PerfWindow=10`.
+`-CityReview` zapisuje czterdzieści trzy kadry `City_*.png` ze stałych miejsc, a `-Shots=1,5` wybiera z nich tylko podane. `-Level=0` do `-Level=3` wymusza jakość. Przebieg pomiarowy przyjmuje też `-PerfStages=6+7` i `-PerfWindow=10`.
 
 ## Weryfikacja
 

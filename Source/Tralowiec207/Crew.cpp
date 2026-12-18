@@ -50,6 +50,12 @@ void AHarborController::BuildCrew()
         auto* Mesh=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Baltic/City/SM_Zaloga_%s"),Name));
         if (!Mesh || !Skin) { CrewGroups.Reset(); return; }
         CrewGroups.Add(Group(Mesh,Skin,PerJob,2));
+        CrewDress.Add(Mesh);
+    }
+    for (int32 J=0;J<Jobs;++J)
+    {
+        auto* Mesh=J==Hangs ? nullptr : LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Baltic/City/SM_ZalogaZima_%s"),JobMesh[J]));
+        CrewDress.Add(Mesh ? Mesh : CrewDress[J].Get());
     }
     auto* Pipe=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     Ropes=Group(Pipe,ShipCoat(TEXT("hawser")),RopeParts,0);
@@ -80,6 +86,13 @@ void AHarborController::BuildCrew()
 void AHarborController::PresentCrew()
 {
     if (CrewGroups.IsEmpty()) return;
+    // Black jackets and woollen caps in winter and on any cold day.
+    const bool bCold=Harbor::seasonOf(Sim)==3 || Harbor::airTemperature(Sim)<6;
+    if (bCold!=bCrewCold)
+    {
+        bCrewCold=bCold;
+        for (int32 J=0;J<Jobs;++J) CrewGroups[J]->SetStaticMesh(CrewDress[J+(bCold ? Jobs : 0)]);
+    }
     const FTransform Hull=Vessel->GetActorTransform();
     const double Now=Sim.time;
     TArray<FTransform> Pose[Jobs];
