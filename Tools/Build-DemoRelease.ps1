@@ -460,6 +460,11 @@ $BuildInfo = [ordered]@{
     unrealEngineChangelist = $EngineVersion.Changelist
     target = "Win64 Shipping"
     executable = [ordered]@{
+        name = "$Target-Win64-Shipping.exe"
+        sizeBytes = (Get-Item -LiteralPath $ShippingBinary).Length
+        sha256 = (Get-FileHash -LiteralPath $ShippingBinary -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    launcher = [ordered]@{
         name = "$Target.exe"
         sizeBytes = (Get-Item -LiteralPath $GameExe).Length
         sha256 = (Get-FileHash -LiteralPath $GameExe -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -490,7 +495,8 @@ $BuildInfo = [ordered]@{
 $BuildInfo | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $ReleaseRoot "BUILD_INFO.json") -Encoding UTF8
 @(
     ("{0}  {1}" -f $InstallerHash, (Join-Path "Installer" $Installer.Name))
-    ("{0}  {1}" -f $BuildInfo.executable.sha256, "Package\Windows\$Target.exe")
+    ("{0}  {1}" -f $BuildInfo.executable.sha256, "Package\Windows\Tralowiec207\Binaries\Win64\$Target-Win64-Shipping.exe")
+    ("{0}  {1}" -f $BuildInfo.launcher.sha256, "Package\Windows\$Target.exe")
 ) | Set-Content -LiteralPath (Join-Path $ReleaseRoot "SHA256SUMS.txt") -Encoding ASCII
 
 $Handoff = @"
