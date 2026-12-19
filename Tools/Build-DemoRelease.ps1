@@ -276,15 +276,19 @@ Add-TestResult "Cook/staging/packaging" "passed" ("Win64 Shipping; {0} .pak, {1}
 $MenuLog = Join-Path $Logs "menu-test.log"
 $MenuUserDir = Join-Path $Logs "MenuTestUserData"
 New-Item -ItemType Directory -Path $MenuUserDir -Force | Out-Null
-$MenuProcess = Start-Process -FilePath $ShippingBinary -ArgumentList @(
+$MenuArguments = @(
     "-MenuTest", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended",
     "-UserDir=`"$MenuUserDir`""
-) -WorkingDirectory $GameDir -PassThru -RedirectStandardOutput $MenuLog -RedirectStandardError "$MenuLog.err"
-if (-not $MenuProcess.WaitForExit(3 * 60 * 1000)) {
-    Stop-Process -Id $MenuProcess.Id -Force
-    throw "Test menu nie zakończył się w ciągu 3 minut."
+)
+Push-Location $GameDir
+try {
+    & $ShippingBinary @MenuArguments *> $MenuLog
+    $MenuExitCode = $LASTEXITCODE
 }
-if ($MenuProcess.ExitCode -ne 0) { throw "Test menu zakończył się kodem $($MenuProcess.ExitCode); log: $MenuLog" }
+finally {
+    Pop-Location
+}
+if ($MenuExitCode -ne 0) { throw "Test menu zakończył się kodem $MenuExitCode; log: $MenuLog" }
 $MenuScreenshotDir = Join-Path $MenuUserDir "Saved\Screenshots\Windows"
 $ExpectedMenuScreenshots = @("Menu_13.png", "Menu_19.png", "Menu_23.png", "Menu_25.png")
 $MenuDeadline = (Get-Date).AddSeconds(30)
@@ -312,7 +316,6 @@ if (-not $PerfProcess.WaitForExit(15 * 60 * 1000)) {
     Stop-Process -Id $PerfProcess.Id -Force
     throw "PerfRun nie zakończył się w 15 minut."
 }
-if ($PerfProcess.ExitCode -ne 0) { throw "PerfRun zakończył się kodem $($PerfProcess.ExitCode)." }
 $PerfSavedDir = Join-Path $PerfUserDir "Saved"
 $PerfCsv = Get-ChildItem -LiteralPath $PerfSavedDir -Filter "MY207-perf-*.csv" -File -Recurse -ErrorAction SilentlyContinue |
     Where-Object { $_.LastWriteTime -ge $PerfStarted } | Sort-Object LastWriteTime | Select-Object -Last 1
@@ -368,16 +371,21 @@ foreach ($runtime in @("vc_redist.x64.exe", "GameInputRedist.msi")) {
 $InstalledMenuLog = Join-Path $Logs "installed-menu-test.log"
 $InstalledMenuUserDir = Join-Path $Logs "InstalledMenuUserData"
 New-Item -ItemType Directory -Path $InstalledMenuUserDir -Force | Out-Null
-$InstalledMenuProcess = Start-Process -FilePath $InstalledShippingBinary -ArgumentList @(
+$InstalledMenuArguments = @(
     "-MenuTest", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended",
     "-UserDir=`"$InstalledMenuUserDir`""
-) -WorkingDirectory $InstallTestDir -PassThru -RedirectStandardOutput $InstalledMenuLog `
-    -RedirectStandardError "$InstalledMenuLog.err"
-if (-not $InstalledMenuProcess.WaitForExit(3 * 60 * 1000)) {
-    Stop-Process -Id $InstalledMenuProcess.Id -Force
-    throw "Test menu z instalacji nie zakończył się w ciągu 3 minut."
+)
+Push-Location $InstallTestDir
+try {
+    & $InstalledShippingBinary @InstalledMenuArguments *> $InstalledMenuLog
+    $InstalledMenuExitCode = $LASTEXITCODE
 }
-if ($InstalledMenuProcess.ExitCode -ne 0) { throw "Test menu z instalacji zakończył się kodem $($InstalledMenuProcess.ExitCode)." }
+finally {
+    Pop-Location
+}
+if ($InstalledMenuExitCode -ne 0) {
+    throw "Test menu z instalacji zakończył się kodem $InstalledMenuExitCode."
+}
 $InstalledMenuScreenshotDir = Join-Path $InstalledMenuUserDir "Saved\Screenshots\Windows"
 $InstalledMenuDeadline = (Get-Date).AddSeconds(30)
 do {

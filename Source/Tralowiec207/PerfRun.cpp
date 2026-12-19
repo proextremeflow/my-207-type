@@ -109,5 +109,5 @@ void AHarborController::PerfFinish()
     }
     UE_LOG(LogTemp,Display,TEXT("MY207 PerfRun written to %s"),*Path);
     bPerfRun=false;
-    FPlatformMisc::RequestExit(false);
+    FPlatformMisc::RequestExitWithStatus(false,0);
 }
