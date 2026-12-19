@@ -59,7 +59,8 @@ bool AHarborController::Ashore(double X,double Y) const
 
 void AHarborController::Puff(FVector At,FVector V,double Size,double Life,double Alpha)
 {
-    if (Puffs.Num()<MaxPuffs*(1+QualityLevel)/3) Puffs.Add({At,V,Size,Life,Alpha,0,Any(0,360)});
+    const int32 Limit=FMath::Min(MaxPuffs,MaxPuffs*(1+QualityLevel)/3);
+    if (Puffs.Num()<Limit) Puffs.Add({At,V,Size,Life,Alpha,0,Any(0,360)});
 }
 
 void AHarborController::PresentSpray(double Day)

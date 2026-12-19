@@ -313,7 +313,7 @@ $PerfLog = Join-Path $Logs "performance-test.log"
 $PerfUserDir = Join-Path $Logs "PerfRunUserData"
 New-Item -ItemType Directory -Path $PerfUserDir -Force | Out-Null
 $PerfProcess = Start-Process -FilePath $ShippingBinary -ArgumentList @(
-    "-PerfRun", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended",
+    "-PerfRun", "-Level=3", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended",
     "-UserDir=`"$PerfUserDir`""
 ) -WorkingDirectory $GameDir -PassThru -RedirectStandardOutput $PerfLog -RedirectStandardError "$PerfLog.err"
 if (-not $PerfProcess.WaitForExit(15 * 60 * 1000)) {
