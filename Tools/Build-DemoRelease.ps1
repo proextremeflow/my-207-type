@@ -240,7 +240,7 @@ foreach ($testName in @("browser", "release", "bridge_ui", "interior_ui", "postc
 $EditorBuildArgs = @(
     "Tralowiec207Editor", "Win64", "Development",
     "-Project=`"$Project`"", "-WaitMutex", "-NoHotReloadFromIDE",
-    "-MaxParallelActions=4", "-NoXGE", "-NoUBA"
+    "-MaxParallelActions=1", "-NoXGE", "-NoUBA"
 )
 Invoke-LoggedCommand -FilePath $BuildBat -Arguments $EditorBuildArgs -WorkingDirectory $Root `
     -LogPath (Join-Path $Logs "build-editor.log")
@@ -252,7 +252,7 @@ $UatArgs = @(
     "-prereqs", "-archive", "-archivedirectory=`"$PackageRoot`"",
     "-noP4", "-utf8output", "-unattended",
     "-AdditionalCookerOptions=`"-NoXGEController -NoRemoteShaderCompile`"",
-    "-ubtargs=-MaxParallelActions=4"
+    "-ubtargs=-MaxParallelActions=1"
 )
 Invoke-LoggedCommand -FilePath $UatBat -Arguments $UatArgs -WorkingDirectory $Root `
     -LogPath (Join-Path $Logs "package.log")
