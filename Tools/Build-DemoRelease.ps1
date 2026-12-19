@@ -149,8 +149,8 @@ if (-not (Test-Path -LiteralPath $InnoLanguage -PathType Leaf)) {
 }
 $Node = Get-Command node.exe -ErrorAction SilentlyContinue
 if (-not $Node) { throw "Nie znaleziono Node.js; wymagane przez testy projektu." }
-$null = & $PythonExe -c "from playwright.sync_api import sync_playwright"
-if ($LASTEXITCODE -ne 0) { throw "Interpreter -PythonExe nie ma zainstalowanego Playwright." }
+$null = & $PythonExe -c "from playwright.sync_api import sync_playwright; from PIL import Image, ImageStat"
+if ($LASTEXITCODE -ne 0) { throw "Interpreter -PythonExe wymaga Playwright i Pillow." }
 $ReleaseDocs = Join-Path $Root "Docs\Release"
 foreach ($document in $ReleaseDocuments) {
     if (-not (Test-Path -LiteralPath (Join-Path $ReleaseDocs $document) -PathType Leaf)) {

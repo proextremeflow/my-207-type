@@ -12,7 +12,7 @@ Jeżeli nie masz środowiska Python z Playwright, przygotuj je poza repozytorium
 ```powershell
 $testEnv = Join-Path $env:LOCALAPPDATA "HAURATRONS\release-tests"
 py -3 -m venv $testEnv
-& (Join-Path $testEnv "Scripts\python.exe") -m pip install playwright
+& (Join-Path $testEnv "Scripts\python.exe") -m pip install playwright pillow
 ```
 
 ## Przygotowanie i uruchomienie
