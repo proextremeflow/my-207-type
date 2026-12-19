@@ -493,11 +493,16 @@ $BuildInfo = [ordered]@{
     publicReleaseApproved = $false
 }
 $BuildInfo | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $ReleaseRoot "BUILD_INFO.json") -Encoding UTF8
-@(
+$ChecksumLines = @(
     ("{0}  {1}" -f $InstallerHash, (Join-Path "Installer" $Installer.Name))
     ("{0}  {1}" -f $BuildInfo.executable.sha256, "Package\Windows\Tralowiec207\Binaries\Win64\$Target-Win64-Shipping.exe")
     ("{0}  {1}" -f $BuildInfo.launcher.sha256, "Package\Windows\$Target.exe")
-) | Set-Content -LiteralPath (Join-Path $ReleaseRoot "SHA256SUMS.txt") -Encoding ASCII
+)
+[System.IO.File]::WriteAllLines(
+    (Join-Path $ReleaseRoot "SHA256SUMS.txt"),
+    [string[]]$ChecksumLines,
+    [System.Text.UTF8Encoding]::new($false)
+)
 
 $Handoff = @"
 # Przekazanie wydania demo
