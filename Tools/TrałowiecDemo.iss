@@ -4,6 +4,8 @@
 #define OutputDir GetEnv("TRALOWIEC_OUTPUT")
 #define ReleaseVersion GetEnv("TRALOWIEC_VERSION")
 #define FileVersion GetEnv("TRALOWIEC_FILE_VERSION")
+#define ReleaseCommit GetEnv("TRALOWIEC_GIT_COMMIT")
+#define ReleaseCommitShort GetEnv("TRALOWIEC_GIT_COMMIT_SHORT")
 
 #if StageDir == ""
   #error TRALOWIEC_STAGE is required
@@ -17,18 +19,24 @@
 #if FileVersion == ""
   #error TRALOWIEC_FILE_VERSION is required
 #endif
+#if ReleaseCommit == ""
+  #error TRALOWIEC_GIT_COMMIT is required
+#endif
+#if ReleaseCommitShort == ""
+  #error TRALOWIEC_GIT_COMMIT_SHORT is required
+#endif
 
 [Setup]
 AppId={{9CFB4CC3-4D73-42AE-82F9-A05D61C317AA}
 AppName=Trałowiec Świnoujście
 AppVersion={#ReleaseVersion}
-AppVerName=Trałowiec Świnoujście {#ReleaseVersion}
+AppVerName=Trałowiec Świnoujście {#ReleaseVersion} ({#ReleaseCommitShort})
 AppPublisher=HAURATRONS Interactive Studio
 DefaultDirName={localappdata}\Programs\HAURATRONS\Trałowiec Świnoujście
 DefaultGroupName=Trałowiec Świnoujście
 UninstallDisplayIcon={app}\TralowiecSwinojscie.exe
 OutputDir={#OutputDir}
-OutputBaseFilename=Trałowiec-Świnoujście-{#ReleaseVersion}-Setup
+OutputBaseFilename=Trałowiec-Świnoujście-{#ReleaseVersion}-{#ReleaseCommitShort}-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
@@ -39,7 +47,7 @@ VersionInfoVersion={#FileVersion}
 VersionInfoProductVersion={#FileVersion}
 VersionInfoProductName=Trałowiec Świnoujście
 VersionInfoCompany=HAURATRONS Interactive Studio
-VersionInfoDescription=Instalator demo Trałowca Świnoujście
+VersionInfoDescription=Instalator demo Trałowca Świnoujście ({#ReleaseCommitShort})
 VersionInfoCopyright=HAURATRONS Interactive Studio
 Uninstallable=yes
 CloseApplications=yes

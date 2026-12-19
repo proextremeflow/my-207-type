@@ -496,7 +496,7 @@ for i, quad in enumerate(SCREENS): meshes[f'SM_Screen{i}'] = card(f'SM_Screen{i}
 meshes['SM_Flag'] = card('SM_Flag', [[(0, 0, -.45), (-1.45, 0, -.45), (-1.45, 0, .45), (0, 0, .45)]], mats['white'], 28)
 
 bpy.context.preferences.filepaths.save_version = 0
-bpy.context.scene['Source'] = '207P HD | fikcyjna modernizacja | 1 BU = 1 m'
+bpy.context.scene['Source'] = 'Fikcyjny DZIERZGOŃ 647 | sylwetka inspirowana 207P | 1 BU = 1 m'
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'Art'/'Gardno207P_HD.blend'), compress=True)
 out = ROOT/'BuildLocal'/'ShipHD'
 out.mkdir(parents=True, exist_ok=True)

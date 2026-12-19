@@ -15,6 +15,12 @@
 - UE (not compiled): the same state ticked with the ship, room view 4 attached to the vessel, animated levers, wheel and wipers, instrument strip, bridge keys.
 - Tests: `Tests/bridge.cpp` (44 checks, C++/JS parity), `Tests/bridge_ui.py`. Docs: BRIDGE_ARCHITECTURE, BRIDGE_DEVICES, FEATURE_MATRIX, TestReport-Bridge.
 
+## [1.0.0-rc.ng2] — wersja testowa, niepublikowana
+
+- Fikcyjna nazwa DZIERZGOŃ i numer 647 na rufie, burtach, tablicach oraz w menu głównym.
+- Bez zmian mechanik, fizyki, otoczenia i scenariuszy.
+- Wymagany audyt prawny oznaczeń i zasobów oraz akceptacja właściciela przed dystrybucją.
+
 ## [1.0.0-rc.ng1] — wersja robocza, 17.12.2026
 
 - Nowa tożsamość HAURATRONS, menu, O grze i ekran wyboru rejsu.

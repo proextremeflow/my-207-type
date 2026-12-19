@@ -1,4 +1,4 @@
-"""Generate an original, editable 207P study. Blender 5.3, no external assets.
+"""Generate the lightweight fictional DZIERZGOŃ (647) ship study. Blender 5.3, no external assets.
 blender -b --factory-startup --python-exit-code 1 -P Tools/build_ship.py
 Blender axes X forward, Y port, Z up. All distances in metres.
 """
@@ -253,8 +253,8 @@ for s in [-1,1]:
             tube('rail',(x+d-.04,s*1.72,4.79),(x+d+.04,s*1.72,4.79),.42,20)
     # Small bridge identification plate. Coordinates run from bow to stern on the port side.
     box('panel',1.55,2.44*s,4.84,1.63,.085,.78)
-    for i,digit in enumerate('631'):
-        for seg in {'6':'acdefg','3':'abcdg','1':'bc'}[digit]:
+    for i,digit in enumerate('647'):
+        for seg in {'6':'acdefg','4':'bcfg','7':'abc'}[digit]:
             a,b,c,d={'a':(0,1,1,1),'b':(1,1,1,.5),'c':(1,.5,1,0),'d':(0,0,1,0),
                      'e':(0,0,0,.5),'f':(0,.5,0,1),'g':(0,.5,1,.5)}[seg]
             def mark(u,v):return (1.55+s*(.64-i*.5-u*.285),s*2.495,4.57+v*.54)
@@ -425,7 +425,7 @@ for (group,mat),(verts,faces) in parts.items():
     obj=bpy.data.objects.new(name,mesh)
     collections[group].objects.link(obj)
     obj['Export207']=True
-scene['Source']='207P | Studium sylwetki 631 | 1 BU = 1 m'
+scene['Source']='Fikcyjna jednostka DZIERZGOŃ 647 | sylwetka inspirowana 207P | 1 BU = 1 m'
 scene['Design_Displacement_m3']=target
 for area in bpy.context.screen.areas:
     if area.type=='VIEW_3D':

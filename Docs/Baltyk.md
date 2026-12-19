@@ -26,7 +26,7 @@ Ze źródeł grę uruchamia `Start.cmd` z katalogu projektu. Wymaga UE 5.8, MSVC
 ## Model i otoczenie
 
 - Siatka okrętu w UE pochodzi z `Art/Gardno207P_HD.blend`, a w przeglądarce z `Art/Gardno207P_Baltyk.blend`. Archiwalny plik `Art/Gardno207P.blend` pozostał bez zmian. Eksport sprawdzono w Blenderze 5.3.1. Szczegóły zawiera `Docs/Model.md`.
-- Wygląd zewnętrzny w UE odwzorowano ze zdjęć ORP Gardno (631) z dokładnością około 0,2–0,4 m. Wnętrze i systemy pozostają fikcyjne. Wersja przeglądarkowa ma wcześniejszą, uproszczoną sylwetkę. Zmiany graficzne nie modyfikują integratora ruchu ani bryły kolizji.
+- Sylwetkę UE opracowano na podstawie publicznych zdjęć ORP Gardno (631), lecz bieżący model nosi fikcyjną nazwę DZIERZGOŃ i numer 647. To odniesienie do kształtu nie identyfikuje jednostki w grze ani nie potwierdza konfiguracji rzeczywistego okrętu. Wnętrze i systemy pozostają fikcyjne. Wersja przeglądarkowa ma wcześniejszą, uproszczoną sylwetkę. Zmiana oznaczeń nie modyfikuje integratora ruchu ani bryły kolizji.
 - `M_Sea` łączy ruch siatki wody, odbicia nieba, refleksy, pianę i kilwater. `M_Sky` oraz `M_Rain` pokazują porę dnia i pogodę. `M_Ship` pokazuje malowany laminat okrętu, a `M_Coast` powierzchnie portu, w tym połysk, zabrudzenia, wilgoć i okna.
 - Projekt działa na D3D12 z Shader Model 6, bo tego wymaga Nanite. Starsza ścieżka D3D11 (SM5) pokazuje uproszczone siatki zastępcze.
 - Scena powstaje po włączeniu Play na mapie Entry. W kodzie `Baltic.cpp` znajdują się m.in. światła, mgła, postprocessing i detale nabrzeży. Zabudowa portu i roślinność są uproszczone, część obiektów się powtarza. Dane mapy i licencje opisuje `Docs/SOURCES.md`.

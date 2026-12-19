@@ -1,7 +1,7 @@
-"""Outfit of a Project 207P hull (pennant 631), executed inside Tools/build_ship_hd.py.
+"""Fittings for the fictional DZIERZGOŃ (pennant 647), executed inside Tools/build_ship_hd.py.
 
-Positions were read from public side, bow and stern photographs (Docs/Model.md) scaled by the published
-38.47 m length. Expected accuracy is about 0.2 m. No photograph is copied into the model.
+The 207P-inspired silhouette uses public reference photographs scaled to 38.47 m.
+The name and pennant are fictional; no photograph is copied into the model.
 X forward, Y port, Z up, metres, origin amidships on the waterline.
 Needs: box cyl tube path ring loft sweep emit sheer wide shell g islands Vector bpy.
 """
@@ -124,7 +124,7 @@ for s in (1, -1):
     box('deck', -18.9, s*2.17, TD+.03, 1.1, 1.06, .045)
     for y in (1.8, 2.5):
         slab('grey', [(-18.55, TD+.01), (-19.4, TD+.01), (-19.4, TD-.06), (-19.28, TD-.36), (-19.2, TD-.36)], .025, .006, s*y)
-words('white', 'GARDNO', lambda u, v, w: (-19.25+.04*((.75+v)/1.2)-w, -u, .78+v), .42)
+words('white', 'DZIERZGOŃ', lambda u, v, w: (-19.25+.04*((.75+v)/1.2)-w, -u, .78+v), .38)
 
 # ---------------------------------------------------------------- lower deck-house
 g['section'] = '04 Nadbudówka • pokładówka'
@@ -271,8 +271,8 @@ for s in (1, -1):
     box('black', 7.55, s*3.325, 4.93, 1.3, .02, .3)
     box('grey', 7.55, s*3.35, 4.77, 1.36, .1, .03)
     tube('navred' if s > 0 else 'navgreen', (7.12, s*3.37, 4.8), (7.12, s*3.37, 5.0), .06)
-    box('wood', 6.45, s*3.33, 5.38, .62, .03, .18)
-    words('brass', 'GARDNO', lambda u, v, w: (6.45-s*u, s*(3.35+w), 5.38+v), .12, .004)
+    box('wood', 6.45, s*3.33, 5.38, .9, .03, .18)
+    words('white', 'DZIERZGOŃ', lambda u, v, w: (6.45-s*u, s*(3.35+w), 5.38+v), .13, .004)
     cyl('grey', 7.3, s*2.75, 4.85, .07, 1.1)                                                  # pelorus
     turned('dark', 7.3, s*2.75, [(5.38, .08), (5.42, .16), (5.56, .16), (5.58, .12)], 28)
     ring('rail', (7.3, s*2.75, 5.5), (1, 0, 0), (0, 1, 0), .22, .016)
@@ -286,7 +286,7 @@ for s in (1, -1):
         for x, y in line: rail_post(x, y)
         rail_line(line)
     box('grey', 4.0, s*edge, H+.72, 1.06, .05, .66)
-    words('white', '631', lambda u, v, w: (4.0-s*u, s*(edge+.035+w), H+.71+v), .66, .008)
+    words('white', '647', lambda u, v, w: (4.0-s*u, s*(edge+.035+w), H+.71+v), .66, .008)
     lifebuoy(4.96, s*(edge+.02), H+.62)
     turned('orange', 5.28, s*(edge-.08), [(H+.45, .05), (H+.8, .05), (H+.86, .03), (H+1.08, .03), (H+1.09, .01)], 16)
     for x in (2.75, 1.45):

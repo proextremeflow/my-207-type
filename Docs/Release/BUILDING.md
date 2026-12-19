@@ -19,24 +19,25 @@ py -3 -m venv $testEnv
 
 1. Zapisz i zatwierdź wszystkie zamierzone zmiany. Skrypt odmawia pracy na brudnym drzewie Git, aby identyfikator źródła w `BUILD_INFO.json` był jednoznaczny.
 2. Sprawdź `Config\DefaultGame.ini` i `Docs\SOURCES.md`; przed publiczną dystrybucją wymagane jest osobne zatwierdzenie praw do materiałów.
-3. Uruchom PowerShell z katalogu repozytorium:
+3. Wykonaj pełny proces wydawniczy lokalnie na Windows: `SAVE → TEST → COMMIT → PUSH → BUILD → PACKAGE → VERIFY → PROMOTE`. Zapisz zamierzone zmiany, uruchom testy, zatwierdź i wypchnij commit na bieżącą gałąź bez force push.
+4. Po udanym push uruchom skrypt, który buduje, weryfikuje i promuje build do katalogu kanonicznego:
 
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Build-DemoRelease.ps1 `
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\BuildAndPromote.ps1 `
      -EngineRoot "E:\UE_5.8" `
      -PythonExe "C:\Python311\python.exe" `
      -Chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
    ```
 
-   Jeżeli zmienne narzędzi są w `PATH`, parametry `-EngineRoot`, `-PythonExe` i `-Chrome` można pominąć. Ścieżka do Inno Setup może być przekazana przez `-ISCC`.
-4. Skrypt buduje edytor Development i samodzielny Win64 Shipping, wykonuje testy modelu/przeglądarki/menu/wydajności, kopiuje informacje licencyjne i runtime, kompiluje instalator, instaluje go w osobnym katalogu, uruchamia test menu i odinstalowuje. Testy gry uruchamiają bezpośrednio binarny plik Shipping, sprawdzają kod wyjścia oraz używają osobnych katalogów `UserDir` w folderze logów wydania; nie powinny modyfikować zapisów ani ustawień bieżącego profilu Windows. Przed deinstalacją skrypt potwierdza, że proces testowanej gry zakończył działanie, a instalator pozwala deinstalatorowi zamknąć aplikacje blokujące pliki programu.
-5. Wszystkie pliki trafiają do nowego katalogu `BuildLocal\Releases\Trałowiec-<wersja>-<commit>-<czas>`. Istniejący katalog powoduje przerwanie — skrypt niczego w nim nie czyści ani nie nadpisuje.
+   Parametry narzędzi można pominąć, jeśli są wykrywalne automatycznie; ścieżkę Inno Setup można podać przez `-ISCC`.
+5. Pipeline buduje edytor Development i Win64 Shipping, wykonuje testy modelu, przeglądarki, menu i wydajności, kompiluje lokalny instalator, przeprowadza test instalacji/uruchomienia/deinstalacji, sprawdza commit i SHA-256. `BuildAndPromote.ps1` kopiuje paczkę do osobnego stagingu, ponownie uruchamia test menu z izolowanymi danymi, archiwizuje dotychczasowe `BuildLocal\Baltyk\Windows` w `BuildLocal\Archives`, a następnie promuje zweryfikowaną paczkę do `BuildLocal\Baltyk\Windows`. W razie błędu katalogi pozostają do diagnostyki; skrypt nie czyści ani nie nadpisuje istniejących release’ów.
+6. W menu głównym nowego buildu widnieją wersja i pełny commit. `BUILD_INFO.json` potwierdza tę samą parę dla paczki. Nie dopisuj commita do buildów legacy bez niezależnego dowodu zgodności.
 
 Wynikiem jest katalog `Windows` (portable Shipping), instalator, logi, `BUILD_INFO.json`, `RELEASE_NOTES.md`, `INSTALLATION.md`, `SYSTEM_REQUIREMENTS.md`, `KNOWN_ISSUES.md`, `SESSION_HANDOFF.md` oraz `SHA256SUMS.txt`. `BUILD_INFO.json` wiąże paczkę z pełnym commitem, wersją Unreal Engine, wynikami testów i SHA-256 instalatora oraz natywnego pliku Shipping; osobno zapisuje sumę launchera. `SHA256SUMS.txt` zawiera sumy instalatora, natywnej gry i launchera.
 
-Wersja widoczna dla użytkownika zachowuje identyfikator projektu, np. `1.0.0-rc.ng1`. Metadane pliku Windows wymagają wersji liczbowej, więc skrypt wyprowadza z niej format czteroczłonowy (`1.0.0.0`) dla instalatora.
+Wersja widoczna dla użytkownika zachowuje identyfikator projektu, obecnie `1.0.0-rc.ng2`. Metadane pliku Windows wymagają wersji liczbowej, więc skrypt wyprowadza z niej format czteroczłonowy (`1.0.0.0`) dla instalatora.
 
-Skrypt nie wykonuje `git add`, `commit`, `push` ani publikacji. Nie podpisuje pliku wykonywalnego ani instalatora. Zachowuje dotychczasowy build `BuildLocal\Baltyk_HD\Windows`.
+Skrypty nie wykonują `git add`, `commit`, `push`, podpisywania ani publikacji. Lokalny instalator jest niepodpisany i nie stanowi zgody na dystrybucję. Zachowują `BuildLocal\Baltyk_HD\Windows`; poprzedni katalog kanoniczny archiwizują bez usuwania.
 
 ## Kontrola przed publikacją
 

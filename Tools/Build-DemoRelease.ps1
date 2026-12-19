@@ -84,6 +84,9 @@ $Branch = Get-GitValue @("branch", "--show-current")
 $Commit = Get-GitValue @("rev-parse", "--verify", "HEAD")
 $Dirty = Get-GitValue @("status", "--porcelain", "--untracked-files=all")
 if ($Dirty) { throw "Drzewo Git nie jest czyste. Zapisz zamierzone zmiany przed budowaniem:`n$Dirty" }
+$env:TRALOWIEC_BUILD_VERSION = $Version
+$env:TRALOWIEC_GIT_COMMIT = $Commit
+$env:TRALOWIEC_GIT_COMMIT_SHORT = $Commit.Substring(0, 12)
 
 if (-not $OutputRoot) {
     $ReleaseStamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -191,17 +194,39 @@ Write-Host "Katalog wydania: $ReleaseRoot"
 Write-Host "Zachowywany build: $OldBuild"
 
 $env:PYTHONUTF8 = "1"
-$ModelCmd = Join-Path $Logs "run-model-tests.cmd"
-@(
-    '@echo off'
-    ('call "{0}" -arch=amd64 -host_arch=amd64 >nul' -f $VsDevCmd)
-    'if errorlevel 1 exit /b %errorlevel%'
-    ('"{0}" "{1}"' -f $PythonExe, (Join-Path $Root "Tests\check.py"))
-    'exit /b %errorlevel%'
-) | Set-Content -LiteralPath $ModelCmd -Encoding ASCII
-Invoke-LoggedCommand -FilePath $env:ComSpec -Arguments @("/d", "/c", "`"$ModelCmd`"") `
-    -WorkingDirectory $Root -LogPath (Join-Path $Logs "model-tests.log")
-Add-TestResult "C++/JavaScript/model" "passed" "Tests\check.py uruchomione z MSVC i Node.js."
+$ModelTestLog = Join-Path $Logs "model-tests.log"
+$WindowsGpp = Get-Command g++.exe -ErrorAction SilentlyContinue
+if ($WindowsGpp) {
+    $ModelCmd = Join-Path $Logs "run-model-tests.cmd"
+    @(
+        '@echo off'
+        ('call "{0}" -arch=amd64 -host_arch=amd64 >nul' -f $VsDevCmd)
+        'if errorlevel 1 exit /b %errorlevel%'
+        ('"{0}" "{1}"' -f $PythonExe, (Join-Path $Root "Tests\check.py"))
+        'exit /b %errorlevel%'
+    ) | Set-Content -LiteralPath $ModelCmd -Encoding ASCII
+    Invoke-LoggedCommand -FilePath $env:ComSpec -Arguments @("/d", "/c", "`"$ModelCmd`"") `
+        -WorkingDirectory $Root -LogPath $ModelTestLog
+    Add-TestResult "C++/JavaScript/model" "passed" "Tests\check.py uruchomione w Windows."
+}
+else {
+    $Wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue
+    if (-not $Wsl) { throw "Tests\check.py wymaga g++ i Node.js w Windows albo Ubuntu WSL." }
+    $WslDistros = @(& $Wsl.Source --list --quiet 2>$null | ForEach-Object { ($_ -replace "`0", "").Trim() } | Where-Object { $_ })
+    $WslDistro = $WslDistros | Where-Object { $_ -match '^Ubuntu(?:-|$)' } | Select-Object -First 1
+    if (-not $WslDistro) { throw "Nie znaleziono dystrybucji Ubuntu WSL wymaganej do Tests\check.py." }
+    foreach ($tool in @("python3", "g++", "node")) {
+        $null = & $Wsl.Source -d $WslDistro -- $tool --version 2>$null
+        if ($LASTEXITCODE -ne 0) { throw "Brak $tool w dystrybucji WSL $WslDistro." }
+    }
+    $DriveLetter = [System.IO.Path]::GetPathRoot($Root).Substring(0, 1).ToLowerInvariant()
+    $RootFromDrive = $Root.Substring(3).Replace("\", "/")
+    $WslRoot = "/mnt/$DriveLetter/$RootFromDrive"
+    Invoke-LoggedCommand -FilePath $Wsl.Source `
+        -Arguments @("-d", $WslDistro, "--cd", $WslRoot, "--", "python3", "Tests/check.py") `
+        -WorkingDirectory $Root -LogPath $ModelTestLog
+    Add-TestResult "C++/JavaScript/model" "passed" "Tests\check.py uruchomione w Ubuntu WSL."
+}
 
 $env:CHROMIUM_PATH = $Chrome
 foreach ($testName in @("browser", "release", "bridge_ui", "interior_ui", "postcard")) {

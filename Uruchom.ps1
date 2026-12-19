@@ -1,6 +1,16 @@
 # PowerShell 5.1+ on Windows. The engine is selected from the project or -UE.
 param([string]$UE = "", [switch]$Editor, [switch]$BuildOnly)
 $ErrorActionPreference = 'Stop'
+$Canonical = Join-Path $PSScriptRoot 'BuildLocal\Baltyk\Windows'
+$CanonicalLauncher = Join-Path $Canonical 'TralowiecSwinojscie.exe'
+if (-not $Editor -and -not $BuildOnly) {
+    if (-not (Test-Path -LiteralPath $CanonicalLauncher -PathType Leaf)) {
+        throw "Brak kanonicznego buildu: $CanonicalLauncher. Najpierw uruchom Tools\BuildAndPromote.ps1."
+    }
+    Write-Host "Uruchamiam kanoniczny build: $CanonicalLauncher"
+    Start-Process -FilePath $CanonicalLauncher -WorkingDirectory $Canonical
+    return
+}
 $Project = Join-Path $PSScriptRoot 'Tralowiec207.uproject'
 $Version = (Get-Content $Project -Raw | ConvertFrom-Json).EngineAssociation
 if (-not $UE) {

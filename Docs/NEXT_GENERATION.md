@@ -1,6 +1,6 @@
 # Fikcyjna modernizacja okrętu
 
-Wszystkie propozycje dotyczą wyłącznie świata gry. Nazwy plików `Gardno207P.blend`, `Gardno.ship`, `Tralowiec207` i dawny numer na modelu są dziedzictwem prototypu. Źródło Blendera i ręcznie dopracowana siatka pozostają bez zmian. Konstrukcja NG korzysta z rozpoznawalnych proporcji małego okrętu. Nie ustalamy konfiguracji żadnej istniejącej jednostki.
+Wszystkie propozycje dotyczą wyłącznie świata gry. Nazwy plików `Gardno207P.blend`, `Gardno.ship` i `Tralowiec207` są dziedzictwem prototypu. W wersji NG widoczna identyfikacja jednostki to fikcyjne **DZIERZGOŃ / 647**; przed publicznym wydaniem nadal wymagany jest audyt prawny i zatwierdzenie właściciela. Konstrukcja korzysta z rozpoznawalnych proporcji małego okrętu, ale nie deklaruje konfiguracji ani oznaczeń żadnej istniejącej jednostki.
 
 ## Mostek i napęd
 

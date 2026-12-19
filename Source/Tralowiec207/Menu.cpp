@@ -14,6 +14,13 @@
 #include "GameFramework/InputDeviceSubsystem.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 
+#ifndef TRALOWIEC_BUILD_VERSION
+#define TRALOWIEC_BUILD_VERSION "dev"
+#endif
+#ifndef TRALOWIEC_GIT_COMMIT
+#define TRALOWIEC_GIT_COMMIT "unknown"
+#endif
+
 // One list drives the main menu, the pause screen and the settings. Mouse, keyboard and gamepad
 // use the same rows, so nothing is reachable from one device only. Old shortcuts keep working.
 namespace
@@ -459,7 +466,7 @@ void AHarborHUD::DrawMenu(const AHarborController& PC)
     {
         Caption(TEXT("TRAŁOWIEC"),48,82,51,Salt,true);
         Caption(TEXT("Ś W I N O U J Ś C I E"),52,145,21,Brass,true);
-        Caption(TEXT("207P    /    ZATOKA POMORSKA"),53,186,13,SlateBlue,true);
+        Caption(TEXT("DZIERZGOŃ   /   647"),53,186,13,SlateBlue,true);
     }
     else
     {
@@ -494,5 +501,13 @@ void AHarborHUD::DrawMenu(const AHarborController& PC)
     if (!PC.SaveNotice.IsEmpty()) Caption(PC.SaveNotice,53,643,13,Brass);
     Caption(TEXT("↑ ↓  wybór     ← →  zmiana     Enter / A  zatwierdź     Esc / B  wróć"),53,662,11.5f,SlateBlue);
     if (PC.bMenu) Caption(TEXT("Mapa do gry     /     OpenFreeMap © OpenMapTiles    ·    © OpenStreetMap contributors    ·    ODbL 1.0"),53,686,11,SlateBlue);
-    if (bHome) Caption(TEXT("SZYMON KOWALCZYK   /   207P"),1046,686,11,SlateBlue,true);
+    if (bHome)
+    {
+        const FString BuildLabel = FString::Printf(
+            TEXT("v%s / commit %s"),
+            UTF8_TO_TCHAR(TRALOWIEC_BUILD_VERSION),
+            UTF8_TO_TCHAR(TRALOWIEC_GIT_COMMIT));
+        Caption(BuildLabel,846,664,10,SlateBlue);
+        Caption(TEXT("SZYMON KOWALCZYK   /   207P"),1046,686,11,SlateBlue,true);
+    }
 }

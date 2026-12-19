@@ -1,6 +1,13 @@
 # Trałowiec Świnoujście — demo
 
-Wersja demo korzysta z numeru projektu `1.0.0-rc.ng1`. Dokładny commit źródłowy, czas budowania i sumy kontrolne znajdują się w pliku `BUILD_INFO.json` w katalogu wydania obok instalatora.
+Wersja demo korzysta z numeru projektu `1.0.0-rc.ng2`. Dokładny commit źródłowy, czas budowania i sumy kontrolne znajdują się w pliku `BUILD_INFO.json` w katalogu wydania obok instalatora.
+
+## 1.0.0-rc.ng2
+
+- Zmieniono fikcyjną identyfikację jednostki na DZIERZGOŃ / 647: napisy na rufie i burtach, tablice numerowe oraz podpis w menu głównym.
+- Nie zmieniono mechanik, fizyki, otoczenia ani scenariuszy.
+- Wydanie testowe; nazwa i oznaczenia wymagają niezależnego audytu prawnego i akceptacji właściciela przed publikacją.
+- Nie zawiera zweryfikowanego podpisu cyfrowego i nie jest przeznaczone do publicznego pobrania.
 
 ## Zawartość
 
