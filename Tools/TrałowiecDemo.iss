@@ -42,7 +42,7 @@ VersionInfoCompany=HAURATRONS Interactive Studio
 VersionInfoDescription=Instalator demo Trałowca Świnoujście
 VersionInfoCopyright=HAURATRONS Interactive Studio
 Uninstallable=yes
-CloseApplications=no
+CloseApplications=yes
 RestartApplications=no
 
 [Languages]

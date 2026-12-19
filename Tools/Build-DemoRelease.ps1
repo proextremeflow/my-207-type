@@ -403,7 +403,22 @@ do {
 if ($MissingInstalledMenuScreenshots.Count -gt 0) {
     throw "Test menu zainstalowanej gry nie utworzył zrzutów: $($MissingInstalledMenuScreenshots -join ', ')."
 }
-Add-TestResult "Instalacja/uruchomienie bez edytora" "passed" "28 kroków potwierdzone kodem wyjścia 0; cztery zrzuty; odizolowany UserDir."
+$InstalledGameProcessDeadline = (Get-Date).AddSeconds(30)
+do {
+    $RemainingGameProcesses = @(Get-CimInstance Win32_Process | Where-Object {
+        $_.ExecutablePath -and [string]::Equals(
+            [System.IO.Path]::GetFullPath($_.ExecutablePath),
+            [System.IO.Path]::GetFullPath($InstalledShippingBinary),
+            [System.StringComparison]::OrdinalIgnoreCase
+        )
+    })
+    if ($RemainingGameProcesses.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $InstalledGameProcessDeadline)
+if ($RemainingGameProcesses.Count -gt 0) {
+    throw "Proces gry nadal działa po teście menu; przerwano przed deinstalacją: $($RemainingGameProcesses.ProcessId -join ', ')."
+}
+Add-TestResult "Instalacja/uruchomienie bez edytora" "passed" "28 kroków potwierdzone kodem wyjścia 0; cztery zrzuty; odizolowany UserDir; proces gry zakończony."
 
 $Uninstaller = Join-Path $InstallTestDir "unins000.exe"
 if (-not (Test-Path -LiteralPath $Uninstaller -PathType Leaf)) { throw "Brak deinstalatora." }
