@@ -246,13 +246,21 @@ Invoke-LoggedCommand -FilePath $BuildBat -Arguments $EditorBuildArgs -WorkingDir
     -LogPath (Join-Path $Logs "build-editor.log")
 Add-TestResult "Kompilacja edytora UE" "passed" "Tralowiec207Editor Win64 Development."
 
+$ShippingBuildArgs = @(
+    $Target, "Win64", "Shipping",
+    "-Project=`"$Project`"", "-WaitMutex", "-NoHotReloadFromIDE",
+    "-MaxParallelActions=1", "-NoXGE", "-NoUBA"
+)
+Invoke-LoggedCommand -FilePath $BuildBat -Arguments $ShippingBuildArgs -WorkingDirectory $Root `
+    -LogPath (Join-Path $Logs "build-shipping.log")
+Add-TestResult "Kompilacja gry UE" "passed" "TralowiecSwinojscie Win64 Shipping; compiled separately from the editor."
+
 $UatArgs = @(
     "BuildCookRun", "-project=`"$Project`"", "-target=$Target",
-    "-platform=Win64", "-clientconfig=Shipping", "-build", "-cook", "-stage", "-pak",
+    "-platform=Win64", "-clientconfig=Shipping", "-skipbuild", "-cook", "-stage", "-pak",
     "-prereqs", "-archive", "-archivedirectory=`"$PackageRoot`"",
     "-noP4", "-utf8output", "-unattended",
-    "-AdditionalCookerOptions=`"-NoXGEController -NoRemoteShaderCompile`"",
-    "-ubtargs=-MaxParallelActions=1"
+    "-AdditionalCookerOptions=`"-NoXGEController -NoRemoteShaderCompile`""
 )
 Invoke-LoggedCommand -FilePath $UatBat -Arguments $UatArgs -WorkingDirectory $Root `
     -LogPath (Join-Path $Logs "package.log")
