@@ -1,4 +1,6 @@
-# TralowiecSwinojscie.exe — kompilacja, paczka Win64 i odbiór
+# TralowiecSwinojscie.exe — historyczna procedura kompilacji
+
+> **Uwaga:** ten dokument zachowuje stan i instrukcje z 17.12.2026. Są one nieaktualne dla bieżącego projektu UE 5.8.4. Użyj [procedury wydania demo](Release/BUILDING.md) i skryptu `Tools\Build-DemoRelease.ps1`; skrypt zapisuje wynik w nowym katalogu, nie nadpisuje `BuildLocal\Baltyk_HD` i nie publikuje wydania.
 
 **Stan 17.12.2026, gałąź `feature/playable-release`.** Działają i przeszły testy: model C++ (Linux, g++), wersja przeglądarkowa (headless Chromium) i generator JS. **UE 5.6 nie był kompilowany ani uruchamiany. `TralowiecSwinojscie.exe` nie istnieje.** Sesja, w której powstała ta gałąź, działała w chmurze z Linuksem bez Windowsa, bez Unreal Engine i bez GPU. Nie jest to wydanie EXE, tylko kod źródłowy i procedura.
 

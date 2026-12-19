@@ -1,12 +1,25 @@
-"""Smoke tests on Linux/macOS (g++, Python 3 and node). No external packages."""
+"""Smoke tests on Linux/macOS (g++) and Windows (MSVC), using Python and Node."""
 from pathlib import Path
 import subprocess as sp
-import re, json, struct, os, csv
+import re, json, struct, os, csv, sys
 root=Path(__file__).resolve().parents[1]
 os.chdir(root)
 def run(*args):
+    args=list(args)
+    if os.name=='nt':
+        if args[0]=='python3':
+            args[0]=sys.executable
+        elif args[0]=='g++':
+            output=args[args.index('-o')+1]
+            source=next(arg for arg in args if arg.endswith('.cpp'))
+            args=['cl','/nologo','/std:c++17','/EHsc','/W4','/WX','/O2',
+                  f'/Fo:BuildLocal{os.sep}',f'/Fe:{output}.exe',source]
+        elif args[0].replace('\\','/').startswith('BuildLocal/'):
+            executable=Path(args[0]+'.exe')
+            if executable.is_file():
+                args[0]=str(executable)
     return sp.check_output(args,text=True)
-project=json.loads(Path('Tralowiec207.uproject').read_text())
+project=json.loads(Path('Tralowiec207.uproject').read_text(encoding='utf-8'))
 assert project['Modules'][0]['Name']=='Tralowiec207'
 raw=Path('Content/Data/Gardno.ship').read_bytes()
 magic,count=struct.unpack_from('<4sI',raw)

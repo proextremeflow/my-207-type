@@ -2,13 +2,16 @@
 doors, stairs, panels, helm), the ship sailing on while the player walks, the emergent mode with
 the Singularity engine (a fault with a cause and symptoms, diagnosed and repaired at a panel),
 save and load of that state, FOV and mouse settings, the new menu entries. Screenshots go to
-Docs/. Headless Chromium on Linux without a GPU (software WebGL)."""
+BuildLocal/interior-test-shots/ so running the test does not rewrite documented images. Headless
+Chromium on Linux without a GPU (software WebGL)."""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 root=Path(__file__).resolve().parents[1]
 url=(root/'BuildLocal/Swina207.html').as_uri()
+shot_dir=root/'BuildLocal'/'interior-test-shots'
+shot_dir.mkdir(parents=True,exist_ok=True)
 clock="""window.TEST_MODE=1;
 let fire=null;
 window.requestAnimationFrame=f=>{fire=f;return 1};
@@ -25,7 +28,7 @@ with sync_playwright() as pw:
     check=page.evaluate
     advance=lambda s: check('n=>framesFor(n)',round(4*s))
     def shot(name):
-        check('draw()'); page.screenshot(path=str(root/'Docs'/name),type='jpeg',quality=82)
+        check('draw()'); page.screenshot(path=str(shot_dir/name),type='jpeg',quality=82)
 
     # Menu entries of the playable release.
     check('showTitle()')
