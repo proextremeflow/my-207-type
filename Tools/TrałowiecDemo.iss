@@ -3,6 +3,7 @@
 #define StageDir GetEnv("TRALOWIEC_STAGE")
 #define OutputDir GetEnv("TRALOWIEC_OUTPUT")
 #define ReleaseVersion GetEnv("TRALOWIEC_VERSION")
+#define FileVersion GetEnv("TRALOWIEC_FILE_VERSION")
 
 #if StageDir == ""
   #error TRALOWIEC_STAGE is required
@@ -12,6 +13,9 @@
 #endif
 #if ReleaseVersion == ""
   #error TRALOWIEC_VERSION is required
+#endif
+#if FileVersion == ""
+  #error TRALOWIEC_FILE_VERSION is required
 #endif
 
 [Setup]
@@ -31,8 +35,8 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
-VersionInfoVersion=1.0.0.0
-VersionInfoProductVersion={#ReleaseVersion}
+VersionInfoVersion={#FileVersion}
+VersionInfoProductVersion={#FileVersion}
 VersionInfoProductName=Trałowiec Świnoujście
 VersionInfoCompany=HAURATRONS Interactive Studio
 VersionInfoDescription=Instalator demo Trałowca Świnoujście

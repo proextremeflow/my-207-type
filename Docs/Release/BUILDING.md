@@ -34,6 +34,8 @@ py -3 -m venv $testEnv
 
 Wynikiem jest katalog `Windows` (portable Shipping), instalator, logi, `BUILD_INFO.json`, `RELEASE_NOTES.md`, `INSTALLATION.md`, `SYSTEM_REQUIREMENTS.md`, `KNOWN_ISSUES.md`, `SESSION_HANDOFF.md` oraz `SHA256SUMS.txt`. `BUILD_INFO.json` wiąże paczkę z pełnym commitem, wersją Unreal Engine, wynikami testów i SHA-256 instalatora.
 
+Wersja widoczna dla użytkownika zachowuje identyfikator projektu, np. `1.0.0-rc.ng1`. Metadane pliku Windows wymagają wersji liczbowej, więc skrypt wyprowadza z niej format czteroczłonowy (`1.0.0.0`) dla instalatora.
+
 Skrypt nie wykonuje `git add`, `commit`, `push` ani publikacji. Nie podpisuje pliku wykonywalnego ani instalatora. Zachowuje dotychczasowy build `BuildLocal\Baltyk_HD\Windows`.
 
 ## Kontrola przed publikacją

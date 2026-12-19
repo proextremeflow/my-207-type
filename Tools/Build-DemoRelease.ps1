@@ -71,6 +71,10 @@ $Config = Get-Content -LiteralPath (Join-Path $Root "Config\DefaultGame.ini") -R
 if ($Config -notmatch '(?m)^ProjectVersion=(.+)$') { throw "Brak ProjectVersion w Config\DefaultGame.ini" }
 $Version = $Matches[1].Trim()
 if ($Version -notmatch '^[0-9A-Za-z.-]+$') { throw "Nieprawidłowy identyfikator wersji: $Version" }
+if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$') {
+    throw "Nie można odwzorować wersji $Version na liczbową wersję pliku Windows."
+}
+$FileVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
 
 $Remote = Get-GitValue @("remote", "get-url", "origin")
 if ($Remote -notmatch '(?i)github\.com[:/]proextremeflow/my-207-type(?:\.git)?$') {
@@ -337,6 +341,7 @@ if ($OldBuildHashBeforeInstall -ne $OldBuildHashBefore) { throw "Zachowywany bui
 $env:TRALOWIEC_STAGE = $GameDir
 $env:TRALOWIEC_OUTPUT = $InstallerRoot
 $env:TRALOWIEC_VERSION = $Version
+$env:TRALOWIEC_FILE_VERSION = $FileVersion
 $Iss = Join-Path $PSScriptRoot "TrałowiecDemo.iss"
 $InstallerLog = Join-Path $Logs "installer-build.log"
 $IsccOutput = & $ISCC $Iss 2>&1
@@ -421,6 +426,7 @@ $BuildInfo = [ordered]@{
     publisher = "HAURATRONS Interactive Studio"
     releaseType = "demo"
     projectVersion = $Version
+    windowsFileVersion = $FileVersion
     sourceRepository = "https://github.com/proextremeflow/my-207-type"
     sourceBranch = $Branch
     sourceCommit = $Commit
