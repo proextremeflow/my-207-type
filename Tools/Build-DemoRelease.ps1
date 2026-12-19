@@ -407,10 +407,20 @@ Add-TestResult "Instalacja/uruchomienie bez edytora" "passed" "28 kroków potwie
 
 $Uninstaller = Join-Path $InstallTestDir "unins000.exe"
 if (-not (Test-Path -LiteralPath $Uninstaller -PathType Leaf)) { throw "Brak deinstalatora." }
-Invoke-LoggedCommand -FilePath $Uninstaller -Arguments @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-") `
-    -WorkingDirectory $InstallTestDir -LogPath (Join-Path $Logs "uninstall-test.log")
+$UninstallLog = Join-Path $Logs "uninstall-test.log"
+Invoke-LoggedCommand -FilePath $Uninstaller -Arguments @(
+    "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=`"$UninstallLog`""
+) `
+    -WorkingDirectory $InstallTestDir -LogPath (Join-Path $Logs "uninstall-launch.log")
 if (Test-Path -LiteralPath $InstalledExe) { throw "Deinstalacja nie usunęła plików gry z katalogu testowego." }
-Add-TestResult "Deinstalacja" "passed" "Testowy katalog instalacji został usunięty przez własny deinstalator."
+$RemainingInstallFiles = @()
+if (Test-Path -LiteralPath $InstallTestDir) {
+    $RemainingInstallFiles = @(Get-ChildItem -LiteralPath $InstallTestDir -File -Recurse -Force)
+}
+if ($RemainingInstallFiles.Count -gt 0) {
+    throw "Deinstalacja pozostawiła pliki instalacji: $($RemainingInstallFiles.FullName -join ', ')"
+}
+Add-TestResult "Deinstalacja" "passed" "Deinstalator usunął wszystkie pliki programu; dane testowe były poza katalogiem instalacji."
 
 $OldBuildHashAfter = (Get-FileHash -LiteralPath $OldBuild -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($OldBuildHashAfter -ne $OldBuildHashBefore) { throw "Hash starego buildu zmienił się; sprawdź $OldBuild." }
@@ -452,7 +462,7 @@ $BuildInfo = [ordered]@{
         projectDll = $ProjectDlls.Count
         unrealThirdPartyDll = $ThirdPartyDlls.Count
     }
-    tests = @($TestResults)
+    tests = $TestResults.ToArray()
     buildMachine = $SystemInfo
     preservedPreviousBuild = [ordered]@{
         relativePath = "BuildLocal/Baltyk_HD/Windows/TralowiecSwinojscie.exe"

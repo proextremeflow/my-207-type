@@ -54,6 +54,10 @@ Name: "desktopicon"; Description: "Utwórz skrót na pulpicie"; GroupDescription
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\Engine"
+Type: filesandordirs; Name: "{app}\Tralowiec207"
+
 [Icons]
 Name: "{group}\Trałowiec Świnoujście"; Filename: "{app}\TralowiecSwinojscie.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Trałowiec Świnoujście"; Filename: "{app}\TralowiecSwinojscie.exe"; WorkingDir: "{app}"; Tasks: desktopicon
