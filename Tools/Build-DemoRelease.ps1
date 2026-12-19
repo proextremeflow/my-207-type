@@ -52,23 +52,6 @@ function Add-TestResult([string]$Name, [string]$Status, [string]$Details) {
     })
 }
 
-function Get-TestOutputText([datetime]$Since, [string]$RedirectPath, [string]$GameDirectory) {
-    $files = @($RedirectPath, "$RedirectPath.err")
-    $logRoots = @(
-        (Join-Path $GameDirectory "Saved\Logs"),
-        (Join-Path $GameDirectory "Tralowiec207\Saved\Logs"),
-        (Join-Path $env:LOCALAPPDATA "Tralowiec207\Saved\Logs")
-    )
-    foreach ($logRoot in $logRoots) {
-        if (Test-Path -LiteralPath $logRoot) {
-            $files += @(Get-ChildItem -LiteralPath $logRoot -Filter "*.log" -File -Recurse -ErrorAction SilentlyContinue |
-                Where-Object { $_.LastWriteTime -ge $Since } | ForEach-Object { $_.FullName })
-        }
-    }
-    return ($files | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ } |
-        ForEach-Object { Get-Content -LiteralPath $_ -Raw -ErrorAction SilentlyContinue }) -join "`n"
-}
-
 function Copy-ReleaseFile([string]$Source, [string]$Destination) {
     if (Test-Path -LiteralPath $Destination -PathType Leaf) {
         $sourceHash = (Get-FileHash -LiteralPath $Source -Algorithm SHA256).Hash
@@ -291,45 +274,55 @@ foreach ($runtime in @("vc_redist.x64.exe", "GameInputRedist.msi")) {
 Add-TestResult "Cook/staging/packaging" "passed" ("Win64 Shipping; {0} .pak, {1} .ucas, {2} .utoc; {3} DLL gry, {4} DLL UE." -f $PakFiles.Count, $UcasFiles.Count, $UtocFiles.Count, $ProjectDlls.Count, $ThirdPartyDlls.Count)
 
 $MenuLog = Join-Path $Logs "menu-test.log"
-$MenuStarted = Get-Date
-$MenuProcess = Start-Process -FilePath $GameExe -ArgumentList @(
-    "-MenuTest", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended"
-) -WorkingDirectory $GameDir -PassThru -Wait -RedirectStandardOutput $MenuLog -RedirectStandardError "$MenuLog.err"
-if ($MenuProcess.ExitCode -ne 0) { throw "Test menu zakończył się kodem $($MenuProcess.ExitCode); log: $MenuLog" }
-$MenuText = Get-TestOutputText -Since $MenuStarted -RedirectPath $MenuLog -GameDirectory $GameDir
-if ($MenuText -notmatch 'MENU RESULT\s+28\s*/\s*28' -or $MenuText -match 'MENU FAIL') {
-    throw "Test menu nie potwierdził wyniku 28/28; sprawdź $MenuLog."
+$MenuUserDir = Join-Path $Logs "MenuTestUserData"
+New-Item -ItemType Directory -Path $MenuUserDir -Force | Out-Null
+$MenuProcess = Start-Process -FilePath $ShippingBinary -ArgumentList @(
+    "-MenuTest", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended",
+    "-UserDir=`"$MenuUserDir`""
+) -WorkingDirectory $GameDir -PassThru -RedirectStandardOutput $MenuLog -RedirectStandardError "$MenuLog.err"
+if (-not $MenuProcess.WaitForExit(3 * 60 * 1000)) {
+    Stop-Process -Id $MenuProcess.Id -Force
+    throw "Test menu nie zakończył się w ciągu 3 minut."
 }
-Add-TestResult "Menu/klawiatura/mysz/pad" "passed" "MENU RESULT 28 / 28."
+if ($MenuProcess.ExitCode -ne 0) { throw "Test menu zakończył się kodem $($MenuProcess.ExitCode); log: $MenuLog" }
+$MenuScreenshotDir = Join-Path $MenuUserDir "Saved\Screenshots\Windows"
+$ExpectedMenuScreenshots = @("Menu_13.png", "Menu_19.png", "Menu_23.png", "Menu_25.png")
+$MenuDeadline = (Get-Date).AddSeconds(30)
+do {
+    $MissingMenuScreenshots = @($ExpectedMenuScreenshots | Where-Object {
+        -not (Test-Path -LiteralPath (Join-Path $MenuScreenshotDir $_) -PathType Leaf)
+    })
+    if ($MissingMenuScreenshots.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $MenuDeadline)
+if ($MissingMenuScreenshots.Count -gt 0) {
+    throw "Test menu nie utworzył wszystkich czterech zrzutów: $($MissingMenuScreenshots -join ', ')."
+}
+Add-TestResult "Menu/klawiatura/mysz/pad" "passed" "28 kroków potwierdzone kodem wyjścia 0; cztery zrzuty; odizolowany UserDir."
 
 $PerfStarted = Get-Date
 $PerfLog = Join-Path $Logs "performance-test.log"
-$PerfProcess = Start-Process -FilePath $GameExe -ArgumentList @(
-    "-PerfRun", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended"
+$PerfUserDir = Join-Path $Logs "PerfRunUserData"
+New-Item -ItemType Directory -Path $PerfUserDir -Force | Out-Null
+$PerfProcess = Start-Process -FilePath $ShippingBinary -ArgumentList @(
+    "-PerfRun", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended",
+    "-UserDir=`"$PerfUserDir`""
 ) -WorkingDirectory $GameDir -PassThru -RedirectStandardOutput $PerfLog -RedirectStandardError "$PerfLog.err"
 if (-not $PerfProcess.WaitForExit(15 * 60 * 1000)) {
     Stop-Process -Id $PerfProcess.Id -Force
     throw "PerfRun nie zakończył się w 15 minut."
 }
 if ($PerfProcess.ExitCode -ne 0) { throw "PerfRun zakończył się kodem $($PerfProcess.ExitCode)." }
-$PerfRoots = @($GameDir, (Join-Path $env:LOCALAPPDATA "Tralowiec207"))
-$PerfCsv = foreach ($perfRoot in $PerfRoots) {
-    if (Test-Path -LiteralPath $perfRoot) {
-        Get-ChildItem -LiteralPath $perfRoot -Filter "MY207-perf-*.csv" -File -Recurse -ErrorAction SilentlyContinue
-    }
-}
-$PerfCsv = $PerfCsv | Where-Object { $_.LastWriteTime -ge $PerfStarted } | Sort-Object LastWriteTime | Select-Object -Last 1
+$PerfSavedDir = Join-Path $PerfUserDir "Saved"
+$PerfCsv = Get-ChildItem -LiteralPath $PerfSavedDir -Filter "MY207-perf-*.csv" -File -Recurse -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTime -ge $PerfStarted } | Sort-Object LastWriteTime | Select-Object -Last 1
 if (-not $PerfCsv) { throw "PerfRun nie utworzył nowego pliku CSV." }
 Copy-Item -LiteralPath $PerfCsv.FullName -Destination $Logs
 $PerfRows = @(Get-Content -LiteralPath $PerfCsv.FullName | Where-Object { $_ -notmatch '^#' } | ConvertFrom-Csv)
 if ($PerfRows.Count -ne 8 -or ($PerfRows | Where-Object { [int]$_.frames -le 0 })) {
     throw "Niekompletny PerfRun: oczekiwano ośmiu niepustych scen."
 }
-$Screenshots = foreach ($perfRoot in $PerfRoots) {
-    if (Test-Path -LiteralPath $perfRoot) {
-        Get-ChildItem -LiteralPath $perfRoot -Filter "MY207_*.png" -File -Recurse -ErrorAction SilentlyContinue
-    }
-}
+$Screenshots = Get-ChildItem -LiteralPath $PerfSavedDir -Filter "MY207_*.png" -File -Recurse -ErrorAction SilentlyContinue
 $Screenshots = @($Screenshots | Where-Object { $_.LastWriteTime -ge $PerfStarted })
 if ($Screenshots.Count -lt 8) { throw "PerfRun nie zapisał ośmiu zrzutów PNG." }
 foreach ($shot in $Screenshots) { Copy-Item -LiteralPath $shot.FullName -Destination $Logs }
@@ -360,6 +353,10 @@ Invoke-LoggedCommand -FilePath $Installer.FullName -Arguments @(
 ) -WorkingDirectory $ReleaseRoot -LogPath (Join-Path $Logs "install-launch.log")
 $InstalledExe = Join-Path $InstallTestDir "$Target.exe"
 if (-not (Test-Path -LiteralPath $InstalledExe -PathType Leaf)) { throw "Gra nie została zainstalowana w katalogu testowym." }
+$InstalledShippingBinary = Join-Path $InstallTestDir "Tralowiec207\Binaries\Win64\$Target-Win64-Shipping.exe"
+if (-not (Test-Path -LiteralPath $InstalledShippingBinary -PathType Leaf)) {
+    throw "W instalacji brak natywnego pliku Shipping: $InstalledShippingBinary"
+}
 $InstalledPak = @(Get-ChildItem -LiteralPath $InstallTestDir -Filter "*.pak" -File -Recurse)
 if ($InstalledPak.Count -eq 0) { throw "Zainstalowana gra nie zawiera danych .pak." }
 foreach ($runtime in @("vc_redist.x64.exe", "GameInputRedist.msi")) {
@@ -369,18 +366,31 @@ foreach ($runtime in @("vc_redist.x64.exe", "GameInputRedist.msi")) {
 }
 
 $InstalledMenuLog = Join-Path $Logs "installed-menu-test.log"
-$InstalledMenuStarted = Get-Date
-$InstalledMenuProcess = Start-Process -FilePath $InstalledExe -ArgumentList @(
-    "-MenuTest", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended"
-) -WorkingDirectory $InstallTestDir -PassThru -Wait -RedirectStandardOutput $InstalledMenuLog `
+$InstalledMenuUserDir = Join-Path $Logs "InstalledMenuUserData"
+New-Item -ItemType Directory -Path $InstalledMenuUserDir -Force | Out-Null
+$InstalledMenuProcess = Start-Process -FilePath $InstalledShippingBinary -ArgumentList @(
+    "-MenuTest", "-windowed", "-ResX=1280", "-ResY=720", "-log", "-unattended",
+    "-UserDir=`"$InstalledMenuUserDir`""
+) -WorkingDirectory $InstallTestDir -PassThru -RedirectStandardOutput $InstalledMenuLog `
     -RedirectStandardError "$InstalledMenuLog.err"
-if ($InstalledMenuProcess.ExitCode -ne 0) { throw "Test menu z instalacji zakończył się kodem $($InstalledMenuProcess.ExitCode)." }
-$InstalledMenuText = Get-TestOutputText -Since $InstalledMenuStarted -RedirectPath $InstalledMenuLog `
-    -GameDirectory $InstallTestDir
-if ($InstalledMenuText -notmatch 'MENU RESULT\s+28\s*/\s*28' -or $InstalledMenuText -match 'MENU FAIL') {
-    throw "Gra zainstalowana nie potwierdziła menu 28/28."
+if (-not $InstalledMenuProcess.WaitForExit(3 * 60 * 1000)) {
+    Stop-Process -Id $InstalledMenuProcess.Id -Force
+    throw "Test menu z instalacji nie zakończył się w ciągu 3 minut."
 }
-Add-TestResult "Instalacja/uruchomienie bez edytora" "passed" "Zainstalowana paczka uruchomiła test menu 28/28."
+if ($InstalledMenuProcess.ExitCode -ne 0) { throw "Test menu z instalacji zakończył się kodem $($InstalledMenuProcess.ExitCode)." }
+$InstalledMenuScreenshotDir = Join-Path $InstalledMenuUserDir "Saved\Screenshots\Windows"
+$InstalledMenuDeadline = (Get-Date).AddSeconds(30)
+do {
+    $MissingInstalledMenuScreenshots = @($ExpectedMenuScreenshots | Where-Object {
+        -not (Test-Path -LiteralPath (Join-Path $InstalledMenuScreenshotDir $_) -PathType Leaf)
+    })
+    if ($MissingInstalledMenuScreenshots.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $InstalledMenuDeadline)
+if ($MissingInstalledMenuScreenshots.Count -gt 0) {
+    throw "Test menu zainstalowanej gry nie utworzył zrzutów: $($MissingInstalledMenuScreenshots -join ', ')."
+}
+Add-TestResult "Instalacja/uruchomienie bez edytora" "passed" "28 kroków potwierdzone kodem wyjścia 0; cztery zrzuty; odizolowany UserDir."
 
 $Uninstaller = Join-Path $InstallTestDir "unins000.exe"
 if (-not (Test-Path -LiteralPath $Uninstaller -PathType Leaf)) { throw "Brak deinstalatora." }

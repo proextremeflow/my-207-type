@@ -414,7 +414,7 @@ void AHarborController::MenuTestStep()
     if (Index>=Steps.Num())
     {
         UE_LOG(LogTemp,Display,TEXT("MENU RESULT %d / %d"),TestPassed,Steps.Num());
-        FPlatformMisc::RequestExit(false);
+        FPlatformMisc::RequestExitWithStatus(false,TestPassed==Steps.Num() ? 0 : 1);
         return;
     }
     const FStep& S=Steps[Index];
